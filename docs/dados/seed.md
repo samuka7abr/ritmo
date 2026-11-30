@@ -2,13 +2,14 @@
 
 Dados fictícios completos para popular o app em desenvolvimento, com as verificações que devem passar depois de carregados.
 
-Fonte: [DESIGN.md §7](../ritmo-design-handoff/DESIGN.md), completado com dados das telas em [screens/](../ritmo-design-handoff/screens/README.md). Esquema em [banco](banco.md).
+Fonte: [DESIGN.md §7](../ritmo-design-handoff/DESIGN.md), completado com dados das telas em [screens/](../ritmo-design-handoff/screens/README.md) e com as [decisões](../decisoes.md) (D1, D3, D5 e D7). Esquema em [banco](banco.md).
 
 Legenda de origem usada nas tabelas:
 
 - **§7**: valor literal do DESIGN.md.
 - **tela**: vem de um arquivo de `screens/` (o DESIGN.md vence em caso de conflito).
 - **sugestão**: o handoff não define; valor escolhido para o seed. Pode ser trocado sem impacto nas verificações.
+- **decisão Dn**: fixado em [decisoes](../decisoes.md).
 
 ## Regras de uso
 
@@ -38,16 +39,17 @@ Valores comuns a todos: `description` nulo, `month_days` nulo, `end_date` nulo, 
 | 5 | Upper Body | workout | subtasks | NULL | 4 | NULL | weekly | 2 (seg) | 18:30 | §7 |
 | 6 | Lower Body | workout | subtasks | NULL | NULL | NULL | weekly | 8 (qua) | 18:30 | §7 |
 | 7 | Full Body | workout | subtasks | NULL | NULL | NULL | weekly | 32 (sex) | 18:30 | §7 |
-| 8 | Alimentação | food | quantity | kcal | NULL | 2400 | daily | 127 | NULL | §7 |
-| 9 | Hidratação | water | counter | ml | NULL | 3000 | daily | 127 | NULL | §7 |
+| 8 | Alimentação | food | quantity | kcal | NULL | NULL | daily | 127 | NULL | §7; meta em `nutrition_goal` (D5) |
+| 9 | Hidratação | water | counter | ml | 2400 | 3000 | daily | 127 | NULL | §7; mínima da decisão D3 |
 | 10 | Leitura | reading | quantity | páginas | 10 | 20 | daily | 127 | 21:30 | §7 |
 
 Notas:
 
 - Estudos · Inglês: o handoff mostra "Seg a Sex" sem dizer se é diário ou semanal. O seed usa `weekly` com máscara 62 (sugestão).
 - Upper Body: `goal_ideal` fica nulo; a ideal é concluir todas as subtarefas. Lower Body e Full Body não têm meta no §7.
-- Hidratação: `step_value` = 250 (sugestão). Alimentação e Hidratação não têm meta mínima no §7 (ver pendência 8 em [banco](banco.md)).
-- Sono: `unit` = `h`, como pede o formulário. Ver pendência 6 em [banco](banco.md).
+- Hidratação: `step_value` = 250 (sugestão). O §7 não define mínima; `goal_min` = 2400 vem da decisão D3.
+- Alimentação: `goal_min` e `goal_ideal` ficam nulos (decisão D5). A meta de 2.400 kcal está em `nutrition_goal` (seção 4) e a mínima é 80% dela, 1.920 kcal, derivada e sem coluna (decisões D3 e D5).
+- Sono: `unit` = `h`, como pede o formulário. Ver pendência 3 em [banco](banco.md).
 
 ### Pausados
 
@@ -68,7 +70,27 @@ Notas:
 
 `status` = `archived`, `frequency` = `daily`, máscara 127, sem horário.
 
-Jejum 16h usa `kind` = `generic` e `category` = `food` de propósito: com `kind` = `food` o progresso viria das refeições, e aqui é uma duração registrada em `habit_log.value`.
+Jejum 16h usa `kind` = `generic` e `category` = `food` de propósito: com `kind` = `food` o progresso viria das refeições (e só pode haver um hábito `food`, decisão D4), e aqui é uma duração registrada em `habit_log.value`.
+
+### Períodos de status (`habit_status_period`)
+
+Decisão D1 (ver [decisoes](../decisoes.md)). `from_date` do primeiro período = `start_date` do hábito (sugestão; ver pendência 11 em [banco](banco.md)). O período anterior a uma mudança de status termina um dia antes da data de `status_changed_at`.
+
+| habit_id | status | from_date | to_date |
+|---|---|---|---|
+| 1 a 10 | `active` | 2026-08-16 | NULL |
+| 11 | `active` | 2026-08-16 | 2026-11-11 |
+| 11 | `paused` | 2026-11-12 | NULL |
+| 12 | `active` | 2026-08-16 | 2026-11-02 |
+| 12 | `paused` | 2026-11-03 | NULL |
+| 13 | `active` | 2026-08-16 | 2026-09-13 |
+| 13 | `archived` | 2026-09-14 | NULL |
+| 14 | `active` | 2026-06-01 | 2026-08-01 |
+| 14 | `archived` | 2026-08-02 | NULL |
+| 15 | `active` | 2026-06-01 | 2026-07-19 |
+| 15 | `archived` | 2026-07-20 | NULL |
+
+`habit.status` de cada hábito é o status do período aberto.
 
 ## 2. Subtarefas
 
@@ -94,11 +116,11 @@ Os totais 5 + 6 + 7 = 18 batem com o template "3 treinos · 18 exercícios" da t
 ## 3. Dependências e lembretes
 
 - Dependências: nenhuma no seed base. O §7 não define nenhuma. Há casos no perfil opcional (seção 11).
-- Lembretes: só a Hidratação ("lembrete a cada 2h", §7). Sete linhas em `reminder` para o hábito 9, nos horários 09:00, 11:00, 13:00, 15:00, 17:00, 19:00 e 21:00, com `enabled` 1 e `only_if_pending` 1 (sugestão). O próximo lembrete às 16:40 é 17:00, como na tela de Hidratação. O formato de "a cada 2h" no esquema é a pendência 9 em [banco](banco.md).
+- Lembretes: só a Hidratação ("lembrete a cada 2h", §7). Uma linha em `reminder` para o hábito 9, por intervalo (decisão D7): `interval_minutes` = 120, `window_start` = 09:00, `window_end` = 21:00, `time` = 09:00 (sugestão; ver pendência 10 em [banco](banco.md)), `enabled` 1 e `only_if_pending` 1 (sugestão). O próximo lembrete às 16:40 é 17:00, como na tela de Hidratação.
 
 ## 4. Metas de nutrição
 
-Origem §7. Tabela `nutrition_goal`:
+Origem §7. Tabela `nutrition_goal`. A meta de kcal do hábito 8 (Alimentação) vive só aqui (decisão D5); a mínima de Alimentação é 80% dela, 1.920 kcal (decisão D3).
 
 | nutrient | daily_target |
 |---|---|
@@ -116,7 +138,7 @@ Origem §7. Tabela `nutrition_goal`:
 
 | habit_id | value | Observação |
 |---|---|---|
-| 1 | 1 | Meditação feita. Checkbox gravado como `value` 1 (pendência 7 em [banco](banco.md)) |
+| 1 | 1 | Meditação feita. Checkbox marcado é `value` 1 (decisão D6) |
 | 2 | 7.0833 | Sono 7h05, meta mínima atingida |
 | 3 | 45 | Inglês, 45 min |
 | 4 | 1 | Creatina feita |
@@ -160,16 +182,16 @@ Total: 1.750 ml.
 
 Janela: de **2026-08-16** (domingo, primeira coluna do heatmap de 16 semanas) a **2026-11-29**, ontem em relação à data de referência. O gerador é determinístico (semente fixa) e segue estas regras:
 
-1. Só os hábitos 1 a 10 geram histórico nos dias em que estão programados.
-2. **Dias sem metas cumpridas.** Nestas datas, exatamente um hábito programado termina abaixo da meta mínima (ou da ideal, quando não há mínima), escolhido de forma determinística; os demais atingem a mínima: 2026-08-24, 2026-09-09, 2026-09-12, 2026-10-17, 2026-10-24, 2026-11-03 e 2026-11-17.
-3. **Todos os outros dias** têm todos os hábitos programados atingindo pelo menos a mínima. Em cerca de um a cada quatro deles, algum hábito com mínima fica entre a mínima e a ideal (Sono entre 7h e 8h, Leitura entre 10 e 19 páginas, Upper Body com 4 de 5), para exercitar "parcial com meta mínima atingida".
-4. **Upper Body, segundas-feiras** (tela de Treino, "Sessões anteriores"): 2026-11-23 com 5 de 5, 2026-11-16 com 4 de 5 (Rosca direta não feita), 2026-11-09 com 5 de 5 e 2026-11-02 com 5 de 5. As durações (52, 47, 55 e 50 min) ficam fora do banco até a pendência 11 de [banco](banco.md) ser decidida.
-5. **Água.** Cada dia tem de 4 a 8 entradas entre 07:00 e 21:00, quase sempre de 250 ou 500 ml (às vezes 100 ml ou 1 L). O total é de pelo menos 3.000 ml nos dias em que Hidratação atinge a meta e menor que 3.000 ml no dia sem metas cumpridas em que Hidratação é o hábito que falhou.
-6. **Refeições.** De 3 a 4 por dia (Café da manhã, Almoço, Lanche e, às vezes, Jantar), kcal total diária entre 1.900 e 2.650, com dias acima de 2.400. Todas informam kcal, proteínas, carboidratos e gorduras.
+1. Só os hábitos 1 a 13 geram histórico, nos dias em que estão programados (11 a 13 só nos períodos `active`, regra 10).
+2. **Dias sem metas cumpridas.** Nestas datas, exatamente um hábito programado termina abaixo da meta mínima, escolhido de forma determinística; os demais atingem a mínima. Todo hábito tem mínima: onde `goal_min` é nulo, vale a ideal (decisão D3), e a de Alimentação é 1.920 kcal: 2026-08-24, 2026-09-09, 2026-09-12, 2026-10-17, 2026-10-24, 2026-11-03 e 2026-11-17.
+3. **Todos os outros dias** têm todos os hábitos programados atingindo pelo menos a mínima. Em cerca de um a cada quatro deles, algum hábito com mínima menor que a ideal fica entre as duas (Sono entre 7h e 8h, Leitura entre 10 e 19 páginas, Upper Body com 4 de 5, Hidratação entre 2.400 e 2.999 ml, Alimentação entre 1.920 e 2.399 kcal), para exercitar "parcial com meta mínima atingida".
+4. **Upper Body, segundas-feiras** (tela de Treino, "Sessões anteriores"): 2026-11-23 com 5 de 5, 2026-11-16 com 4 de 5 (Rosca direta não feita), 2026-11-09 com 5 de 5 e 2026-11-02 com 5 de 5. As durações (52, 47, 55 e 50 min) não têm coluna: a duração da sessão é derivada do `done_at` das subtarefas do dia (decisão D7), então o gerador escolhe os `done_at` para reproduzi-las.
+5. **Água.** Cada dia tem de 4 a 8 entradas entre 07:00 e 21:00, quase sempre de 250 ou 500 ml (às vezes 100 ml ou 1 L). O total é de pelo menos 3.000 ml nos dias em que Hidratação atinge a ideal, de 2.400 a 2.999 ml nos dias em que atinge só a mínima e menor que 2.400 ml no dia sem metas cumpridas em que Hidratação é o hábito que falhou.
+6. **Refeições.** De 3 a 4 por dia (Café da manhã, Almoço, Lanche e, às vezes, Jantar), kcal total diária entre 1.920 e 2.650, com dias acima de 2.400. No dia sem metas cumpridas em que Alimentação é o hábito que falhou, abaixo de 1.920. Todas informam kcal, proteínas, carboidratos e gorduras.
 7. **Fibras:** informadas em exatamente **18 dos 30 dias de novembro de 2026** (01 a 30, incluindo hoje), como no exemplo "Fibras foram registradas em 18 de 30 dias" do §6.6. Nos dias sem fibras, nenhuma refeição tem linha de `fiber`. Em pelo menos 3 refeições o zero é explícito (`fiber` = 0), para provar que zero digitado é valor válido.
 8. **Outros nutrientes:** `sodium` e `sugar` informados em algumas refeições de poucos dias, para exercitar a exibição dinâmica de nutrientes.
 9. Refeições do histórico usam `saved_meal_id` em algumas ocorrências (por exemplo, Café padrão).
-10. **Pausados e arquivados** só geram histórico nos dias anteriores à mudança de status (Corrida até 2026-11-11, Diário de gratidão até 2026-11-02, Duolingo até 2026-09-13) e sempre atingem a meta, para o resultado da sequência não depender de como a pendência 1 de [banco](banco.md) for resolvida. Jejum 16h e Sem telas após 22h foram arquivados antes da janela e não geram linhas.
+10. **Pausados e arquivados** só geram histórico nos dias do período `active` (Corrida até 2026-11-11, Diário de gratidão até 2026-11-02, Duolingo até 2026-09-13) e sempre atingem a meta. Os dias dos períodos `paused` e `archived` não são programados e não viram "não cumprido" (decisão D1): o resultado da sequência não depende deles. Jejum 16h e Sem telas após 22h têm o período `active` encerrado antes da janela e não geram linhas.
 
 ## 7. Sequência esperada
 
@@ -194,6 +216,8 @@ Mapa dos dias com metas cumpridas e dos dias de falha (F) na janela:
 | 2026-11-18 a 2026-11-29 | 12 | metas cumpridas (**sequência atual**) |
 | 2026-11-30 (hoje) | | em andamento, ainda sem metas cumpridas; não quebra a sequência |
 
+O recorde (34) não é gravado: é calculado dos agregados diários (decisão D7). Nenhum dia da janela é neutro (decisão D8): os hábitos diários estão ativos em toda ela, então todo dia tem hábito programado.
+
 ## 8. Refeições salvas e templates
 
 ### Refeições salvas
@@ -209,7 +233,7 @@ Nomes das telas de Alimentação e de Nova refeição. Valores de nutrientes mar
 
 ### Templates embutidos (`template.builtin` = 1)
 
-As telas de Hábitos e de Estado vazio mostram conjuntos diferentes de nomes. O seed carrega a união, depois que o formato do `payload` for definido (pendência 14 em [banco](banco.md)):
+As telas de Hábitos e de Estado vazio mostram conjuntos diferentes de nomes. O seed carrega a união, depois que o formato do `payload` for definido (pendência 8 em [banco](banco.md)):
 
 | Nome | Descrição | Tela |
 |---|---|---|
@@ -221,7 +245,7 @@ As telas de Hábitos e de Estado vazio mostram conjuntos diferentes de nomes. O 
 
 ## 9. Configurações
 
-Sem alteração: valem os [padrões](banco.md) do banco.
+Valem os [padrões](banco.md) do banco, incluindo as chaves da decisão D7 (`notify.daily_summary.enabled`, `notify.streak_risk.enabled` e `notify.dnd.enabled` em `1`). `backup.last_at` e `ui.day_complete_shown_on` ficam sem linha.
 
 ## 10. Verificações depois de carregar
 
@@ -231,7 +255,7 @@ Referência: 2026-11-30, 16:40, seed base (sem o perfil opcional).
 
 - Hábitos programados hoje: 8 (ids 1, 2, 3, 4, 5, 8, 9, 10). Lower Body e Full Body não aparecem.
 - Ordem na lista: Sono 06:30, Meditação 07:00, Estudos · Inglês 08:00, Creatina 13:00, Upper Body 18:30, Leitura 21:30, depois os sem horário (Alimentação, Hidratação).
-- Estados: Meditação, Estudos · Inglês, Creatina e Leitura **concluídos**. Sono **parcial** com meta mínima atingida (7h05 de 7h mínima e 8h ideal). Upper Body **parcial**, 3/5 e mínima 4 não atingida. Alimentação **parcial**, "1.480 / 2.400 kcal · 3 refeições". Hidratação **parcial**, "1.750 / 3.000 ml".
+- Estados: Meditação, Estudos · Inglês, Creatina e Leitura **concluídos**. Sono **parcial** com meta mínima atingida (7h05 de 7h mínima e 8h ideal). Upper Body **parcial**, 3/5 e mínima 4 não atingida. Alimentação **parcial**, "1.480 / 2.400 kcal · 3 refeições" (abaixo da mínima de 1.920). Hidratação **parcial**, "1.750 / 3.000 ml" (abaixo da mínima de 2.400). Hoje, qualquer valor maior que zero e abaixo da ideal é parcial; a mínima só pesa em dia passado (decisão D2).
 - Percentual do dia: 4 de 8 (50%), 4 pendentes. A tela `Main.dc.html` marca Sono como concluído e mostra 5 de 8; vale o §6.2, que exige a meta ideal.
 - Hoje ainda não é dia com metas cumpridas (Upper Body 3/5, Alimentação e Hidratação abaixo da meta).
 - Sequência atual 12 e recorde 34.
@@ -243,10 +267,12 @@ Referência: 2026-11-30, 16:40, seed base (sem o perfil opcional).
 - Fibras aparece em "Nutrientes registrados" com a nota "Informadas em 2 de 3 refeições. O lanche não entra neste total."
 - Distribuição de macros por kcal (P×4, C×4, G×9): 392, 660 e 396 kcal, sobre 1.448, ou seja 27%, 46% e 27%.
 - O Lanche mostra chips de proteínas, carboidratos e gorduras, sem fibras.
+- A meta de 2.400 kcal vem de `nutrition_goal`; `goal_min` e `goal_ideal` do hábito 8 são nulos (decisão D5).
 
 **Hábitos**
 
-- Abas: Ativos (10), Pausados (2), Arquivados (3).
+- Abas: Ativos (10), Pausados (2), Arquivados (3), conforme o período aberto de `habit_status_period`.
+- Retomar Corrida 5 km em 2026-11-30 (teste): o período `paused` fecha em 2026-11-29 e um `active` abre em 2026-11-30. Os dias de 2026-11-12 a 2026-11-29 continuam não programados, nunca "não cumprido" (decisão D1).
 
 **Calendário e Analytics**
 
@@ -256,7 +282,7 @@ Referência: 2026-11-30, 16:40, seed base (sem o perfil opcional).
 
 ## 11. Perfil opcional: casos de borda
 
-Não vem do §7. Serve a testes de regra e **não pode ser combinado** com as verificações da seção 10, porque acrescenta hábitos programados hoje. Carregar só em banco de teste, por cima do seed base.
+Não vem do §7. Serve a testes de regra e **não pode ser combinado** com as verificações da seção 10, porque acrescenta hábitos programados hoje. Carregar só em banco de teste, por cima do seed base. Cada hábito 16 a 19 tem um período `active` aberto que cobre hoje.
 
 | Caso | Dados | Resultado esperado |
 |---|---|---|
