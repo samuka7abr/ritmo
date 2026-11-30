@@ -6,7 +6,7 @@ Fonte: [DESIGN.md §0, §1, §4, §5](../ritmo-design-handoff/DESIGN.md). O [bri
 
 ## O que o Ritmo é
 
-App Android de hábitos, metas e rotina pessoal. Funciona 100% offline: banco SQLite no aparelho, distribuição por APK, uma pessoa por instalação. Stack: Rust + Slint + SQLite (ver [stack](../arquitetura/stack.md)).
+App Android de hábitos, metas e rotina pessoal. Funciona 100% offline: banco SQLite no aparelho, distribuição por APK, uma pessoa por instalação. Stack: Rust + Slint + SQLite (ver [stack](../arquitetura/stack.md)). Versão mínima: Android 8 (API 26), decisão D9 (ver [decisoes](../decisoes.md)).
 
 O idioma da interface é português do Brasil. Todos os textos do design estão em pt-BR; internacionalização não está prevista.
 
@@ -60,7 +60,7 @@ O tipo é escolhido no sheet do botão (+) e pré-preenche o formulário. Mecani
 
 Os tipos Alimentação e Hidratação têm progresso derivado de registros próprios (`meal_nutrient` e `water_entry`), não de `habit_log.value`. Ver [banco](../dados/banco.md) e [estado do hábito](../dominio/estado-do-habito.md).
 
-O sheet (+) também oferece Registro rápido de Refeição e de Água e a opção Usar template. Eles não criam um tipo novo.
+Pode haver no máximo um hábito `water` e um `food` (decisão D4, ver [decisoes](../decisoes.md)). O sheet (+) também oferece Registro rápido de Refeição e de Água e a opção Usar template. Eles não criam um tipo novo; se o hábito `food` ou `water` ainda não existe, o Registro rápido abre a criação dele pré-preenchida (água: 3.000 ml). A meta de kcal do hábito de alimentação vem de `nutrition_goal` (decisão D5).
 
 ## Mecanismos de acompanhamento (5)
 
@@ -83,4 +83,3 @@ Contador, Duração e Quantidade usam valor por registro mais unidade (DESIGN.md
 Decidir e registrar aqui antes de implementar:
 
 - Orientação e telas grandes: o design cobre só retrato em 390 px de largura.
-- Versão mínima do Android: ver [stack](../arquitetura/stack.md).

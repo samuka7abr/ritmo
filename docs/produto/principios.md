@@ -16,7 +16,7 @@ Regras:
 - Em telas de lista, a linha inteira é o alvo de toque quando a ação principal for marcar (exemplo: exercício do Treino).
 - Nenhum alvo de toque menor que 44×44 px. Botão principal com 52 de altura.
 - Formulários só pedem o que é obrigatório: nome no hábito; nenhum nutriente na refeição. O resto tem padrão ou é opcional.
-- Registro rápido de Refeição e Água deve ficar no sheet do botão (+), sem passar pelo formulário de hábito.
+- Registro rápido de Refeição e Água deve ficar no sheet do botão (+), sem passar pelo formulário de hábito. Exceção: se o hábito `food` ou `water` ainda não existe, o registro rápido abre a criação dele pré-preenchida (água: 3.000 ml), porque há no máximo um de cada tipo (decisão D4, ver [decisoes](../decisoes.md)).
 
 Verificação: desfazer água e desmarcar hábito atualizam Dashboard, anel, barra e sequência imediatamente.
 
@@ -66,8 +66,8 @@ Regras:
 - No domínio, valor opcional é `Option`. Nunca converta `None` em 0 para somar, comparar ou exibir. Na tela, mostre "Não informado" no campo e "—" no resumo.
 - Total e média de um nutriente consideram só as refeições (ou dias) em que ele foi informado, e a tela diz em quantas ("Informadas em 2 de 3 refeições", "registradas em 18 de 30 dias").
 - Dia futuro nunca é "não cumprido": é pendente (hábito programado) ou não programado. Calorias e água de dia futuro aparecem como "—".
-- Dia sem hábito programado não conta para a sequência nem a quebra.
-- Hábito pausado não gera "não cumprido" no período pausado. Hábito pulado sai do cálculo do dia.
+- Dia sem hábito programado é neutro (visual de não programado), mostra "—" no percentual e não conta para a sequência nem a quebra, nem entra em denominador algum: taxa, dias perfeitos, heatmap (decisão D8, ver [decisoes](../decisoes.md)).
+- Hábito pausado não gera "não cumprido" no período pausado, e o arquivado continua nas análises dos períodos em que esteve ativo: o status é guardado por período (decisão D1, ver [decisoes](../decisoes.md)). Hábito pulado sai do cálculo do dia.
 - Não crie linhas de registro com valores padrão para dias sem interação. Sem linha significa nada registrado.
 - Período sem dados em Analytics mostra "—" nos KPIs e o texto "Registre alguns dias para ver tendências", nunca zeros.
 - Seed de desenvolvimento ([seed](../dados/seed.md)) nunca entra em build de release.
