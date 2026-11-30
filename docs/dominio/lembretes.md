@@ -2,12 +2,13 @@
 
 Define quais lembretes existem, quando cada um deve ou não ser exibido e o que a notificação contém. Não define como agendar no Android.
 
-Fonte: [DESIGN.md §6.9](../ritmo-design-handoff/DESIGN.md), com apoio de §5.6, §5.8 e §8. A implementação no Android (`AlarmManager`, permissões, reagendar no boot) fica em [../arquitetura/android.md](../arquitetura/android.md).
+Fonte: [DESIGN.md §6.9](../ritmo-design-handoff/DESIGN.md), com apoio de §5.6, §5.8 e §8. A decisão D7 ([decisoes.md](../decisoes.md)) acrescenta o lembrete por intervalo e as chaves que ligam e desligam as notificações globais. A implementação no Android (`AlarmManager`, permissões, reagendar no boot) fica em [../arquitetura/android.md](../arquitetura/android.md).
 
 ## Modelo
 
-- Por hábito: `reminder(id, habit_id, time, only_if_pending, enabled)`.
+- Por hábito: `reminder(id, habit_id, time, only_if_pending, enabled, interval_minutes, window_start, window_end)`. `interval_minutes` nulo é lembrete de horário único. Os três últimos campos são da decisão D7 (ver ../decisoes.md).
 - Globais, em `setting`: `notify.reminders` (padrão `'1'`), `notify.daily_summary` (padrão `'21:00'`), `notify.streak_risk` (padrão `'20:00'`), `notify.dnd` (padrão `'22:00-07:00'`).
+- Liga e desliga de cada global (decisão D7): `notify.daily_summary.enabled`, `notify.streak_risk.enabled` e `notify.dnd.enabled`, no mesmo formato de `notify.reminders` (`'1'` ligado, `'0'` desligado). Os horários e a janela continuam nas chaves acima.
 
 ## Lembretes por hábito
 
@@ -16,20 +17,30 @@ Fonte: [DESIGN.md §6.9](../ritmo-design-handoff/DESIGN.md), com apoio de §5.6,
 - `enabled = 0`: nunca dispara. É o toggle da lista de lembretes do formulário (§5.8).
 - `notify.reminders = 0` (Configurações, §5.6): nenhum lembrete de hábito dispara.
 
+### Lembrete por intervalo
+
+Decisão D7 (ver ../decisoes.md). O "lembrete a cada 2h" da hidratação (§7) é um lembrete com `interval_minutes` preenchido:
+
+- Dispara a cada `interval_minutes` minutos dentro da janela `window_start` a `window_end` (`'HH:MM'`, hora local). Fora da janela, não dispara.
+- Seed de hidratação: `interval_minutes = 120`, janela 09:00 a 21:00.
+- `enabled`, `only_if_pending`, `notify.reminders` e o não perturbe valem para cada disparo, como no lembrete de horário único.
+
 ## Notificações globais
 
 | Notificação | Configuração | Condição |
 |---|---|---|
-| Resumo do dia | `notify.daily_summary` (21:00) | no horário configurado |
-| Sequência em risco | `notify.streak_risk` (20:00) | só se houver hábitos pendentes hoje |
-| Não perturbe | `notify.dnd` (`'22:00-07:00'`) | **suprime tudo** na janela, hábitos e globais |
+| Resumo do dia | `notify.daily_summary` (21:00) | no horário configurado, com `notify.daily_summary.enabled` ligado |
+| Sequência em risco | `notify.streak_risk` (20:00) | só se houver hábitos pendentes hoje, com `notify.streak_risk.enabled` ligado |
+| Não perturbe | `notify.dnd` (`'22:00-07:00'`) | **suprime tudo** na janela, hábitos e globais, com `notify.dnd.enabled` ligado |
+
+Com o `enabled` de uma global desligado, ela nunca dispara. Com `notify.dnd.enabled` desligado, a janela não suprime nada.
 
 A janela do não perturbe cruza a meia-noite quando o início é maior que o fim (22:00 a 07:00). Um horário pertence à janela se está entre o início e o fim, passando pela meia-noite quando necessário. Uma janela com início menor que o fim (13:00 a 14:00) não cruza a meia-noite.
 
 ## Conteúdo da notificação de hábito
 
 - Título = nome do hábito.
-- Ação **"Concluir"** só quando o hábito é checkbox (`tracking = 'checkbox'`). Tocar na ação faz a mesma conclusão do check do app, no dia local atual (ver [estado-do-habito.md](estado-do-habito.md)). Hábitos de outros mecanismos não têm a ação.
+- Ação **"Concluir"** só quando o hábito é checkbox (`tracking = 'checkbox'`). Tocar na ação faz a mesma conclusão do check do app, no dia local atual: grava `habit_log.value = 1` (decisão D6, ver [estado-do-habito.md](estado-do-habito.md)). Hábitos de outros mecanismos não têm a ação.
 
 ## Fronteira com o Android
 
@@ -57,7 +68,7 @@ Função de decisão "exibir a notificação de hábito agora". Entradas: o lemb
 | 10 | 1 | 0 | pendente | 1 | 13:30 (dnd `13:00-14:00`) | não |
 | 11 | 1 | 0 | pendente | 1 | 21:00 (dnd `22:00-07:00`) | sim |
 
-Os testes do não perturbe não devem usar exatamente 22:00 nem 07:00 antes da decisão do Em aberto 7.
+Os testes do não perturbe não devem usar exatamente 22:00 nem 07:00 antes da decisão do Em aberto 6.
 
 Notificações globais:
 
@@ -67,18 +78,26 @@ Notificações globais:
 | 13 | Sequência em risco às 20:00, nenhum hábito pendente | não exibe |
 | 14 | Sequência em risco configurada para 22:30, dnd `22:00-07:00` | suprimida |
 | 15 | Resumo do dia às 21:00, dnd `22:00-07:00` | exibe |
+| 16 | Resumo do dia às 21:00, `notify.daily_summary.enabled = 0` | não exibe |
+| 17 | Sequência em risco às 20:00, 2 hábitos pendentes, `notify.streak_risk.enabled = 0` | não exibe |
+| 18 | Sequência em risco configurada para 22:30, 2 hábitos pendentes, dnd `22:00-07:00` com `notify.dnd.enabled = 0` | exibe |
+
+Lembrete por intervalo (hidratação: 120 min, janela 09:00 a 21:00), com `enabled = 1`, `notify.reminders = 1` e sem não perturbe:
+
+| # | Hora do disparo candidato | Exibe? |
+|---|---|---|
+| 19 | 08:00 (antes da janela) | não |
+| 20 | 15:00 (dentro da janela, no intervalo) | sim |
+| 21 | 22:00 (depois da janela) | não |
+| 22 | 15:00 com `enabled = 0` | não |
+| 23 | 15:00 com `only_if_pending = 1` e meta de água concluída | não |
 
 Conteúdo:
 
 | # | Hábito | Ação "Concluir" |
 |---|---|---|
-| 16 | `tracking = 'checkbox'` | presente |
-| 17 | `tracking = 'subtasks'`, `'counter'`, `'duration'` ou `'quantity'` | ausente |
-
-## Divergências com o schema
-
-- **"Lembrete a cada 2h".** O §7 descreve a hidratação com "lembrete a cada 2h". `reminder` só tem um horário fixo (`time`) por linha. O schema não tem campo de intervalo. O §5.12 também mostra "próximo lembrete". O handoff não diz se "a cada 2h" vira várias linhas de `reminder` ou precisa de um campo novo.
-- **Resumo e sequência em risco sem estado "desligado".** `notify.daily_summary` e `notify.streak_risk` guardam só um horário. Não há valor definido para desligar cada uma. Ver Em aberto 5.
+| 24 | `tracking = 'checkbox'` | presente |
+| 25 | `tracking = 'subtasks'`, `'counter'`, `'duration'` ou `'quantity'` | ausente |
 
 ## Em aberto
 
@@ -86,8 +105,8 @@ Conteúdo:
 2. **Lembretes de hábito pausado, arquivado ou fora do período.** Não está dito se param.
 3. **"Pendente" em `only_if_pending`.** Pode significar o estado pendente (sem progresso) ou "ainda não concluído", o que incluiria parcial. O mesmo vale para "pendentes" da sequência em risco.
 4. **Condição da sequência em risco.** Está dito "só se houver pendentes". Não está dito se também exige sequência atual maior que zero.
-5. **Como desligar** resumo do dia, sequência em risco e não perturbe. As chaves guardam só horário ou janela.
-6. **Suprimir.** O §6.9 diz "suprime tudo na janela". Não diz se a notificação é descartada ou adiada para o fim da janela.
-7. **Bordas da janela.** Não está dito se 22:00 e 07:00 pertencem à janela.
-8. **Ação "Concluir" em hábito bloqueado** por dependência ([subtarefas-e-dependencias.md](subtarefas-e-dependencias.md)).
-9. **Conteúdo do resumo do dia** e texto do corpo das notificações. Só o título do lembrete de hábito está definido.
+5. **Suprimir.** O §6.9 diz "suprime tudo na janela". Não diz se a notificação é descartada ou adiada para o fim da janela.
+6. **Bordas da janela.** Não está dito se 22:00 e 07:00 pertencem à janela.
+7. **Ação "Concluir" em hábito bloqueado** por dependência ([subtarefas-e-dependencias.md](subtarefas-e-dependencias.md)).
+8. **Conteúdo do resumo do dia** e texto do corpo das notificações. Só o título do lembrete de hábito está definido.
+9. **Disparos do lembrete por intervalo.** A D7 dá `interval_minutes` e a janela. Não diz se o primeiro disparo é `window_start`, se `window_end` é inclusivo (09:00 a 21:00 com 120 min dispara às 21:00?) nem qual o papel de `time` numa linha com intervalo.

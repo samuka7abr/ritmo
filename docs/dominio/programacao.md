@@ -2,13 +2,13 @@
 
 Define em quais dias um hábito ocorre. Todo cálculo de estado, dia e sequência começa aqui.
 
-Fonte: [DESIGN.md §6.1](../ritmo-design-handoff/DESIGN.md).
+Fonte: [DESIGN.md §6.1](../ritmo-design-handoff/DESIGN.md), com a decisão D1 ([decisoes.md](../decisoes.md)) para o histórico de status.
 
 ## Regra
 
 Um hábito está **programado** no dia `d` quando as quatro condições valem ao mesmo tempo:
 
-1. `status = 'active'`.
+1. O período de status que cobre `d` tem `status = 'active'` (decisão D1, ver ../decisoes.md). O §6.1 diz `habit.status = 'active'`, o que só enxerga o status de hoje. Ver "Períodos de status".
 2. `start_date <= d`.
 3. `end_date IS NULL` ou `d <= end_date`.
 4. A recorrência aceita `d`, conforme a tabela.
@@ -23,7 +23,7 @@ Um hábito está **programado** no dia `d` quando as quatro condições valem ao
 - `monthly` ignora `weekdays_mask`.
 - `time_of_day` não participa da programação. Serve para ordenar a lista e para lembretes.
 - `start_date` e `end_date` são inclusivos.
-- Passar de `end_date` não muda `status`. O hábito só deixa de ser programado. O handoff não prevê arquivamento automático.
+- Passar de `end_date` não muda o status. O hábito só deixa de ser programado. O handoff não prevê arquivamento automático.
 
 ## Bitmask de dias da semana
 
@@ -40,9 +40,23 @@ Um hábito está **programado** no dia `d` quando as quatro condições valem ao
 
 O bit de uma data é `1 << n`, com `n = 0` para domingo até `n = 6` para sábado. A configuração `week.first_day` muda só a ordem de exibição. Nunca deve mudar os bits gravados.
 
-## Pausado e arquivado
+## Períodos de status
 
-`status = 'paused'` e `status = 'archived'` tornam o hábito não programado. O período pausado não conta como não cumprido e não quebra a sequência. Detalhes de pausar, retomar e arquivar em [ciclo-de-vida.md](ciclo-de-vida.md).
+Decisão D1 (ver ../decisoes.md). O status do hábito tem histórico na tabela `habit_status_period(habit_id, status, from_date, to_date NULL)`.
+
+- Cada linha é um período de `status` (`active`, `paused` ou `archived`) de `from_date` até `to_date`, ambos inclusivos. `to_date` nulo é o período aberto, que vai de `from_date` em diante.
+- Cada hábito tem no máximo um período aberto.
+- Pausar, arquivar, retomar e restaurar fecham o período aberto em `hoje − 1` e abrem outro a partir de `hoje` ([ciclo-de-vida.md](ciclo-de-vida.md)).
+- `habit.status` continua existindo como cache do período aberto, para listas e filtros. A função "programado em `d`" lê os períodos, nunca `habit.status`.
+- Um dia sem período que o cubra não é programado.
+
+Consequências, que o cálculo deve cumprir:
+
+1. Dias anteriores à pausa ou ao arquivamento são avaliados pela recorrência normal, porque o período que os cobre é `active`.
+2. Dias dentro de um período `paused` são não programados, mesmo depois de Retomar. Não viram "não cumprido" e não quebram a sequência.
+3. Dias de um período `archived` são não programados. Dias anteriores continuam nas análises de períodos passados. Restaurar não torna programados os dias que ficaram arquivados.
+
+A tabela entra por migration nova (ver `../dados/`).
 
 ## Uso
 
@@ -50,7 +64,7 @@ Dashboard, calendário, % do dia, dia com metas cumpridas e sequência chamam a 
 
 ## Casos de teste
 
-Referência: 2026-11-30 é segunda-feira.
+Referência: 2026-11-30 é segunda-feira. Salvo indicação, o hábito tem um único período `active`, aberto, que cobre os dias testados.
 
 | # | Hábito | `d` | Programado? |
 |---|---|---|---|
@@ -71,27 +85,38 @@ Referência: 2026-11-30 é segunda-feira.
 | 15 | monthly, `month_days` `'1,15'` | 2026-12-01 | sim |
 | 16 | monthly, `month_days` `'1,15'` | 2026-11-30 | não |
 | 17 | monthly, `month_days` `'1,15'`, mask 2 | 2026-12-15 (terça) | sim (a máscara é ignorada) |
-| 18 | daily, mask 127, `status = 'paused'` | 2026-11-30 | não |
-| 19 | daily, mask 127, `status = 'archived'` | 2026-11-30 | não |
+| 18 | daily, mask 127, período aberto `paused` desde 2026-11-30 | 2026-11-30 | não |
+| 19 | daily, mask 127, período aberto `archived` desde 2026-11-30 | 2026-11-30 | não |
 
-## Divergências com o schema
+Histórico de status (decisão D1). Hábito daily, mask 127, `start_date` 2026-11-01, com os períodos `active` de 2026-11-01 a 2026-11-09, `paused` de 2026-11-10 a 2026-11-19 e `active` de 2026-11-20 em diante (aberto):
 
-**Pausa e arquivamento não têm histórico.** O §6.1 define "programado" com `status = active`, mas `habit.status` guarda só o estado atual, e `habit.status_changed_at` guarda só a última transição. Isso quebra dois requisitos do DESIGN.md.
+| # | `d` | Programado? |
+|---|---|---|
+| 20 | 2026-11-09 | sim (último dia ativo antes da pausa) |
+| 21 | 2026-11-10 | não (primeiro dia da pausa, início inclusivo) |
+| 22 | 2026-11-15 | não (dentro da pausa, mesmo depois de retomado) |
+| 23 | 2026-11-19 | não (último dia da pausa, fim inclusivo) |
+| 24 | 2026-11-20 | sim (dia da retomada) |
+| 25 | 2026-11-30 | sim |
 
-- Num hábito hoje pausado ou arquivado, a regra literal torna todos os dias passados "não programados". O histórico some. O §6.8 manda manter o histórico e o §5.4 manda mostrá-lo.
-- Num hábito já retomado, a regra literal olha `status = 'active'` e trata o período da pausa como dias programados sem registro. Eles viram "não cumprido" e quebram a sequência. O §6.1 diz o contrário.
+Hábito daily, mask 127, `start_date` 2026-11-01, `active` de 2026-11-01 a 2026-11-14 e `archived` de 2026-11-15 em diante (aberto):
 
-O que deve valer, qualquer que seja a modelagem:
+| # | `d` | Programado? |
+|---|---|---|
+| 26 | 2026-11-14 | sim (anterior ao arquivamento) |
+| 27 | 2026-11-15 | não |
+| 28 | 2026-11-30 | não |
 
-1. Dias anteriores à pausa ou ao arquivamento são avaliados pela recorrência normal.
-2. Dias dentro de um período de pausa são não programados, mesmo depois de Retomar.
-3. Dias após o arquivamento são não programados. Dias anteriores continuam nas análises de períodos passados.
+Hábito weekly, mask 2 (seg), com os períodos do caso 20 a 25:
 
-O schema atual não permite cumprir os itens 2 e 3 para hábitos que já mudaram de status mais de uma vez. Como registrar os períodos fica pendente (ver Em aberto).
+| # | `d` | Programado? |
+|---|---|---|
+| 29 | 2026-11-16 (segunda, dentro da pausa) | não (o período vence a recorrência) |
+| 30 | 2026-11-23 (segunda, depois da retomada) | sim |
+| 31 | 2026-11-24 (terça, depois da retomada) | não (recorrência) |
 
 ## Em aberto
 
-- **Modelagem do histórico de pausas e arquivamento.** O handoff não define. Precisa de uma decisão em `../dados/` antes de implementar o cálculo de dias passados.
 - **`monthly` com dia 29, 30 ou 31 em mês mais curto.** O handoff não diz se o hábito cai no último dia do mês ou simplesmente não ocorre.
 - **`month_days` vazio, com valores fora de 1 a 31 ou repetidos.** Só a validação de semanal é descrita (§5.8). Também não há validação para `monthly` sem dia nem para `daily` com `weekdays_mask = 0`.
-- **`start_date` no passado.** O formulário exige início e não o restringe. Um início retroativo cria dias programados sem registro, que viram "não cumprido" e quebram a sequência. O handoff não diz se isso é intencional nem qual é o valor padrão do campo.
+- **`start_date` no passado e `from_date` do primeiro período.** O formulário exige início e não o restringe. Um início retroativo cria dias programados sem registro, que viram "não cumprido" e quebram a sequência. O handoff não diz se isso é intencional nem qual é o valor padrão do campo. A D1 também não diz qual `from_date` recebe o primeiro período `active` de um hábito novo (data de criação ou `start_date`), o que muda o resultado para dias retroativos.

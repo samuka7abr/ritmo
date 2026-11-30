@@ -2,7 +2,7 @@
 
 Define como subtarefas concluem um hábito (automática e manualmente) e como uma dependência bloqueia um hábito no dia.
 
-Fonte: [DESIGN.md §6.4 e §6.5](../ritmo-design-handoff/DESIGN.md), com apoio de §5.8 e §5.9.
+Fonte: [DESIGN.md §6.4 e §6.5](../ritmo-design-handoff/DESIGN.md), com apoio de §5.8 e §5.9. As decisões D6 e D7 ([decisoes.md](../decisoes.md)) fecham o valor de `manual_done` ao desfazer e a duração da sessão.
 
 ## Subtarefas
 
@@ -26,7 +26,15 @@ Tabelas: `subtask(id, habit_id, position, name, detail)` e `subtask_log(subtask_
 ### Conclusão manual
 
 - "Concluir manualmente" grava `manual_done = 1` em `habit_log` e **não marca nenhuma subtarefa**. `subtask_log` fica intacto. O progresso exibido continua o mesmo (ex.: 3/5) enquanto o estado é concluído.
-- O botão da tela de treino alterna para "Desfazer conclusão manual" (§5.9). O valor que volta para `manual_done` está em Em aberto, em [estado-do-habito.md](estado-do-habito.md).
+- O botão da tela de treino alterna para "Desfazer conclusão manual" (§5.9). Desfazer volta `manual_done` para `NULL` (decisão D6, ver ../decisoes.md). O estado passa a seguir o progresso das subtarefas: 3 de 5 volta a parcial.
+
+### Duração da sessão
+
+Decisão D7 (ver ../decisoes.md). A tela de treino mostra a duração da sessão anterior (§5.9). Ela é **derivada**, sem coluna:
+
+- Duração da sessão do dia `d` = maior `done_at` menos menor `done_at` das linhas de `subtask_log` do hábito com `date = d`.
+- Com uma só subtarefa feita no dia, a duração é 0. Sem nenhuma linha, não há sessão e não há duração. A conclusão manual não cria `done_at`.
+- Desmarcar uma subtarefa apaga a linha dela, e a duração é recalculada sem ela.
 
 ### Casos de teste
 
@@ -44,6 +52,25 @@ Hábito com 5 subtarefas, `goal_min = 4`, hoje.
 | 8 | 1 | 5 de 5 | 0 | parcial (leitura literal, ver Em aberto 1 de [estado-do-habito.md](estado-do-habito.md)) | sim |
 | 9 | 1 | 5 de 5, depois desmarca todas | nulo | pendente | não |
 | 10 | 0 | 5 de 5 | nulo | não definido (ver Em aberto 1 abaixo) | não definido |
+| 11 | 1 | 3 de 5, depois "Concluir manualmente", depois "Desfazer conclusão manual" | `1`, depois `NULL` | concluído, depois parcial (3/5 intacto) | sim, depois não |
+
+Dia passado, mesmo hábito (decisão D2: o estado segue a meta mínima):
+
+| # | `auto_complete` | Subtarefas feitas | `manual_done` | Estado | Meta mínima atingida |
+|---|---|---|---|---|---|
+| 12 | 1 | 0 de 5 | nulo | não cumprido | não |
+| 13 | 1 | 3 de 5 | nulo | não cumprido | não |
+| 14 | 1 | 4 de 5 | nulo | parcial | sim |
+| 15 | 1 | 5 de 5 | nulo | concluído | sim |
+
+Duração da sessão (decisão D7), subtarefas de um mesmo dia:
+
+| # | `done_at` das linhas de `subtask_log` do dia | Duração |
+|---|---|---|
+| 16 | 18:02, 18:20 e 18:47 | 45 min |
+| 17 | 18:02 | 0 |
+| 18 | nenhuma linha (concluído manualmente) | sem duração |
+| 19 | 18:02, 18:20 e 18:47, depois a subtarefa de 18:47 é desmarcada | 18 min |
 
 ## Dependências
 
@@ -102,9 +129,8 @@ Ciclos, ao salvar:
 
 1. **Subtarefas com `auto_complete = 0`.** A regra 4 do §6.2 cita "todas as subtarefas, se `auto_complete`". O handoff não diz o que acontece com todas marcadas e `auto_complete = 0`: só a conclusão manual conclui, ou `goal_ideal` (em subtarefas) pode concluir.
 2. **Editar a lista de subtarefas.** Adicionar ou remover subtarefas muda o "total" de dias passados, porque o progresso usa as subtarefas atuais. Remover uma apaga os `subtask_log` dela (`ON DELETE CASCADE`). O handoff não diz se o histórico deve ser preservado.
-3. **Duração da sessão anterior (§5.9).** A tela mostra data, duração e x/5. O schema só tem `done_at` por subtarefa. Não há coluna de duração nem definição de como derivá-la.
-4. **Dependência não aplicável no dia.** O handoff não diz se bloqueia o hábito quando a dependência é pulada, não programada no dia (por exemplo, dependência semanal e dependente diário), pausada ou arquivada.
-5. **Alcance do bloqueio.** O §6.5 descreve só o check desabilitado. Não diz se o bloqueio também impede registrar progresso (subtarefas, +250 ml, valor de contador) nem a ação "Concluir" da notificação.
-6. **Dependência desmarcada depois.** Se B é desmarcado depois que H já foi concluído, o handoff não diz se H continua concluído.
-7. **Bloqueio em dias passados.** O §6.5 diz "no dia". Não esclarece se a edição de um dia passado também respeita o bloqueio.
-8. **Texto com várias dependências.** O subtítulo é "Depois de <hábito>". O handoff não diz qual nome mostrar quando há mais de uma dependência pendente.
+3. **Dependência não aplicável no dia.** O handoff não diz se bloqueia o hábito quando a dependência é pulada, não programada no dia (por exemplo, dependência semanal e dependente diário), pausada ou arquivada.
+4. **Alcance do bloqueio.** O §6.5 descreve só o check desabilitado. Não diz se o bloqueio também impede registrar progresso (subtarefas, +250 ml, valor de contador) nem a ação "Concluir" da notificação.
+5. **Dependência desmarcada depois.** Se B é desmarcado depois que H já foi concluído, o handoff não diz se H continua concluído.
+6. **Bloqueio em dias passados.** O §6.5 diz "no dia". Não esclarece se a edição de um dia passado também respeita o bloqueio.
+7. **Texto com várias dependências.** O subtítulo é "Depois de <hábito>". O handoff não diz qual nome mostrar quando há mais de uma dependência pendente.

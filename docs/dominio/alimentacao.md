@@ -2,7 +2,15 @@
 
 Define como refeições e nutrientes são registrados, somados e mostrados, com a regra de que nutriente não informado nunca vira zero.
 
-Fonte: [DESIGN.md §6.6](../ritmo-design-handoff/DESIGN.md), com apoio de §1 (princípio 4), §5.10, §5.11 e §7.
+Fonte: [DESIGN.md §6.6](../ritmo-design-handoff/DESIGN.md), com apoio de §1 (princípio 4), §5.10, §5.11 e §7. As decisões D3, D4 e D5 ([decisoes.md](../decisoes.md)) definem a meta de kcal, a mínima e a quem a refeição pertence.
+
+## Hábito de alimentação
+
+Decisão D4 (ver ../decisoes.md). Existe no máximo um hábito com `kind = 'food'` (índice único parcial, contando hábitos não excluídos).
+
+- `meal` tem `habit_id NOT NULL REFERENCES habit(id) ON DELETE CASCADE`. Toda refeição pertence ao hábito de alimentação. `meal_nutrient` apaga junto com a refeição.
+- "Registro rápido › Refeição" sem o hábito cadastrado abre a criação dele, pré-preenchida, em vez do formulário de refeição.
+- Excluir o hábito apaga as refeições e seus nutrientes ([ciclo-de-vida.md](ciclo-de-vida.md)). `saved_meal` não é apagada.
 
 ## Regra central
 
@@ -25,7 +33,7 @@ Critério de aceite do §9: nutriente vazio nunca aparece como 0 nem entra em to
 - Mostrar `n` no resumo do dia só se ao menos uma refeição de `d` o informou. A view `v_daily_nutrient` já entrega isso: só tem linha para `(date, nutrient)` com valor, com `total`, `meals_with_value` e `meals_in_day`.
 - Nota de cobertura: quando `meals_with_value < meals_in_day`, mostrar "Informadas em X de Y refeições", com `X = meals_with_value` e `Y = meals_in_day`. A segunda frase nomeia a refeição que ficou de fora ("O lanche não entra neste total.", §5.10). Com `X = Y`, sem nota.
 - `Y` conta todas as refeições do dia, inclusive as que não informaram nenhum nutriente.
-- Calorias seguem a mesma regra. O total de kcal é o progresso do hábito de alimentação ([estado-do-habito.md](estado-do-habito.md)).
+- Calorias seguem a mesma regra. O total de kcal é o progresso do hábito de alimentação ([estado-do-habito.md](estado-do-habito.md)), comparado com a meta e a mínima de "Metas".
 
 ### Exemplo com os dados do §7
 
@@ -96,11 +104,24 @@ As 1448 kcal derivadas diferem das 1480 kcal digitadas. É esperado.
 
 `nutrition_goal(nutrient, daily_target)`. Valores do §7: kcal 2400, protein 160, carbs 270, fat 75, fiber 30.
 
+A meta de kcal tem **fonte única** (decisão D5, ver ../decisoes.md):
+
+- `nutrition_goal` com `nutrient = 'kcal'` guarda a meta de kcal. O hábito de alimentação lê a meta dali, e o anel da tela de alimentação usa o mesmo valor.
+- `habit.goal_ideal` e `habit.goal_min` ficam nulos para `kind = 'food'`.
+- A meta ideal do hábito é a meta de kcal. A meta mínima é **80% da meta de kcal** (decisões D3 e D5). Seed: 2.400 kcal de meta, 1.920 kcal de mínima.
+
+Estado do hábito com meta 2.400 e mínima 1.920 (regras de [estado-do-habito.md](estado-do-habito.md)):
+
+| Total de kcal do dia | Hoje | Dia passado |
+|---|---|---|
+| 0 | pendente | não cumprido |
+| 1480 | parcial, abaixo da mínima | não cumprido |
+| 1920 | parcial, mínima atingida | parcial, mínima atingida |
+| 2400 | concluído | concluído |
+
 ## Divergências com o schema
 
-- **Meta de kcal em dois lugares.** Pode estar em `nutrition_goal.daily_target` (`nutrient = 'kcal'`) e em `habit.goal_ideal` do hábito de alimentação. O handoff não diz qual é a fonte da verdade para o estado do hábito (§6.2) e para o anel da tela (§5.10).
 - **`saved_meal_nutrient` sem `CHECK (amount >= 0)`.** Só `meal_nutrient` tem a restrição. O domínio deve validar `amount >= 0` antes de gravar nas duas tabelas.
-- **Refeições não têm `habit_id`.** `meal` e `meal_nutrient` não apontam para um hábito. A ligação com o hábito de alimentação é feita por `habit.kind = 'food'`, o que pressupõe um único hábito desse tipo.
 
 ## Em aberto
 
@@ -109,5 +130,4 @@ As 1448 kcal derivadas diferem das 1480 kcal digitadas. É esperado.
 3. **Arredondamento da entrada em kJ.** Converter kJ digitado para kcal gera decimais. O handoff não define se arredonda antes de gravar.
 4. **Hora ao adicionar refeição salva "com um toque" (§5.10).** `meal.time` é obrigatório e a refeição salva não tem hora. Não está dito se usa a hora atual.
 5. **Nota com mais de uma refeição de fora.** O handoff só mostra o exemplo com uma ("O lanche não entra neste total."). Não define o texto para duas ou mais.
-6. **Mais de um hábito `kind = 'food'`.** Refeições não têm `habit_id`, então vários hábitos de alimentação compartilhariam as mesmas refeições. O handoff não prevê nem proíbe.
-7. **Nutrientes extras.** `nutrient_def` inclui `sodium` e `sugar` (não embutidos) e a tela tem "+ Outro nutriente". A regra central vale para eles. O handoff não diz se têm meta ou aparecem nas médias do Analytics.
+6. **Nutrientes extras.** `nutrient_def` inclui `sodium` e `sugar` (não embutidos) e a tela tem "+ Outro nutriente". A regra central vale para eles. O handoff não diz se têm meta ou aparecem nas médias do Analytics.
