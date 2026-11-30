@@ -61,15 +61,41 @@ Regras:
 
 ## Portas
 
-Traits definidas na Aplicação, implementadas fora dela:
+Traits definidas na Aplicação (`crates/ritmo-app/src/ports/`, um arquivo por área), implementadas fora dela:
 
-| Porta | Implementações |
-|---|---|
-| Repositórios de dados e transação | Persistência (SQLite); implementação em memória nos testes |
-| Relógio (data e hora local) | Sistema (`chrono::Local`); relógio fixo nos testes e no seed |
-| Notificações e alarmes | Ponte Android; implementação neutra fora do Android |
-| Tema do sistema, insets, vibração | Ponte Android; implementação neutra fora do Android |
-| Seletor de arquivos | Ponte Android; implementação neutra fora do Android |
+| Porta | Arquivo | Implementações |
+|---|---|---|
+| `HabitRepo`: hábitos, períodos de status, subtarefas, dependências, lembretes, ordem | `ports/habits.rs` | Persistência (SQLite); `MemoryStore` nos testes |
+| `LogRepo`: `habit_log` e `subtask_log` por dia e intervalo | `ports/logs.rs` | idem |
+| `WaterRepo`: `water_entry` | `ports/water.rs` | idem |
+| `NutritionRepo`: refeições e nutrientes, refeições salvas, metas, `nutrient_def` | `ports/nutrition.rs` | idem |
+| `SettingsRepo`: `setting` (texto por chave) | `ports/settings.rs` | idem |
+| `TemplateRepo`: `template` | `ports/templates.rs` | idem |
+| `Clock`: data e hora local | `ports/clock.rs` | `SystemClock` (`chrono::Local`, na Aplicação por ser borda); `FixedClock` nos testes e no seed |
+| `Platform`: alarmes (`ScheduledAlarm` do domínio), tema do sistema, vibração | `ports/platform.rs` | Ponte Android; `NullPlatform` (só registra) fora do Android |
+| Seletor de arquivos | a criar com o backup (onda 2) | Ponte Android; implementação neutra fora do Android |
+
+`Store` (`ports/mod.rs`) é `HabitRepo + LogRepo + WaterRepo + NutritionRepo + SettingsRepo + TemplateRepo + Send`, com implementação automática para quem implementa as seis. `App` (`app.rs`) guarda `Box<dyn Store>`, `Box<dyn Clock>` e `Box<dyn Platform>` e não tem lógica: os casos de uso são funções livres `pub fn caso(app: &App, ...)` em `usecases/<área>.rs`.
+
+Contrato para quem implementa as portas de dados (SQLite):
+
+- Os métodos recebem `&self` (conexão com interior mutability, `Send`) e devolvem `AppResult`. Nomes de método são únicos entre as traits, porque `dyn Store` junta todas.
+- Operação atômica é UM método: `create_habits` (hábito, período inicial, subtarefas, dependências e lembretes, de todos os registros ou nada), `update_habit` (substitui subtarefas por id, dependências e lembretes), `save_status_periods` (períodos e cache `habit.status`, decisão D1), `add_meal` e `update_meal` (refeição e nutrientes), `set_settings`. Cada um é uma transação.
+- A porta fala em tipos do domínio (`Habit`, `StatusPeriod`, `HabitLog`, `Meal`, `NutrientChange`, `TemplateSnapshot`). Serializar o `payload` do template é da implementação.
+- Só linhas e somas, sem regra de §6: `water_totals_between` e `kcal_totals_between` mapeiam as views `v_daily_water` e `v_daily_nutrient`. Estado, progresso e sequência saem do domínio, no motor `usecases/engine.rs`.
+- Restrições do banco (índices únicos de água e alimentação, `CHECK`s) viram `AppError::Conflict` ou `AppError::Storage`. A Aplicação valida antes (D4, ciclos, metas), então esses erros indicam bug ou concorrência.
+- `delete_*` devolvem `false` quando a linha não existia; `update_*` devolvem `AppError::NotFound`.
+
+Decisões PROVISÓRIAS da Aplicação (onda 1), válidas até o usuário decidir:
+
+- Sequência atual e recorde: varredura dos dias do início do hábito mais antigo até hoje, calculando cada dia com o domínio (sem tabela de agregados, [banco](../dados/banco.md), pendência 2).
+- Mudar o tipo de um hábito de água ou alimentação, ou torná-lo um deles, é rejeitado (os registros pertencem ao hábito). Editar `start_date` não mexe nos períodos de status.
+- Em alimentação, `goal_min` e `goal_ideal` do formulário são zerados (decisão D5). Hábito de água exige `goal_ideal`.
+- O bloqueio por dependência não é imposto nos casos de uso de registro: a UI desabilita o check (`TodayHabit::blocked_by`).
+- Tocar o check de um hábito que não é checkbox: concluído vira `manual_done = 0`, não concluído vira `manual_done = 1`. Qualquer escrita que faça o hábito passar a concluído vibra, se `feedback.haptics` estiver ligado.
+- Checkbox desmarcado apaga a linha de `habit_log`, exceto se ela ainda guardar nota, pulo ou `manual_done`.
+- Nome da refeição é obrigatório (o design não define a validação da sheet de refeição).
+- Os alarmes são reconstruídos (`usecases::reminders::reschedule`) depois de cada escrita que muda lembretes ou o estado do dia, sem falhar o caso de uso se a plataforma recusar.
 
 ## Estrutura de pastas proposta
 
