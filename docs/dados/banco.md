@@ -22,6 +22,8 @@ Pragmas:
 - `PRAGMA journal_mode = WAL` fica gravado no arquivo. Ver "Backup e WAL" abaixo.
 - `PRAGMA user_version` guarda a versão do esquema, gerida pelo `rusqlite_migration` (decisão D9, ver [decisoes](../decisoes.md)). Ver "Migrations".
 
+Implementação: `ritmo_storage::db` (`open`, `open_in_memory`, `migrate`, `enable_foreign_keys`). A ordem de abertura é `foreign_keys = ON`, conferência da versão, `journal_mode = WAL` (só em arquivo; em memória não existe) e migrations. A conferência vem antes do WAL porque trocar o modo de journal altera o arquivo, e um banco recusado não pode ser alterado.
+
 Os timestamps têm `DEFAULT` com `strftime(..., 'localtime')`. O código deve sempre informar o valor a partir do relógio injetado ([estrutura](../arquitetura/estrutura-do-projeto.md)); o `DEFAULT` é só rede de segurança.
 
 ## Mudanças da migration 0001 sobre o schema.sql
@@ -34,6 +36,7 @@ O [schema.sql](../ritmo-design-handoff/sql/schema.sql) do handoff é a base. A m
 | D1 | Criar `habit_status_period` e o índice único parcial do período aberto |
 | D4 | Índice único parcial por `kind` para `water` e para `food`. `habit_id INTEGER NOT NULL REFERENCES habit(id) ON DELETE CASCADE` em `water_entry` e em `meal` |
 | D7 | `reminder` ganha `interval_minutes`, `window_start` e `window_end` (anuláveis). Novas chaves em `setting` |
+| Pendência 7 | `saved_meal_nutrient.amount` ganha `CHECK (amount >= 0)`, como `meal_nutrient` (a `0001` ainda não foi commitada) |
 | D5, D6, D3 | Sem DDL: mudam só o significado dos dados. Meta de kcal só em `nutrition_goal`; `manual_done` tri-estado; `goal_min` nulo significa `goal_ideal` |
 
 Recorde de sequência e duração da sessão de treino não ganham coluna: o primeiro é calculado dos agregados diários ([performance](../arquitetura/performance.md)) e a segunda é derivada de `subtask_log` (decisão D7, ver [decisoes](../decisoes.md)).
@@ -187,7 +190,7 @@ Valem para todo o código. Qualquer violação é bug.
 11. O runner é o `rusqlite_migration` 2.x e a versão fica em `PRAGMA user_version` (decisão D9, ver [decisoes](../decisoes.md)). A tabela `schema_version` do schema.sql não existe no esquema do app. Não criar outra fonte de versão.
 12. Testes: aplicar todas as migrations em banco vazio e verificar o esquema; migrar a partir de cada versão anterior com os dados do [seed](seed.md).
 
-Local proposto dos arquivos: `crates/ritmo-storage/migrations/` ([estrutura](../arquitetura/estrutura-do-projeto.md)).
+Arquivos em `crates/ritmo-storage/migrations/` (`0001_initial.sql`), embutidos no binário com `include_str!` ([estrutura](../arquitetura/estrutura-do-projeto.md)). Versões: `rusqlite` 0.43 (features `bundled` e `backup`) e `rusqlite_migration` 2.9, que exige `rusqlite ^0.43`. A recusa de banco mais novo é o erro tipado `StorageError::SchemaTooNew`.
 
 ## Backup e WAL
 
@@ -232,13 +235,13 @@ O handoff e as [decisões](../decisoes.md) não resolvem os pontos abaixo. Decid
 | # | Lacuna | Por que importa | Decisão necessária |
 |---|---|---|---|
 | 1 | O histórico é recalculado com a configuração atual do hábito (programação, metas, subtarefas). O histórico de status já é versionado (decisão D1), o resto não | Editar meta ou apagar uma subtarefa reescreve estados e frações de dias passados | Aceitar, ou versionar a configuração por data |
-| 2 | Não há tabela de agregados diários | Ver [performance](../arquitetura/performance.md). O recorde sai deles (decisão D7) | Desenho e migration dos agregados |
-| 3 | Unidade de armazenamento de duração: o formulário pede horas para Sono e minutos para Estudos | `value` é `REAL`; 7h05 vira 7,0833 se for em horas | Padronizar em minutos ou manter por hábito |
+| 2 | Não há tabela de agregados diários | Ver [performance](../arquitetura/performance.md). O recorde sai deles (decisão D7) | Desenho e migration dos agregados. **PROVISÓRIO (onda 1):** sem tabela de agregados; o recorde é calculado sob demanda |
+| 3 | Unidade de armazenamento de duração: o formulário pede horas para Sono e minutos para Estudos | `value` é `REAL`; 7h05 vira 7,0833 se for em horas | Padronizar em minutos ou manter por hábito. **PROVISÓRIO (onda 1):** por hábito, como no [seed](seed.md) (Sono em horas, Estudos em minutos) |
 | 4 | `setting` não tem chave de primeiro uso (a decisão D7 não cria) | O estado vazio do primeiro uso precisa de critério | Decidir se o estado vazio é derivado de não haver hábitos ou se ganha chave |
 | 5 | Marcadores de séries por exercício não têm coluna (a duração da sessão é derivada, decisão D7) | A tela Treino mostra séries por exercício | Definir onde guardar, ou cortar do escopo |
 | 6 | `unit.weight` existe, mas peso só aparece em texto livre (`subtask.detail`) | A configuração não teria efeito | Decidir se há dado estruturado de peso |
-| 7 | `saved_meal_nutrient.amount` não tem `CHECK (amount >= 0)`, ao contrário de `meal_nutrient` | Inconsistência de validação | Adicionar na migration `0001` (antes do primeiro commit) ou em migration seguinte |
-| 8 | Formato do `payload` de template indefinido, e o schema.sql não traz templates embutidos | Necessário para "Usar template" e para o estado vazio | Definir o JSON e os templates ([seed](seed.md) lista os das telas) |
-| 9 | Sem linha de kcal em `nutrition_goal`: a decisão D5 fixa a fonte da meta, não o caso sem meta. Também não há metas iniciais fora do [seed](seed.md) | Sem meta, o anel de kcal não tem total e a mínima de 80% não tem base | Definir comportamento sem meta ou metas iniciais |
-| 10 | `reminder.time` é `NOT NULL` e a decisão D7 não diz o valor de um lembrete por intervalo | Toda linha por intervalo precisa de um `time` | Definir o valor (o [seed](seed.md) usa `window_start`, como sugestão) ou tornar a coluna anulável |
-| 11 | A decisão D1 não diz qual é o `from_date` do primeiro período de um hábito novo | Define desde quando ele pode estar programado | `start_date` ou data de criação (o [seed](seed.md) usa `start_date`, como sugestão) |
+| 7 | ~~`saved_meal_nutrient.amount` não tem `CHECK (amount >= 0)`~~ | Resolvida: o `CHECK` está na migration `0001` | Nenhuma |
+| 8 | Formato do `payload` de template indefinido, e o schema.sql não traz templates embutidos | Necessário para "Usar template" e para o estado vazio | Definir o JSON e os templates ([seed](seed.md) lista os das telas). **PROVISÓRIO (onda 1):** sem templates embutidos na `0001`; a tabela `template` existe vazia e o seed não carrega templates |
+| 9 | Sem linha de kcal em `nutrition_goal`: a decisão D5 fixa a fonte da meta, não o caso sem meta. Também não há metas iniciais fora do [seed](seed.md) | Sem meta, o anel de kcal não tem total e a mínima de 80% não tem base | Definir comportamento sem meta ou metas iniciais. **PROVISÓRIO (onda 1):** a `0001` não cria metas (`nutrition_goal` vazia); só o seed as insere. O comportamento sem meta segue pendente no domínio |
+| 10 | `reminder.time` é `NOT NULL` e a decisão D7 não diz o valor de um lembrete por intervalo | Toda linha por intervalo precisa de um `time` | Definir o valor (o [seed](seed.md) usa `window_start`, como sugestão) ou tornar a coluna anulável. **PROVISÓRIO (onda 1):** `time = window_start` nos lembretes por intervalo; a coluna continua `NOT NULL` |
+| 11 | A decisão D1 não diz qual é o `from_date` do primeiro período de um hábito novo | Define desde quando ele pode estar programado | `start_date` ou data de criação (o [seed](seed.md) usa `start_date`, como sugestão). **PROVISÓRIO (onda 1):** `from_date` do primeiro período = `start_date` |

@@ -13,12 +13,12 @@ Legenda de origem usada nas tabelas:
 
 ## Regras de uso
 
-1. O seed é só para desenvolvimento. Nunca entra em build de release. O mecanismo (feature, `cfg` ou subcomando) está pendente.
+1. O seed é só para desenvolvimento. Nunca entra em build de release. O mecanismo (feature, `cfg` ou subcomando) está pendente. A carga em si é `ritmo_storage::seed::seed(&mut conn, today)`: SQL direto, uma única transação (desfeita se algo falhar), recusa banco que já tenha hábitos.
 2. O seed assume banco recém-migrado, com as [configurações padrão](banco.md). Para recarregar, recrie o banco; o seed não apaga nem mescla dados existentes.
 3. Data de referência fixa: **segunda-feira, 2026-11-30, 16:40**. Entra pelo relógio injetado ([estrutura](../arquitetura/estrutura-do-projeto.md)). Todas as datas abaixo são absolutas.
 4. Os IDs são fixos e explícitos, para os testes poderem referenciar os hábitos.
 5. Dados do dia de hoje são literais do §7. O histórico é sintético, gerado por regras determinísticas (gerador com semente fixa) que reproduzem a sequência atual e o recorde do §7.
-6. Opcional e pendente: modo relativo, que desloca todas as datas por um múltiplo de 7 dias para o "hoje" real, mantendo os dias da semana (Upper Body continua na segunda-feira).
+6. **PROVISÓRIO (onda 1):** modo relativo implementado em `seed(conn, today)`. `today` pode ser a data de referência ou diferir dela por um múltiplo de 7 dias; todas as datas se deslocam juntas e os dias da semana se mantêm (Upper Body continua na segunda-feira). Outro `today` falha com `StorageError::SeedDateNotAligned`. Com `today` = referência, é o seed literal descrito aqui.
 
 ## 1. Hábitos
 
@@ -50,6 +50,9 @@ Notas:
 - Hidratação: `step_value` = 250 (sugestão). O §7 não define mínima; `goal_min` = 2400 vem da decisão D3.
 - Alimentação: `goal_min` e `goal_ideal` ficam nulos (decisão D5). A meta de 2.400 kcal está em `nutrition_goal` (seção 4) e a mínima é 80% dela, 1.920 kcal, derivada e sem coluna (decisões D3 e D5).
 - Sono: `unit` = `h`, como pede o formulário. Ver pendência 3 em [banco](banco.md).
+- Mínima de Lower Body e Full Body: com `goal_min` e `goal_ideal` nulos, a mínima é a ideal, que é concluir todas as subtarefas (6 e 7). O gerador do histórico e os testes assumem isso.
+- `step_value`: só a Hidratação (250) tem. Leitura (quantidade) e Duolingo (contador) ficam nulos porque o handoff não define o passo; se a UI precisar de um, o valor é decisão pendente.
+- Auditoria: `created_at` = `start_date` às 08:00 e `updated_at` = `status_changed_at` (ou `created_at`, se nulo). Os `DEFAULT` com relógio do sistema nunca são usados: toda linha do seed informa o timestamp.
 
 ### Pausados
 
@@ -191,7 +194,20 @@ Janela: de **2026-08-16** (domingo, primeira coluna do heatmap de 16 semanas) a 
 7. **Fibras:** informadas em exatamente **18 dos 30 dias de novembro de 2026** (01 a 30, incluindo hoje), como no exemplo "Fibras foram registradas em 18 de 30 dias" do §6.6. Nos dias sem fibras, nenhuma refeição tem linha de `fiber`. Em pelo menos 3 refeições o zero é explícito (`fiber` = 0), para provar que zero digitado é valor válido.
 8. **Outros nutrientes:** `sodium` e `sugar` informados em algumas refeições de poucos dias, para exercitar a exibição dinâmica de nutrientes.
 9. Refeições do histórico usam `saved_meal_id` em algumas ocorrências (por exemplo, Café padrão).
-10. **Pausados e arquivados** só geram histórico nos dias do período `active` (Corrida até 2026-11-11, Diário de gratidão até 2026-11-02, Duolingo até 2026-09-13) e sempre atingem a meta. Os dias dos períodos `paused` e `archived` não são programados e não viram "não cumprido" (decisão D1): o resultado da sequência não depende deles. Jejum 16h e Sem telas após 22h têm o período `active` encerrado antes da janela e não geram linhas.
+10. **Pausados e arquivados** só geram histórico nos dias do período `active` (Corrida até 2026-11-11, Diário de gratidão até 2026-11-02, Duolingo até 2026-09-13) e sempre atingem a meta. Os dias dos períodos `paused` e `archived` não são programados e não viram "não cumprido" (decisão D1): o resultado da sequência não depende deles. Jejum 16h e Sem telas após 22h têm o período `active` encerrado antes da janela e não geram linhas. O último treino da Corrida (terça e quinta) é 2026-11-10, porque 2026-11-11 é quarta-feira.
+
+### Parâmetros do gerador (implementação)
+
+O gerador é `ritmo_storage::seed` (SplitMix64 com semente fixa, uma sequência por dia, sem `rand`). As regras acima deixam escolhas em aberto; estas são as fixadas no código e cobertas pelos testes:
+
+- **Hábito que falha em cada dia sem metas cumpridas:** 2026-08-24 Upper Body (2 de 5), 2026-09-09 Hidratação (menos de 2.400 ml), 2026-09-12 Alimentação (menos de 1.920 kcal), 2026-10-17 Leitura (4 páginas), 2026-10-24 Meditação (sem linha), 2026-11-03 Sono (menos de 7h), 2026-11-17 Estudos · Inglês (20 min).
+- **Dia parcial (regra 3):** a cada quatro dias (índice do dia a partir de 2026-08-16, resto 2), fora os dias de falha, um hábito programado entre Sono, Leitura, Hidratação, Alimentação e Upper Body (este só nas segundas sem sessão fixa) fica entre a mínima e a ideal. A segunda 2026-11-16 é sempre parcial por Upper Body (4 de 5).
+- **Água:** 4 a 8 entradas em janelas iguais entre 07:00 e 21:00, valores 250 (42%), 500 (42%), 100 (8%) e 1 L (8%), sorteadas até o total cair na faixa do nível do dia.
+- **Refeições:** 3 refeições (28%, 45% e 27% das kcal) ou 4, com Jantar (22%, 33%, 15% e 30%). Proteína ≈ kcal/16, carboidrato ≈ 45% e gordura ≈ kcal/30, com variação pequena. Kcal do dia: 2.400 a 2.650 (ideal), 1.920 a 2.390 (parcial) e 1.500 a 1.890 (falha).
+- **Fibras (regra 7):** com `d` = dias antes de hoje, o dia tem fibras se `d % 5` não é 2 nem 3 (18 dos 30 dias de novembro, incluindo hoje). Café da manhã (4 a 6 g), Almoço (8 a 14 g) e Jantar (5 a 9 g) informam; o Lanche não. O zero explícito é o `fiber` = 0 do Lanche em 2026-11-11, 2026-11-14 e 2026-11-21.
+- **Sódio e açúcar (regra 8):** nos dias com `d % 17` = 4 (7 dias): sódio no Almoço (650 a 900 mg) e açúcar no Lanche (10 a 24 g).
+- **Café padrão (regra 9):** em um dia a cada três o café da manhã é a refeição salva 1 (nome "Café padrão", `saved_meal_id` = 1, kcal 420 e os 4 nutrientes dela, sem fibra); a diferença de kcal vai para o Almoço.
+- **IDs:** hábitos, subtarefas e refeições salvas têm id fixo. Refeições, entradas de água e nutrientes têm id automático, em ordem cronológica: o histórico entra antes dos registros de hoje.
 
 ## 7. Sequência esperada
 
@@ -233,7 +249,7 @@ Nomes das telas de Alimentação e de Nova refeição. Valores de nutrientes mar
 
 ### Templates embutidos (`template.builtin` = 1)
 
-As telas de Hábitos e de Estado vazio mostram conjuntos diferentes de nomes. O seed carrega a união, depois que o formato do `payload` for definido (pendência 8 em [banco](banco.md)):
+As telas de Hábitos e de Estado vazio mostram conjuntos diferentes de nomes. O seed carrega a união, depois que o formato do `payload` for definido (pendência 8 em [banco](banco.md)). **PROVISÓRIO (onda 1):** o formato segue indefinido, então o seed não carrega templates e a tabela `template` fica vazia (contagem 0):
 
 | Nome | Descrição | Tela |
 |---|---|---|

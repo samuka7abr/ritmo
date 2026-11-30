@@ -1,0 +1,19 @@
+[package]
+name = "ritmo-storage"
+description = "Persistência SQLite do Ritmo."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+ritmo-domain = { workspace = true }
+ritmo-app = { workspace = true }
+chrono = { workspace = true }
+thiserror = { workspace = true }
+# `bundled` embute o SQLite (sem libsqlite do sistema, necessário no Android);
+# `backup` expõe a API de backup do SQLite (docs/dados/banco.md, "Backup e WAL").
+rusqlite = { version = "0.43", features = ["bundled", "backup"] }
+# 2.9 depende de rusqlite ^0.43.
+rusqlite_migration = "2.9"
