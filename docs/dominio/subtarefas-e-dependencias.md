@@ -127,6 +127,13 @@ Ciclos, ao salvar:
 
 ## Em aberto
 
+Escolhas provisórias implementadas em `subtasks.rs` (numeração dos itens abaixo). Valem até o usuário decidir; ao decidir, remova a marca e o item.
+
+- **PROVISÓRIO (onda 1) — item 1:** com `auto_complete = 0` nada conclui por conta própria, só a conclusão manual. O progresso e a meta mínima continuam valendo: 5 de 5 com `auto_complete = 0` fica parcial, com meta mínima atingida (caso 10).
+- **PROVISÓRIO (onda 1) — item 2:** o progresso usa sempre as subtarefas atuais, sem histórico da lista. Uma meta mínima maior que o total atual é limitada ao total.
+- **PROVISÓRIO (onda 1) — item 3:** leitura literal do §6.5. Dependência que não está concluída no dia bloqueia, mesmo se estiver pulada, não programada, pausada ou arquivada. `is_blocked` recebe o conjunto de hábitos concluídos do dia e não distingue o motivo.
+- **PROVISÓRIO (onda 1) — item 7:** o subtítulo cita a primeira dependência pendente, na ordem em que as arestas chegam (`first_blocking`).
+
 1. **Subtarefas com `auto_complete = 0`.** A regra 4 do §6.2 cita "todas as subtarefas, se `auto_complete`". O handoff não diz o que acontece com todas marcadas e `auto_complete = 0`: só a conclusão manual conclui, ou `goal_ideal` (em subtarefas) pode concluir.
 2. **Editar a lista de subtarefas.** Adicionar ou remover subtarefas muda o "total" de dias passados, porque o progresso usa as subtarefas atuais. Remover uma apaga os `subtask_log` dela (`ON DELETE CASCADE`). O handoff não diz se o histórico deve ser preservado.
 3. **Dependência não aplicável no dia.** O handoff não diz se bloqueia o hábito quando a dependência é pulada, não programada no dia (por exemplo, dependência semanal e dependente diário), pausada ou arquivada.

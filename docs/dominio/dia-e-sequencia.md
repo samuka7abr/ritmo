@@ -159,5 +159,7 @@ O caso 1 reproduz o §7: sequência atual 12, recorde 34.
 
 ## Em aberto
 
-1. **Selo "Metas cumpridas" do card do dia (§5.2).** O handoff não diz se corresponde ao dia com metas cumpridas (mínima) ou ao estado concluído (perfeito).
+1. **Selo "Metas cumpridas" do card do dia (§5.2).** O handoff não diz se corresponde ao dia com metas cumpridas (mínima) ou ao estado concluído (perfeito). O domínio não precisa decidir: `DaySummary` expõe `goals_met()` e `is_perfect()` separados, e a tela escolhe um.
 2. **% do dia e níveis do heatmap.** O heatmap tem 5 níveis (§3). A regra que converte o resultado do dia em nível não está no handoff. O dia neutro não tem nível (decisão D8).
+3. **Série de resumos com lacunas, repetições e datas futuras.** O handoff supõe um resumo por dia. **PROVISÓRIO (onda 1):** dia sem resumo dentro da série vale como neutro (não soma, não quebra). Resumos depois de hoje são ignorados. Com data repetida, o último resumo da lista vence. A ordem da lista não importa.
+4. **Recorde com hoje em andamento.** **PROVISÓRIO (onda 1):** o recorde usa as mesmas regras da sequência atual. Hoje cumprido soma à corrida. Hoje em andamento não soma e, por ser o último dia, não altera o maior valor. Logo o recorde nunca fica abaixo da sequência atual.

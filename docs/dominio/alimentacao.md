@@ -125,6 +125,15 @@ Estado do hábito com meta 2.400 e mínima 1.920 (regras de [estado-do-habito.md
 
 ## Em aberto
 
+Escolhas provisórias implementadas em `nutrition.rs` e `units.rs` (numeração dos itens abaixo). Valem até o usuário decidir; ao decidir, remova a marca e o item.
+
+- **PROVISÓRIO (onda 1) — item 1:** macro ausente nunca vira zero. Ele fica `None` na distribuição e os outros dividem a soma dos informados (`MacroDistribution::is_partial` avisa a tela). Se nenhum macro foi informado, ou a soma das kcal derivadas é 0, não há distribuição.
+- **PROVISÓRIO (onda 1) — item 2:** N é o número de dias do período até hoje, inclusive. Dias futuros não entram no denominador (`PeriodAverage::days_in_period`).
+- **PROVISÓRIO (onda 1) — item 3:** a entrada em kJ é convertida para kcal sem arredondar, o que preserva a ida e volta com a exibição.
+- **PROVISÓRIO (onda 1) — item 4:** a refeição salva usada com um toque recebe a hora atual, passada por quem chama (`MealDraft::from_saved`).
+- **PROVISÓRIO (onda 1) — item 5:** o domínio entrega os ids de todas as refeições que ficaram de fora do total (`NutrientDay::omitted_meals`, por horário). O texto da segunda frase fica com a tela.
+- **PROVISÓRIO (onda 1) — item 6:** `sodium` e `sugar` seguem a mesma regra dos demais em totais e médias. Só têm meta se houver linha em `nutrition_goal`.
+
 1. **Macro ausente na distribuição.** Se um dos três macros não foi informado no dia, o handoff não diz se a distribuição mostra os outros dois sobre a soma deles, mostra o ausente como zero (o que contraria a regra central) ou some. Se a soma das três é 0, também não diz o que mostrar.
 2. **Denominador de "em X de N dias".** O handoff não diz se N é o período inteiro, os dias até hoje ou só os dias com refeição.
 3. **Arredondamento da entrada em kJ.** Converter kJ digitado para kcal gera decimais. O handoff não define se arredonda antes de gravar.

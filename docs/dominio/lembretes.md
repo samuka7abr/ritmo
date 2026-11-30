@@ -101,6 +101,17 @@ Conteúdo:
 
 ## Em aberto
 
+Escolhas provisórias implementadas em `reminders.rs` (numeração dos itens abaixo). Valem até o usuário decidir; ao decidir, remova a marca e o item.
+
+- **PROVISÓRIO (onda 1) — itens 1 e 2:** o lembrete só dispara em dia programado e não pulado. Hábito pausado, arquivado, fora do período ou sem recorrência no dia (`HabitDayStatus::NotScheduled`), ou pulado (`Skipped`), não lembra.
+- **PROVISÓRIO (onda 1) — item 3:** "pendente" em `only_if_pending` e na sequência em risco significa não concluído: pendente ou parcial. O caso 4 da tabela exibe. Com a leitura estrita, a hidratação (`only_if_pending = 1` no seed) pararia de lembrar no primeiro gole.
+- **PROVISÓRIO (onda 1) — item 4:** a sequência em risco não exige sequência atual maior que zero.
+- **PROVISÓRIO (onda 1) — item 5:** a notificação suprimida pelo não perturbe é descartada, não adiada.
+- **PROVISÓRIO (onda 1) — item 6:** a janela do não perturbe inclui o início e exclui o fim (`[22:00, 07:00)`). Com início igual ao fim, nada é suprimido.
+- **PROVISÓRIO (onda 1) — item 7:** a ação "Concluir" não aparece em hábito bloqueado por dependência (`show_complete_action`).
+- **PROVISÓRIO (onda 1) — item 9:** o primeiro disparo do intervalo é `window_start`, os seguintes somam `interval_minutes`, e `window_end` é inclusivo (09:00 a 21:00 com 120 min dispara às 09, 11, 13, 15, 17, 19 e 21 h). `time` é ignorado numa linha por intervalo. Intervalo zero ou janela invertida não dispara e é rejeitado na validação.
+- Agendamento: `schedule_alarms` devolve os disparos de "agora" até 24 h depois, aplicando as mesmas decisões do disparo. No disparo, o Android chama de novo `should_display_*` com o estado do momento. Quem agenda deve reconstruir a lista quando o progresso do dia mudar, porque o `only_if_pending` de hoje é avaliado no agendamento.
+
 1. **Dias do lembrete.** O handoff não diz se o lembrete dispara só em dias programados do hábito ou todo dia no horário. Um hábito semanal de segunda com lembrete às 18:30 pode, lido literalmente, notificar todos os dias.
 2. **Lembretes de hábito pausado, arquivado ou fora do período.** Não está dito se param.
 3. **"Pendente" em `only_if_pending`.** Pode significar o estado pendente (sem progresso) ou "ainda não concluído", o que incluiria parcial. O mesmo vale para "pendentes" da sequência em risco.

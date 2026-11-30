@@ -79,6 +79,11 @@ Meta ideal 3000 ml, mínima 2400 ml (seed). Hoje, salvo indicação. O dado vem 
 
 ## Em aberto
 
+Escolhas provisórias implementadas em `water.rs` e `units.rs` (numeração dos itens abaixo). Valem até o usuário decidir; ao decidir, remova a marca e o item.
+
+- **PROVISÓRIO (onda 1) — item 1:** oz digitado vira ml inteiro arredondado ao mais próximo (8 oz = 237 ml); resultado menor que 1 ml é rejeitado. Os botões rápidos ficam em ml (100, 250, 500, 1000) e só o rótulo é convertido para oz.
+- **PROVISÓRIO (onda 1) — item 3:** o toque inline usa `habit.step_value` quando for pelo menos 1, senão 250 ml (`inline_step_ml`). Os botões da sheet de hidratação são fixos.
+
 1. **Arredondamento de oz para ml.** `water_entry.ml` é inteiro. 8 oz = 236,588 ml. O handoff não diz se arredonda, trunca ou aceita decimal. Também não diz como ficam os botões rápidos quando a unidade é oz.
 2. **Média diária com dia sem registro.** O princípio 4 do §1 proíbe dado inventado. Um dia sem nenhuma entrada de água pode contar como 0 ml na média ou ficar de fora. O handoff define a regra só para nutrientes.
 3. **Relação com `habit.step_value`.** O schema descreve `step_value` como incremento de um toque. O handoff não diz se o +250 ml inline vem de `step_value` ou é fixo.
