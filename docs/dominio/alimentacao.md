@@ -1,0 +1,113 @@
+# Alimentação
+
+Define como refeições e nutrientes são registrados, somados e mostrados, com a regra de que nutriente não informado nunca vira zero.
+
+Fonte: [DESIGN.md §6.6](../ritmo-design-handoff/DESIGN.md), com apoio de §1 (princípio 4), §5.10, §5.11 e §7.
+
+## Regra central
+
+> **Nutriente não informado = ausência de linha em `meal_nutrient`. Nunca grave 0 para "vazio". Um zero digitado pelo usuário é um valor válido e grava `amount = 0`.**
+
+Consequências:
+
+- Campo vazio ou "Não informado" no formulário: nenhum `INSERT` em `meal_nutrient`.
+- Ao editar uma refeição e esvaziar um campo: `DELETE` da linha. Nunca `UPDATE ... SET amount = 0`.
+- Usuário digita `0`: grava a linha com `amount = 0`. O nutriente conta como informado.
+- Valor negativo: rejeitar. O schema tem `CHECK (amount >= 0)` em `meal_nutrient`.
+- A leitura nunca usa `COALESCE(amount, 0)` nem trata ausência como zero em soma, média ou barra.
+- No domínio, o valor de um nutriente numa refeição deve ser opcional (`Option`), distinto de zero. A regra vale também para `saved_meal_nutrient`: nutriente não informado na refeição salva não gera linha.
+
+Critério de aceite do §9: nutriente vazio nunca aparece como 0 nem entra em total ou média.
+
+## Totais do dia
+
+- Total do nutriente `n` no dia `d` = soma de `meal_nutrient.amount` das refeições de `d` que informaram `n`. Refeições sem a linha ficam fora.
+- Mostrar `n` no resumo do dia só se ao menos uma refeição de `d` o informou. A view `v_daily_nutrient` já entrega isso: só tem linha para `(date, nutrient)` com valor, com `total`, `meals_with_value` e `meals_in_day`.
+- Nota de cobertura: quando `meals_with_value < meals_in_day`, mostrar "Informadas em X de Y refeições", com `X = meals_with_value` e `Y = meals_in_day`. A segunda frase nomeia a refeição que ficou de fora ("O lanche não entra neste total.", §5.10). Com `X = Y`, sem nota.
+- `Y` conta todas as refeições do dia, inclusive as que não informaram nenhum nutriente.
+- Calorias seguem a mesma regra. O total de kcal é o progresso do hábito de alimentação ([estado-do-habito.md](estado-do-habito.md)).
+
+### Exemplo com os dados do §7
+
+| Refeição | kcal | P (g) | C (g) | G (g) | F (g) |
+|---|---|---|---|---|---|
+| Café da manhã 07:40 | 420 | 26 | 38 | 18 | 5 |
+| Almoço 12:30 | 720 | 52 | 88 | 16 | 13 |
+| Lanche 16:00 | 340 | 20 | 39 | 10 | sem linha |
+
+| Nutriente | Total do dia | Informado em | Nota |
+|---|---|---|---|
+| kcal | 1480 | 3 de 3 | nenhuma |
+| Proteínas | 98 | 3 de 3 | nenhuma |
+| Carboidratos | 165 | 3 de 3 | nenhuma |
+| Gorduras | 44 | 3 de 3 | nenhuma |
+| Fibras | 18 | 2 de 3 | "Informadas em 2 de 3 refeições. O lanche não entra neste total." |
+
+O lanche não entra como 0 em fibras: o total é 18, somado de duas refeições. Metas do §7: 2.400 kcal, P160, C270, G75, F30.
+
+## Médias de período
+
+Usadas no Analytics.
+
+- A média diária de `n` num período é a média dos totais diários de `n` **só dos dias em que `n` foi informado**. Dia sem linha de `n` não entra, nem como zero. Dia sem nenhuma refeição não entra em média nenhuma.
+- Toda média vem com a contagem de dias: "Fibras foram registradas em 18 de 30 dias" (§6.6).
+- Dia em que `n` foi informado como `0` entra na média com 0 e conta como dia informado.
+- Consulta de referência (comentário de `schema.sql`): `SELECT nutrient, AVG(total), COUNT(*) AS days_with_value FROM v_daily_nutrient WHERE date BETWEEN ? AND ? GROUP BY nutrient`. A lógica deve existir também no domínio, que é quem a testa.
+
+Exemplos de média de fibras:
+
+| Dia 1 | Dia 2 | Dia 3 | Média | Informada em |
+|---|---|---|---|---|
+| total 18 | sem linha | total 12 | 15 (não 10) | 2 de 3 dias |
+| total 18 | informado como 0 | total 12 | 10 | 3 de 3 dias |
+
+## Refeição salva
+
+- Tabelas: `saved_meal(id, name, created_at)` e `saved_meal_nutrient(saved_meal_id, nutrient, amount)`.
+- Ao usar uma refeição salva, o app **copia** o nome e os nutrientes para a nova refeição (`meal`, `meal_nutrient`). A cópia é editável. Nutriente ausente na salva fica ausente na refeição, nunca vira 0.
+- `meal.saved_meal_id` aponta para a origem. Não há vínculo vivo: editar a refeição não altera a salva, e apagar a salva só zera `saved_meal_id` (`ON DELETE SET NULL`). Refeições já registradas não mudam.
+- "Salvar como refeição reutilizável" (§5.11) grava `saved_meal` e uma linha de `saved_meal_nutrient` só para cada nutriente informado.
+- Hora e data não fazem parte da refeição salva. Cada refeição nova tem a sua.
+
+## Distribuição de macros
+
+- Calorias derivadas por macro: proteínas `P × 4`, carboidratos `C × 4`, gorduras `G × 9`.
+- Participação de cada macro = suas kcal derivadas / soma das três.
+- Usa os totais do dia da seção "Totais do dia" (só refeições que informaram). Não usa as kcal digitadas e não as reconcilia. Fibras e outros nutrientes ficam fora.
+
+Com o exemplo do §7:
+
+| Macro | Total (g) | kcal derivadas | Participação |
+|---|---|---|---|
+| Proteínas | 98 | 392 | 27,1% |
+| Carboidratos | 165 | 660 | 45,6% |
+| Gorduras | 44 | 396 | 27,3% |
+| Soma | | 1448 | 100% |
+
+As 1448 kcal derivadas diferem das 1480 kcal digitadas. É esperado.
+
+## Unidade de energia
+
+- Armazenar sempre em kcal: `meal_nutrient` com `nutrient = 'kcal'`, `nutrition_goal`, metas de hábito.
+- kJ existe só na exibição: `kJ = kcal × 4,184`. Exemplo: 2.400 kcal = 10.041,6 kJ; 1.480 kcal = 6.192,3 kJ.
+- Quando `unit.energy = 'kJ'`, o valor digitado em kJ é convertido para kcal (`kJ / 4,184`) antes de gravar. Os demais nutrientes (g, mg) não mudam.
+
+## Metas
+
+`nutrition_goal(nutrient, daily_target)`. Valores do §7: kcal 2400, protein 160, carbs 270, fat 75, fiber 30.
+
+## Divergências com o schema
+
+- **Meta de kcal em dois lugares.** Pode estar em `nutrition_goal.daily_target` (`nutrient = 'kcal'`) e em `habit.goal_ideal` do hábito de alimentação. O handoff não diz qual é a fonte da verdade para o estado do hábito (§6.2) e para o anel da tela (§5.10).
+- **`saved_meal_nutrient` sem `CHECK (amount >= 0)`.** Só `meal_nutrient` tem a restrição. O domínio deve validar `amount >= 0` antes de gravar nas duas tabelas.
+- **Refeições não têm `habit_id`.** `meal` e `meal_nutrient` não apontam para um hábito. A ligação com o hábito de alimentação é feita por `habit.kind = 'food'`, o que pressupõe um único hábito desse tipo.
+
+## Em aberto
+
+1. **Macro ausente na distribuição.** Se um dos três macros não foi informado no dia, o handoff não diz se a distribuição mostra os outros dois sobre a soma deles, mostra o ausente como zero (o que contraria a regra central) ou some. Se a soma das três é 0, também não diz o que mostrar.
+2. **Denominador de "em X de N dias".** O handoff não diz se N é o período inteiro, os dias até hoje ou só os dias com refeição.
+3. **Arredondamento da entrada em kJ.** Converter kJ digitado para kcal gera decimais. O handoff não define se arredonda antes de gravar.
+4. **Hora ao adicionar refeição salva "com um toque" (§5.10).** `meal.time` é obrigatório e a refeição salva não tem hora. Não está dito se usa a hora atual.
+5. **Nota com mais de uma refeição de fora.** O handoff só mostra o exemplo com uma ("O lanche não entra neste total."). Não define o texto para duas ou mais.
+6. **Mais de um hábito `kind = 'food'`.** Refeições não têm `habit_id`, então vários hábitos de alimentação compartilhariam as mesmas refeições. O handoff não prevê nem proíbe.
+7. **Nutrientes extras.** `nutrient_def` inclui `sodium` e `sugar` (não embutidos) e a tela tem "+ Outro nutriente". A regra central vale para eles. O handoff não diz se têm meta ou aparecem nas médias do Analytics.
