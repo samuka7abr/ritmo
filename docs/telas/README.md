@@ -2,7 +2,7 @@
 
 Índice das specs de tela do Ritmo e as regras que valem para todas.
 
-Fonte: [DESIGN.md §4, §5](../ritmo-design-handoff/DESIGN.md) · [screens/README.md](../ritmo-design-handoff/screens/README.md)
+Fonte: [DESIGN.md §4, §5](../ritmo-design-handoff/DESIGN.md) · [screens/README.md](../ritmo-design-handoff/screens/README.md) · [decisoes.md](../decisoes.md)
 
 ## Índice
 
@@ -33,7 +33,9 @@ Os arquivos `LogoMark`, `LogoVersoes`, `LogoIcone` e `Components` do handoff nã
 - Se existir `screens/png/`, compare a tela pronta com a imagem de mesmo nome. Hoje a pasta não existe no handoff.
 - O `.slint` só exibe e emite callbacks. Percentuais, estados, sequência e totais chegam calculados do domínio ([../convencoes/slint.md](../convencoes/slint.md)). As specs apontam a regra em [../dominio/](../dominio/README.md) em vez de repeti-la.
 - Light e Dark têm o mesmo layout e trocam só tokens. Todo `.dc.html` tem a prop `dark`.
-- Quando o `.dc.html` e o DESIGN.md divergem, vale o DESIGN.md. Cada spec registra o que encontrou na seção "Divergências / Em aberto".
+- [`decisoes.md`](../decisoes.md) (D1–D13) vale sobre o DESIGN.md nos pontos que toca. Onde uma spec depende de uma decisão, ela cita "(decisão Dn, ver ../decisoes.md)". Leia o arquivo antes de implementar uma tela.
+- Quando o `.dc.html` e o DESIGN.md divergem, vale o DESIGN.md. Cada spec registra o que encontrou na seção "Divergências / Em aberto", quando houver item. Alturas: botão 52 e campo de texto 48, e as diferenças nos `.dc.html` são ignoradas (decisão D12).
+- Estados de hábito e de dia seguem a decisão D2 (dia passado abaixo da mínima é não cumprido; parcial em dia passado é mínima atingida; hoje sem progresso é pendente) e a D8 (dia sem hábito programado é neutro, com o visual de não programado). Ver [../design-system/estados-visuais.md](../design-system/estados-visuais.md).
 - Item em "Em aberto" é comportamento que o design não define. Não decida sozinho: pergunte ao usuário ([../convencoes/fluxo-de-trabalho.md](../convencoes/fluxo-de-trabalho.md)).
 - O `.dc.html` mostra dados de exemplo fixos (sequência 12, recorde 34, "81%", mapas de calor aleatórios). Nada disso é regra. O valor real vem do domínio.
 - Alvo de toque mínimo 44×44 ([critérios de aceite](../qualidade/criterios-de-aceite.md)). Alguns controles do desenho ficam abaixo disso: chips (36 de altura), botão "+250 ml" (36), botões "+ Adicionar" de refeição salva (36), ⋮ da lista de Hábitos (36 de largura), botões de desfazer da lista de água (40×40), remover subtarefa e dependência no formulário (40×40). Mantenha o visual do `.dc.html` e estenda a área tocável a 44×44.
@@ -44,8 +46,8 @@ Cada item aparece de novo na spec da tela onde pesa mais.
 
 - Sono 7h05 aparece como concluído no Dashboard e no Calendário do design. Pela regra do estado do hábito (meta ideal 8h), seria parcial. As telas derivam o estado, não copiam o exemplo.
 - O design usa "dias perfeitos" e "dias com metas cumpridas" como se fossem a mesma coisa (Calendário, Analytics). No domínio são dois conceitos diferentes ([dia-e-sequencia.md](../dominio/dia-e-sequencia.md)).
-- Alimentação e Hidratação têm dados próprios (`meal`, `water_entry`) sem vínculo com o hábito. O design não diz se pode existir mais de um hábito de cada tipo, nem o que as telas mostram quando o hábito não existe.
-- Dia sem nenhum hábito programado não tem tela desenhada (Dashboard, Calendário, Dia completo).
+- Dia sem nenhum hábito programado tem estado neutro (decisão D8), mas o conteúdo das telas não está desenhado (Dashboard, Calendário, Dia completo).
+- Sem hábito de Alimentação ou Hidratação, o Registro rápido abre a criação dele (decisão D4). O que os cards do Dashboard mostram nesse caso não está definido.
 - Toque no scrim de sheet e diálogo, e voltar na raiz de uma aba, não estão definidos.
 - Confirmação ao desmarcar (setting "Confirmar ao desmarcar") não tem diálogo desenhado.
 - Estado "bloqueado por dependência" e "pulado" não estão desenhados em nenhuma tela. O texto do bloqueio está em [dashboard.md](dashboard.md).

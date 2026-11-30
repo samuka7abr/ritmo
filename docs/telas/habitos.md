@@ -50,8 +50,8 @@ Variações por aba:
 |---|---|
 | Área do item (ícone, nome, taxa) | [Detalhe do hábito](detalhe-do-habito.md) |
 | ⋮ | Sheet Ações do hábito ([estados-especiais.md](estados-especiais.md)) |
-| `Retomar` | hábito pausado volta a ativo, na hora, sem confirmação desenhada |
-| `Restaurar` | hábito arquivado volta a ativo, na hora, sem confirmação desenhada |
+| `Retomar` | hábito pausado volta a ativo, na hora, sem confirmação desenhada. Fecha o período pausado em `hoje − 1` e abre um período ativo a partir de hoje (decisão D1, ver [../decisoes.md](../decisoes.md)) |
+| `Restaurar` | hábito arquivado volta a ativo, na hora, sem confirmação desenhada. Mesmo efeito de períodos (decisão D1) |
 | Aba do segmentado | troca a lista. O filtro de categoria volta para `Todos`. |
 | Chip de categoria | filtra a lista da aba atual. A contagem da linha reflete o filtro. |
 | `Tipo: todos` | abre o filtro de tipo (não desenhado) |
@@ -67,7 +67,7 @@ Destino vindo do sheet (+): "Usar template" abre esta aba na seção Templates (
 | Lista e abas | `habit.status` (`active`, `paused`, `archived`), ordem por `sort_order`. Ver [ciclo-de-vida.md](../dominio/ciclo-de-vida.md). |
 | "Pausado desde", "Arquivado em" | `habit.status_changed_at` |
 | Recorrência | `frequency`, `weekdays_mask`, `month_days`, `time_of_day` ([programacao.md](../dominio/programacao.md)) |
-| Selo do mecanismo | `tracking`, `unit`, `goal_ideal`, número de subtarefas |
+| Selo do mecanismo | `tracking`, `unit`, `goal_ideal`, número de subtarefas. Alimentação: a meta de kcal vem de `nutrition_goal`, não de `goal_ideal` (decisão D5) |
 | Mini-barras de 14 dias, taxa de 30 dias | estado do hábito por dia ([estado-do-habito.md](../dominio/estado-do-habito.md)) |
 | Templates | tabela `template` ([../dados/banco.md](../dados/banco.md)) |
 

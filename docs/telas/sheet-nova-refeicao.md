@@ -2,7 +2,7 @@
 
 Cria ou edita uma refeição, com todos os nutrientes opcionais.
 
-Fonte: [DESIGN.md §5.11, §6.6](../ritmo-design-handoff/DESIGN.md) · [screens/MealSheet.dc.html](../ritmo-design-handoff/screens/MealSheet.dc.html)
+Fonte: [DESIGN.md §5.11, §6.6](../ritmo-design-handoff/DESIGN.md) · [screens/MealSheet.dc.html](../ritmo-design-handoff/screens/MealSheet.dc.html) · [decisoes.md](../decisoes.md) (D4, D5)
 
 ## Referência visual
 
@@ -36,7 +36,7 @@ Fonte: [DESIGN.md §5.11, §6.6](../ritmo-design-handoff/DESIGN.md) · [screens/
 
 Ao gravar:
 
-- `meal` recebe nome, horário e data do dia mostrado.
+- `meal` recebe nome, horário, data do dia mostrado e `habit_id` do hábito de alimentação (decisão D4, ver [../decisoes.md](../decisoes.md)). O sheet só abre com esse hábito cadastrado; sem ele, o Registro rápido abre a criação do hábito ([sheet-novo-habito.md](sheet-novo-habito.md)).
 - Cada campo preenchido vira uma linha em `meal_nutrient`. Campo vazio não gera linha. Zero digitado é valor válido e gera linha com `amount = 0`.
 - Com a opção de reutilizável ligada, grava também `saved_meal` e `saved_meal_nutrient`, só com os nutrientes informados.
 - A [Alimentação](alimentacao.md) e o [Dashboard](dashboard.md) atualizam na hora (anel de kcal, barras de macros, hábito Alimentação).
@@ -47,7 +47,7 @@ Ao gravar:
 |---|---|
 | Chips de refeição salva | `saved_meal` |
 | Campos de nutriente e unidades | `nutrient_def` (`label`, `unit`, `sort_order`) |
-| Prévia | total de kcal do dia mais o valor digitado, contra a meta de `nutrition_goal` |
+| Prévia | total de kcal do dia mais o valor digitado, contra a meta de kcal de `nutrition_goal` (decisão D5) |
 | Cor dos nutrientes | proteínas = estudos, carboidratos = alimentação, gorduras = treino, fibras = accent. Calorias usa a cor do texto e sódio usa a cor de sono, no `.dc.html`. |
 
 A prévia só soma calorias. Se `Calorias` está vazio, a prévia mostra o total atual do dia sem acréscimo (regra: vazio não conta).

@@ -2,7 +2,7 @@
 
 Ponto único de criação: escolher o tipo do hábito ou registrar uma refeição ou água sem criar hábito.
 
-Fonte: [DESIGN.md §5.7](../ritmo-design-handoff/DESIGN.md) · [screens/CreateSheet.dc.html](../ritmo-design-handoff/screens/CreateSheet.dc.html)
+Fonte: [DESIGN.md §5.7](../ritmo-design-handoff/DESIGN.md) · [screens/CreateSheet.dc.html](../ritmo-design-handoff/screens/CreateSheet.dc.html) · [decisoes.md](../decisoes.md) (D4)
 
 ## Referência visual
 
@@ -34,15 +34,15 @@ Fonte: [DESIGN.md §5.7](../ritmo-design-handoff/DESIGN.md) · [screens/CreateSh
 |---|---|
 | Cartão de tipo (qualquer um, menos `Usar template`) | [Formulário de hábito](formulario-de-habito.md), pré-preenchido com o tipo |
 | `Usar template` | [Hábitos](habitos.md), seção Templates |
-| `Refeição` | [Sheet Nova refeição](sheet-nova-refeicao.md) |
-| `Água` | tela [Hidratação](hidratacao.md) |
+| `Refeição` | [Sheet Nova refeição](sheet-nova-refeicao.md), se já existe o hábito de Alimentação. Sem ele, [Formulário de hábito](formulario-de-habito.md) de criação, pré-preenchido com o tipo Alimentação (decisão D4, ver [../decisoes.md](../decisoes.md)) |
+| `Água` | tela [Hidratação](hidratacao.md), se já existe o hábito de Hidratação. Sem ele, Formulário de criação pré-preenchido com o tipo Hidratação e meta de 3.000 ml (decisão D4) |
 | ✕ ou voltar do Android | fecha o sheet e volta à aba de origem |
 
 O sheet entra de baixo em 280 ms (`cubic-bezier(.2,.8,.2,1)`), com fade no scrim ([DESIGN.md §2.4](../ritmo-design-handoff/DESIGN.md)). Ao tocar numa ação que leva a outra tela, o sheet fecha.
 
 ## Dados exibidos e origem
 
-Conteúdo estático: os oito tipos e dois atalhos. Nada vem do banco.
+Conteúdo estático: os oito tipos e dois atalhos. O único dado do banco é a existência dos hábitos de Alimentação e de Hidratação (não excluídos), que decide o destino de `Refeição` e `Água`. Existe no máximo um hábito de cada um desses tipos (decisão D4).
 
 Os sete tipos correspondem aos valores de `habit.kind` e `habit.category` do schema (`generic`, `workout`, `food`, `water`, `reading`, `study`, `sleep`).
 
@@ -59,8 +59,7 @@ Todos os da estrutura: `Novo hábito`, `Escolha o tipo. Você ajusta tudo no pr�
 ## Divergências / Em aberto
 
 - **Destino ao fechar.** O `.dc.html` volta ao Dashboard. Siga a pilha: volta à aba de onde veio o (+) ([navegacao.md](navegacao.md)).
-- **Registro rápido, Água, sem hábito de hidratação.** O atalho abre Hidratação mesmo que não exista hábito de hidratação. De onde vem a meta, e a tela funciona sem hábito?
-- **Mais de um hábito de Alimentação ou Hidratação.** As tabelas `meal` e `water_entry` não têm `habit_id`. Os cartões `Alimentação` e `Hidratação` permitem criar um segundo hábito do mesmo tipo? O Dashboard assume um de cada ([dashboard.md](dashboard.md)).
+- **Cartões `Alimentação` e `Hidratação` com o hábito já criado.** Só pode existir um hábito de cada tipo (decisão D4). Tocar no cartão nesse caso abre o hábito existente, fica desabilitado ou avisa? Não definido.
 - **Retorno do Registro rápido.** Depois de salvar uma refeição ou fechar Hidratação, o usuário volta para a aba de origem ou fica em Alimentação e Hidratação? Ver [navegacao.md](navegacao.md).
 - **Toque no scrim.** Fecha o sheet? Não definido.
 - **Descrição de `Usar template`.** `Rotinas salvas por você` sugere só templates do usuário. A tela Hábitos e o estado vazio mostram também templates prontos (Rotina matinal, Treino ABC). Quais templates embutidos existem?

@@ -2,7 +2,7 @@
 
 Tema, notificações locais, unidades, preferências gerais e gerenciamento dos dados locais.
 
-Fonte: [DESIGN.md §5.6, §6.9, §6.10](../ritmo-design-handoff/DESIGN.md) · [screens/Settings.dc.html](../ritmo-design-handoff/screens/Settings.dc.html)
+Fonte: [DESIGN.md §5.6, §6.9, §6.10](../ritmo-design-handoff/DESIGN.md) · [screens/Settings.dc.html](../ritmo-design-handoff/screens/Settings.dc.html) · [decisoes.md](../decisoes.md) (D7)
 
 ## Referência visual
 
@@ -52,9 +52,9 @@ Tudo vem da tabela `setting` ([../dados/banco.md](../dados/banco.md)), exceto os
 |---|---|---|
 | Tema | `theme` (`light`, `dark`, `system`) | `system` |
 | Lembretes de hábitos | `notify.reminders` | ligado |
-| Resumo do dia | `notify.daily_summary` | `21:00` |
-| Sequência em risco | `notify.streak_risk` | `20:00` |
-| Não perturbe | `notify.dnd` | `22:00-07:00` |
+| Resumo do dia | liga/desliga em `notify.daily_summary.enabled`, horário em `notify.daily_summary` | `21:00` |
+| Sequência em risco | liga/desliga em `notify.streak_risk.enabled`, horário em `notify.streak_risk` | `20:00` |
+| Não perturbe | liga/desliga em `notify.dnd.enabled`, janela em `notify.dnd` | `22:00-07:00` |
 | Água, Energia, Peso | `unit.water`, `unit.energy`, `unit.weight` | `ml`, `kcal`, `kg` |
 | Formato de hora | `time.format` | `24h` |
 | Primeiro dia da semana | `week.first_day` | `0` (domingo) |
@@ -65,7 +65,11 @@ Tudo vem da tabela `setting` ([../dados/banco.md](../dados/banco.md)), exceto os
 
 O `.dc.html` abre com os padrões acima, exceto o tema, que ele mostra conforme a prop `dark`.
 
-Dados locais: tamanho do arquivo do banco, número de registros e data do último backup.
+Os três avisos globais (resumo do dia, sequência em risco, não perturbe) guardam o liga/desliga em chaves `.enabled` próprias, separadas do horário (decisão D7, ver [../decisoes.md](../decisoes.md)).
+
+Chaves internas de `setting`, sem controle nesta tela: `backup.last_at` (data do último backup, decisão D7) e `ui.day_complete_shown_on` (último dia em que o "Dia completo" foi exibido, ver [navegacao.md](navegacao.md)).
+
+Dados locais: tamanho do arquivo do banco, número de registros e data do último backup (`backup.last_at`, [backup.md](../dominio/backup.md)).
 
 Regras de cada grupo:
 
@@ -87,11 +91,11 @@ Os rótulos e subtítulos listados na estrutura. Também `Aparência`, `Notifica
 ## Divergências / Em aberto
 
 - **Seletores de `Primeiro dia da semana` e `Tela inicial`.** Aparecem como linha com seta, sem tela de opções. Quais opções? A `Tela inicial` aceita só as quatro abas? O schema só tem `dashboard` como exemplo. Efeito do primeiro dia da semana no Calendário e nos heatmaps, que no §5.1 têm linhas de dom a sáb, também não está definido.
-- **Horários editáveis.** `21:00`, `20:00` e `22:00 – 07:00` aparecem como texto fixo nos subtítulos. O usuário pode alterá-los? O schema guarda o horário no valor da chave (`notify.daily_summary = 21:00`), então não há onde guardar "desligado" sem decisão nova.
+- **Horários editáveis.** `21:00`, `20:00` e `22:00 – 07:00` aparecem como texto fixo nos subtítulos. O usuário pode alterá-los? O liga/desliga já tem chave própria (`.enabled`, decisão D7), mas não há seletor de horário desenhado.
 - **Permissão de notificações.** O que acontece ao ligar um toggle sem a permissão `POST_NOTIFICATIONS`? Não desenhado.
 - **Peso.** A unidade `kg` / `lb` não tem uso no design: não existe campo de peso no app. A carga dos exercícios é texto livre (`60 kg`). A setting fica na tela ou sai?
 - **Diálogos de backup.** Os diálogos de importar e de apagar tudo não têm desenho nem texto. O diálogo de exclusão de hábito ([estados-especiais.md](estados-especiais.md)) serve de padrão visual?
-- **Contagem e último backup.** `registros` conta o quê (linhas de todas as tabelas, só `habit_log`)? O texto quando nunca houve backup não está definido.
+- **Contagem de registros e backup nunca feito.** `registros` conta o quê (linhas de todas as tabelas, só `habit_log`)? Sem `backup.last_at` (nunca houve backup), o texto do último backup não está definido.
 - **Falhas de exportar e importar.** Sem estados desenhados.
 - **Voltar.** O `.dc.html` volta sempre ao Dashboard. Siga a pilha de voltar ([navegacao.md](navegacao.md)).
 - **Tema `Sistema` no `.dc.html`.** O cartão não tem destino próprio (link `#`) e os outros dois apontam para a versão Light e Dark da própria tela. Isso é do protótipo, não do app.

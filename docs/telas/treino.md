@@ -2,7 +2,7 @@
 
 Executa o treino do dia marcando exercícios um a um, com conclusão automática ou manual.
 
-Fonte: [DESIGN.md §5.9, §6.4](../ritmo-design-handoff/DESIGN.md) · [screens/Workout.dc.html](../ritmo-design-handoff/screens/Workout.dc.html)
+Fonte: [DESIGN.md §5.9, §6.4](../ritmo-design-handoff/DESIGN.md) · [screens/Workout.dc.html](../ritmo-design-handoff/screens/Workout.dc.html) · [decisoes.md](../decisoes.md) (D6, D7)
 
 ## Referência visual
 
@@ -40,7 +40,7 @@ Fonte: [DESIGN.md §5.9, §6.4](../ritmo-design-handoff/DESIGN.md) · [screens/W
 | Último exercício marcado | com `auto_complete` ligado, o hábito conclui sozinho: anel e barra viram accent, selo `Concluído`, banner aparece |
 | Desmarcar um exercício depois | o hábito volta a parcial, a menos que haja conclusão manual ([subtarefas-e-dependencias.md](../dominio/subtarefas-e-dependencias.md)) |
 | `Concluir treino manualmente` | grava `manual_done = 1` sem marcar as subtarefas. Anel e barra ficam cheios em accent e o selo vira `Concluído`. A contagem `3/5` continua mostrando o que foi marcado. |
-| `Desfazer conclusão manual` | remove a conclusão manual e o estado volta ao automático |
+| `Desfazer conclusão manual` | `manual_done` volta para `NULL` (sem override) e o estado volta ao automático (decisão D6, ver [../decisoes.md](../decisoes.md)) |
 | ⋮ | Sheet Ações do hábito ([estados-especiais.md](estados-especiais.md)) |
 | Seta de voltar | volta ao Dashboard (única entrada) |
 
@@ -57,10 +57,10 @@ Quando o último hábito pendente do dia se conclui aqui, a abertura de "Dia com
 | Feito hoje | `subtask_log` do dia |
 | `3/5`, anel e barra | concluídas sobre total ([estado-do-habito.md](../dominio/estado-do-habito.md)) |
 | `Meta mínima: 4` | `habit.goal_min` |
-| Conclusão manual | `habit_log.manual_done` ([estado-do-habito.md](../dominio/estado-do-habito.md)) |
+| Conclusão manual | `habit_log.manual_done`, tri-estado: `NULL` (sem override), `1` (concluído manualmente), `0` (desmarcado manualmente) (decisão D6, [estado-do-habito.md](../dominio/estado-do-habito.md)) |
 | `Sequência mantida · N dias` | sequência atual ([dia-e-sequencia.md](../dominio/dia-e-sequencia.md)) |
 | Observações | ver Em aberto |
-| Sessões anteriores | dias anteriores do mesmo hábito: data, duração e nota, quantas subtarefas feitas |
+| Sessões anteriores | dias anteriores do mesmo hábito: data, duração e nota, quantas subtarefas feitas. A duração é derivada: último `subtask_log.done_at` menos o primeiro, entre as subtarefas do dia. Sem coluna própria (decisão D7) |
 
 ## Estados
 
@@ -82,7 +82,7 @@ Quando o último hábito pendente do dia se conclui aqui, a abertura de "Dia com
 - **`auto_complete` desligado.** O texto auxiliar `O hábito conclui sozinho…`, o banner `automaticamente` e o botão `Treino concluído` assumem auto-conclusão. Sem ela, marcar todos os exercícios não conclui. O que muda na tela?
 - **Marcadores de séries.** O `.dc.html` só pinta as barrinhas junto com o exercício. As séries não são marcáveis uma a uma. Seguir assim?
 - **Observações.** O texto do exemplo (`Descanso de 90 s entre séries. Aumentar a carga do supino na próxima semana.`) difere da descrição do hábito no Formulário. A fonte pode ser `habit_log.note` do dia, mas não há como editar na tela. Onde nasce e como se edita?
-- **Sessões anteriores.** `52 min · todas as séries` e `47 min · rosca pulada` não têm origem no schema. Não há campo de duração de sessão. A duração poderia vir do intervalo de `subtask_log.done_at`, e `rosca pulada` não tem representação. Quantas sessões aparecem (o exemplo mostra quatro)?
+- **Sessões anteriores.** A duração (`52 min`) é derivada de `subtask_log.done_at` (decisão D7). `todas as séries` e `rosca pulada` não têm origem no schema: não há representação para exercício pulado. Quantas sessões aparecem (o exemplo mostra quatro)? Sessão com uma subtarefa só dá duração zero: mostrar `—`?
 - **Entrada só pelo Dashboard.** Hábitos e Analytics levam ao Detalhe. Abrir o Treino de um dia passado ou futuro (pelo Calendário, por exemplo) não está definido.
 - **Hábito bloqueado por dependência.** Os exercícios ficam desabilitados? Não desenhado.
 - **Selo com 0 exercícios.** O `.dc.html` usa `Em andamento` sempre que não está concluído, inclusive com 0/N. Pode ser que o estado devesse ser `Pendente`.

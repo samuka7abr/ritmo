@@ -36,8 +36,8 @@ Cinco slots, nesta ordem: Início, Calendário, (+), Hábitos, Analytics.
 |---|---|---|
 | Qualquer aba | (+) | Sheet "Novo hábito" (tipos + registro rápido) |
 | Sheet Novo hábito | toca um tipo | Formulário de hábito, pré-preenchido com o tipo |
-| Sheet Novo hábito | Registro rápido, Refeição | Sheet Nova refeição |
-| Sheet Novo hábito | Registro rápido, Água | Tela Hidratação |
+| Sheet Novo hábito | Registro rápido, Refeição | Sheet Nova refeição. Sem hábito de Alimentação cadastrado: Formulário de hábito pré-preenchido com o tipo (decisão D4, ver [../decisoes.md](../decisoes.md)) |
+| Sheet Novo hábito | Registro rápido, Água | Tela Hidratação. Sem hábito de Hidratação cadastrado: Formulário de hábito pré-preenchido com o tipo e meta de 3.000 ml (decisão D4) |
 | Sheet Novo hábito | Usar template | Hábitos (seção Templates) |
 | Dashboard | toca linha de treino | Treino (subtarefas) |
 | Dashboard | toca Alimentação ou card Nutrição | Alimentação |
@@ -103,6 +103,7 @@ Voltar de uma tela empilhada devolve o usuário à tela de onde ele veio (aba ou
 - Gatilho: o usuário conclui o último hábito pendente do dia, no Dashboard. A tela abre sozinha, sem toque extra.
 - Condição de "último": todos os hábitos programados para hoje estão concluídos, sem contar os pulados. Estado do hábito em [estado-do-habito.md](../dominio/estado-do-habito.md), conjunto do dia em [dia-e-sequencia.md](../dominio/dia-e-sequencia.md).
 - Uma vez por dia: depois de exibida, não reaparece no mesmo dia, mesmo que o usuário desmarque um hábito e conclua de novo. No dia seguinte volta a valer.
+- Controle: a data do último dia em que a tela foi exibida fica na chave `ui.day_complete_shown_on` da tabela `setting` (decisão D7, ver [../decisoes.md](../decisoes.md)). Gravar ao exibir.
 - Só vale para hoje. Concluir hábitos de outro dia não dispara a tela.
 - Conteúdo e botões em [estados-especiais.md](estados-especiais.md).
 
@@ -113,11 +114,10 @@ Voltar de uma tela empilhada devolve o usuário à tela de onde ele veio (aba ou
 - Sheet que leva a outra tela (Novo hábito, Refeição ou Água): o sheet fecha e, ao voltar, o usuário cai onde? O `.dc.html` volta para Alimentação (Nova refeição) e Dashboard (Hidratação). Pela regra de pilha seria a aba de origem do (+). Confirmar.
 - Nova refeição aberta a partir do sheet (+): depois de Adicionar, o usuário fica na aba de origem ou vai para Alimentação? Não definido.
 - Dia completo disparado fora do Dashboard: se o último hábito é concluído em Treino, Hidratação (+250 ml), Detalhe ou sheet de ações, a tela abre na hora ou ao voltar ao Dashboard? O §4 só cita o Dashboard.
-- Onde guardar "Dia completo já exibido hoje"? O schema não tem campo para isso (ver [../dados/banco.md](../dados/banco.md)).
 - Fechar o Formulário (✕ ou voltar) com alterações não salvas: descartar direto ou confirmar? Não definido.
 - Duplicar abre o Formulário no `.dc.html`. O §6.8 descreve a duplicação como cópia imediata com nome "<nome> (cópia)". Confirmar qual vale ([ciclo-de-vida.md](../dominio/ciclo-de-vida.md)).
 - Cards de template e "Novo template" levam ao Formulário no `.dc.html`. O §6.8 diz que "Usar" cria hábitos a partir do template. Confirmar o que acontece com template de vários hábitos.
 - "Editar metas" na Alimentação leva ao Formulário, mas o Formulário não tem campos de metas de macronutrientes. Confirmar o destino real.
 - Treino tem ⋮ no cabeçalho no `.dc.html`, e o §4 só lista Hábitos e Detalhe. Seguir o `.dc.html`, salvo decisão em contrário.
-- Dia completo usa fundo e cartões num tom esverdeado próprio, diferente do `bg` e do `surface` das outras telas. O `.dc.html` define esses valores e o DESIGN.md §2 não os lista como tokens. Ver [../design-system/](../design-system/README.md).
+- Dia completo: o fundo usa o token `accent-soft` (decisão D12). Os cartões usam um tom esverdeado próprio no `.dc.html` que não é token. Qual token usar neles não está definido. Ver [../design-system/tokens.md](../design-system/tokens.md).
 - Trocar de aba preserva rolagem e filtros da aba que saiu? O design não diz.

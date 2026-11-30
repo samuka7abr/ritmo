@@ -11,7 +11,7 @@ Fonte: [DESIGN.md §5.1](../ritmo-design-handoff/DESIGN.md) · [screens/Main.dc.
 ## Estrutura (de cima para baixo)
 
 1. **Cabeçalho.** Data por extenso (ex.: `Segunda, 30 de novembro`, 12/500 muted no DESIGN.md) e saudação por período em Space Grotesk 28: `Bom dia`, `Boa tarde` ou `Boa noite`. Botão ⚙ à direita.
-2. **Faixa dos últimos 7 dias.** Sete itens, hoje por último, à direita. Cada um tem a inicial do dia da semana (`T Q Q S S D S` no exemplo) e um anel de 40 px. O arco do anel mostra a % do dia. O número no centro é o dia do mês. Hoje é um círculo accent cheio, com a letra em accent.
+2. **Faixa dos últimos 7 dias.** Sete itens, hoje por último, à direita. Cada um tem a inicial do dia da semana (`T Q Q S S D S` no exemplo) e um anel de 40 px. O arco do anel mostra a % do dia. O número no centro é o dia do mês. Hoje é um círculo accent cheio, com a letra em accent. Dia sem nenhum hábito programado (neutro) usa o visual de não programado: anel tracejado, sem arco de % (decisão D8, ver [../decisoes.md](../decisoes.md)).
 3. **Card resumo** (card hero, raio 24, sombra só no tema claro):
    - Anel de 120 px com `N%` e `concluído` embaixo. Traço 11, começa no topo, sentido horário.
    - Rótulo `HOJE` em caixa alta e `X de Y hábitos`.
@@ -40,12 +40,12 @@ Subtítulo por tipo (DESIGN.md §5.1):
 | Checkbox | horário ou nota, ex.: `07:00`, `Após o almoço` | não |
 | Subtarefas | `3/5 exercícios · 18:30` | sim |
 | Quantidade, duração, contador | `12 / 20 páginas`, `45 / 45 min` | sim, se não concluído |
-| Alimentação | `1.480 / 2.400 kcal · 3 refeições` | sim |
+| Alimentação | `1.480 / 2.400 kcal · 3 refeições` (a meta vem de `nutrition_goal`, decisão D5) | sim |
 | Hidratação | `1.750 / 3.000 ml` | sim, mais o botão `+250 ml` |
 | Concluído | nome em text-muted | não |
 | Bloqueado por dependência | `Depois de <hábito>`, com cadeado no lugar do check | n/d |
 
-O estado bloqueado não está desenhado no `.dc.html`. Siga o texto do §5.1: ícone de cadeado no lugar do check e subtítulo `Depois de <hábito>`. Regra em [subtarefas-e-dependencias.md](../dominio/subtarefas-e-dependencias.md) (check desabilitado, cadeado, "Depois de X").
+O estado bloqueado não está desenhado no `.dc.html`. Siga o texto do §5.1: ícone de cadeado (`assets/icons/lock.svg`, decisão D11) no lugar do check e subtítulo `Depois de <hábito>`. Regra em [subtarefas-e-dependencias.md](../dominio/subtarefas-e-dependencias.md) (check desabilitado, cadeado, "Depois de X").
 
 ### Card Água
 
@@ -81,9 +81,10 @@ Card com `Taxa semanal` e a variação em accent (`+4 p.p. vs semana anterior`).
 
 ### Check da linha
 
-- Tocar num hábito não concluído marca como concluído manualmente. Conclusão manual sempre vence o cálculo automático ([estado-do-habito.md](../dominio/estado-do-habito.md)).
+- Hábito de mecanismo checkbox: tocar marca (grava uma linha em `habit_log` com `value = 1`) e tocar de novo desmarca (apaga a linha). Decisão D6, ver [../decisoes.md](../decisoes.md).
+- Demais mecanismos: tocar num hábito não concluído marca como concluído manualmente (`manual_done = 1`). Conclusão manual sempre vence o cálculo automático ([estado-do-habito.md](../dominio/estado-do-habito.md)). `manual_done` é tri-estado: `NULL` (sem override), `1` (concluído manualmente) e `0` (desmarcado manualmente), decisão D6.
 - Tocar num concluído desmarca. Se "Confirmar ao desmarcar" estiver ligado em [Configurações](configuracoes.md), pedir confirmação antes.
-- Desmarcar vale também para hábito concluído automaticamente (por meta ideal). O usuário "desmarcou", e o automático é ignorado.
+- Desmarcar vale também para hábito concluído automaticamente (por meta ideal). O usuário "desmarcou" (`manual_done = 0`), e o automático é ignorado.
 - Em hábito bloqueado o check fica desabilitado.
 - Ao concluir, vibração curta se "Vibração ao concluir" estiver ligado. Check aparece com fade (150 a 180 ms).
 - Marcar, desmarcar e somar água atualizam na hora anel, barras, contagens, tiles e sequência. É critério de aceite ([../qualidade/criterios-de-aceite.md](../qualidade/criterios-de-aceite.md)).
@@ -95,13 +96,13 @@ Card com `Taxa semanal` e a variação em accent (`+4 p.p. vs semana anterior`).
 |---|---|
 | Hábitos de hoje, ordem | [programacao.md](../dominio/programacao.md), `habit.time_of_day` |
 | Estado e progresso de cada linha | [estado-do-habito.md](../dominio/estado-do-habito.md) |
-| `X de Y hábitos`, % do dia, anel | [dia-e-sequencia.md](../dominio/dia-e-sequencia.md). Y exclui pulados. |
+| `X de Y hábitos`, % do dia, anel | [dia-e-sequencia.md](../dominio/dia-e-sequencia.md). Y exclui pulados. Dia sem hábito programado: % `—` (decisão D8). |
 | Pendentes | Y menos concluídos. No `.dc.html` os parciais contam como pendentes. |
-| Sequência atual, recorde | [dia-e-sequencia.md](../dominio/dia-e-sequencia.md). A atual inclui hoje se hoje já cumpriu. |
+| Sequência atual, recorde | [dia-e-sequencia.md](../dominio/dia-e-sequencia.md). A atual inclui hoje se hoje já cumpriu. O recorde não é armazenado: é calculado a partir dos agregados diários (decisão D7). Dia neutro não soma nem quebra. |
 | `% últimos 7 dias`, faixa de 7 dias, Taxa semanal | % diário dos últimos 7 dias ([dia-e-sequencia.md](../dominio/dia-e-sequencia.md)). O `.dc.html` usa a média simples dos 7 valores. |
 | Card Água | soma de `water_entry.ml` do dia e meta do hábito de hidratação ([hidratacao.md](../dominio/hidratacao.md)) |
-| Card Nutrição | kcal e macros do dia, só de nutrientes informados ([alimentacao.md](../dominio/alimentacao.md)) |
-| Heatmap | agregado diário pré-calculado ([DESIGN.md §8](../ritmo-design-handoff/DESIGN.md), "Performance") |
+| Card Nutrição | kcal e macros do dia, só de nutrientes informados ([alimentacao.md](../dominio/alimentacao.md)). A meta de kcal vem de `nutrition_goal` (decisão D5). |
+| Heatmap | agregado diário pré-calculado ([DESIGN.md §8](../ritmo-design-handoff/DESIGN.md), "Performance"). Dia neutro tem o visual de não programado e fica fora do percentual (decisão D8). |
 
 Datas e horas usam o dia local do aparelho. Ao voltar ao primeiro plano, recalcular tudo (virada do dia).
 
@@ -111,6 +112,7 @@ Datas e horas usam o dia local do aparelho. Ao voltar ao primeiro plano, recalcu
 - **Dia completo.** Ver [navegacao.md](navegacao.md) e [estados-especiais.md](estados-especiais.md).
 - **Hábito concluído.** Nome em text-muted, check accent, sem barra, sem botão `+250 ml`.
 - **Hábito bloqueado.** Cadeado, subtítulo `Depois de <hábito>`, check desabilitado.
+- **Dia neutro (hoje sem hábito programado).** Estado neutro (decisão D8): % do dia `—`, visual de não programado na faixa de 7 dias, fora da sequência e dos denominadores. O restante do conteúdo está em Em aberto.
 - **Carregando.** Não há estado desenhado. Os dados são locais.
 - **Erro de validação.** Não se aplica. Não há formulário nesta tela.
 
@@ -125,16 +127,16 @@ Datas e horas usam o dia local do aparelho. Ao voltar ao primeiro plano, recalcu
 ## Divergências / Em aberto
 
 - **Ordem da lista.** O DESIGN.md manda ordenar por horário, sem horário no fim. A lista do `.dc.html` não segue isso (Meditação antes de Sono, Alimentação e Hidratação no meio). Vale o DESIGN.md.
-- **Sono 7h05 concluído.** O exemplo marca Sono como concluído, com subtítulo `7h05 · meta mínima 7h`. Pela regra do §6.2, atingir só a mínima (ideal 8h) é parcial. A tela deriva o estado; não copie o exemplo.
+- **Sono 7h05 concluído.** O exemplo marca Sono como concluído, com subtítulo `7h05 · meta mínima 7h`. Pela regra de estado do hábito (decisão D2), atingir só a mínima (ideal 8h) é parcial. A tela deriva o estado; não copie o exemplo.
 - **Data.** DESIGN.md diz 12/500. O `.dc.html` usa 13/500.
 - **Faixa de 7 dias.** Todos os dias levam ao Calendário no `.dc.html`, sem dizer qual dia selecionar. O DESIGN.md só diz que a faixa leva ao Calendário. Selecionar o dia tocado?
 - **Saudação.** Os horários de corte entre `Bom dia`, `Boa tarde` e `Boa noite` não estão definidos.
 - **Fórmula de `% últimos 7 dias` e de `+4 p.p.`.** Média dos % diários ou concluídos sobre programados somados? Hoje entra? A variação compara com os 7 dias anteriores?
 - **Variação negativa na Taxa semanal.** Só existe o caso positivo (accent). Cor e sinal do negativo não estão definidos.
 - **Nível do heatmap.** Como a % do dia vira um dos cinco níveis não está definido. O `.dc.html` usa dados aleatórios.
-- **Dia sem hábitos programados.** Não há tela desenhada. O §6.3 só diz que ele não quebra nem soma à sequência. O que mostram o anel, `X de Y` e a lista?
+- **Hoje sem hábitos programados.** O estado é neutro e o % é `—` (decisão D8), mas não há tela desenhada. O que mostram o anel, `X de Y` e a lista?
 - **Quando mostrar o estado vazio.** "Primeiro uso" significa nenhum hábito cadastrado? E se todos estiverem pausados ou arquivados?
-- **Cards Água e Nutrição sem hábito.** Se não existe hábito de hidratação ou de alimentação ativo, os cards somem ou ficam vazios? A meta (`de 3 L`) vem do hábito.
+- **Cards Água e Nutrição sem hábito.** Existe no máximo um hábito de cada tipo (decisão D4). Se ele não existe ou não está ativo, os cards somem ou ficam vazios? A meta de água (`de 3 L`) vem do hábito e a de kcal vem de `nutrition_goal` (decisão D5).
 - **Água na meta ou acima.** O card mostra `restam 0,00 L`? Hidratação mostra `Meta atingida`.
 - **Nutrição sem refeições.** Mostrar `0` kcal ou `—`? Macronutriente sem valor no dia não aparece no card (§6.6), mas a regra para o card vazio não está desenhada.
 - **Feedback do `+250 ml` do Dashboard.** O snackbar `+250 ml adicionado · Desfazer` só está desenhado na tela de Hidratação. O Dashboard mostra snackbar também?

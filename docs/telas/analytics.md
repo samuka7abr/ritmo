@@ -2,7 +2,7 @@
 
 Painel analítico por período: consistência, desempenho por hábito, alimentação e hidratação.
 
-Fonte: [DESIGN.md §5.5](../ritmo-design-handoff/DESIGN.md) · [screens/Analytics.dc.html](../ritmo-design-handoff/screens/Analytics.dc.html)
+Fonte: [DESIGN.md §5.5](../ritmo-design-handoff/DESIGN.md) · [screens/Analytics.dc.html](../ritmo-design-handoff/screens/Analytics.dc.html) · [decisoes.md](../decisoes.md) (D1, D2, D5, D7, D8)
 
 ## Referência visual
 
@@ -54,14 +54,15 @@ Os gráficos do `.dc.html` não têm interação (sem tooltip nem seleção).
 
 | Item | Origem |
 |---|---|
-| Taxa de conclusão, dias perfeitos, streak, recorde | [dia-e-sequencia.md](../dominio/dia-e-sequencia.md) e [estado-do-habito.md](../dominio/estado-do-habito.md) |
+| Taxa de conclusão, dias perfeitos, streak, recorde | [dia-e-sequencia.md](../dominio/dia-e-sequencia.md) e [estado-do-habito.md](../dominio/estado-do-habito.md). Dias neutros (sem hábito programado) ficam fora da taxa, dos dias perfeitos e do heatmap (decisão D8). O recorde não é armazenado: é calculado a partir dos agregados diários (decisão D7). |
 | Hábitos ativos, criados | `habit.status`, `habit.created_at` ([ciclo-de-vida.md](../dominio/ciclo-de-vida.md)) |
 | Heatmap, evolução, melhores dias, taxa por hábito | agregados diários pré-calculados ([DESIGN.md §8](../ritmo-design-handoff/DESIGN.md), "Performance") |
 | Média de kcal, macros e dias informados | `v_daily_nutrient`. A média usa só os dias em que o nutriente foi informado ([alimentacao.md](../dominio/alimentacao.md)). |
-| Metas de macros | `nutrition_goal` |
+| Metas de macros e a meta de kcal | `nutrition_goal` (decisão D5) |
 | Hidratação | `v_daily_water` e meta do hábito ([hidratacao.md](../dominio/hidratacao.md)) |
-| Hábito arquivado | segue contando nos períodos passados |
-| Hábito pausado | o período pausado não conta como não cumprido |
+| Hábito arquivado | segue contando nos períodos passados (decisão D1, ver [../decisoes.md](../decisoes.md)) |
+| Hábito pausado | o período pausado não conta como não cumprido (decisão D1) |
+| Estado de cada dia | decisão D2: dia passado abaixo da mínima é não cumprido, parcial em dia passado é mínima atingida |
 
 Unidades: kJ e oz só na exibição ([configuracoes.md](configuracoes.md)).
 
@@ -82,7 +83,7 @@ Unidades: kJ e oz só na exibição ([configuracoes.md](configuracoes.md)).
 - **Heatmap anual com `Semana` e `Mês`.** O §5.5 diz heatmap anual. Fica fixo no ano corrente, ou acompanha o período?
 - **KPIs do `Ano`.** O §5.5 diz "streak atual/recorde, hábitos ativos (com variação)". O `.dc.html` troca o terceiro por `Maior streak` e o quarto por `Hábitos criados` no `Ano`. Qual vale?
 - **"Dias perfeitos" e "dias com metas cumpridas".** O KPI `Dias perfeitos 214` (Ano) e o heatmap `214 dias com metas cumpridas` usam o mesmo número para dois conceitos. O mesmo ocorre com `22 de 29` no Mês e no Calendário. Pelo §6.3 são distintos (perfeito é todos na meta ideal, metas cumpridas é na mínima). Definir qual conta cada rótulo ([dia-e-sequencia.md](../dominio/dia-e-sequencia.md)).
-- **Denominador `29`.** Em novembro com hoje no dia 30, o exemplo usa 29. Parece contar só dias fechados.
+- **Denominador `29`.** Em novembro com hoje no dia 30, o exemplo usa 29. Parece contar só dias fechados. Dias neutros ficam fora do denominador (decisão D8).
 - **Botão do intervalo.** Em `Semana`, `Mês` e `Ano`, tocar nele faz o quê (escolher outro período)? Só `Período` está descrito como abrindo seletor. O seletor não está desenhado.
 - **Variação negativa.** Só há variação positiva (accent) e neutra (muted). Cor e sinal do negativo não estão definidos.
 - **Fibras no bloco de macros.** O `.dc.html` troca o `%` por `18 dias` só em Fibras. O §5.5 pede a nota de quantos dias cada nutriente foi informado. A nota vale para todo nutriente informado em menos dias que o período, junto com a %?

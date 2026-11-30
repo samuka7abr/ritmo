@@ -2,7 +2,7 @@
 
 Histórico e programação por dia, em três visões (Dia, Semana, Mês), com o resumo do dia selecionado.
 
-Fonte: [DESIGN.md §5.2, §3 "Estados do calendário"](../ritmo-design-handoff/DESIGN.md) · [screens/Calendar.dc.html](../ritmo-design-handoff/screens/Calendar.dc.html)
+Fonte: [DESIGN.md §5.2, §3 "Estados do calendário"](../ritmo-design-handoff/DESIGN.md) · [screens/Calendar.dc.html](../ritmo-design-handoff/screens/Calendar.dc.html) · [decisoes.md](../decisoes.md) (D2, D8)
 
 ## Referência visual
 
@@ -37,10 +37,12 @@ Os cinco estados valem em toda parte ([DESIGN.md §3](../ritmo-design-handoff/DE
 | Estado | Visual | Quando |
 |---|---|---|
 | Concluído | círculo accent cheio com check | todos os hábitos programados atingiram a meta ideal (ou conclusão manual) |
-| Parcial | borda partial, preenchimento pela metade | algum progresso, mas nem tudo concluído |
-| Pendente | só borda de 2 px text-muted | programado, hoje ou futuro, sem conclusão |
-| Não cumprido | fundo missed-soft, borda missed e × | dia passado, programado, abaixo da meta mínima |
-| Não programado | borda tracejada `line`, vazio | o hábito não ocorre naquele dia |
+| Parcial | borda partial, preenchimento pela metade | hoje: progresso > 0 e abaixo da ideal. Dia passado: meta mínima atingida e abaixo da ideal |
+| Pendente | só borda de 2 px text-muted | programado, hoje ou futuro, sem progresso |
+| Não cumprido | fundo missed-soft, borda missed e × | dia passado, programado, abaixo da meta mínima (inclui progresso 0) |
+| Não programado | borda tracejada `line`, vazio | o hábito não ocorre naquele dia. Também o dia neutro, sem nenhum hábito programado |
+
+Os estados seguem as decisões D2 e D8 ([../decisoes.md](../decisoes.md)): dia passado abaixo da mínima é não cumprido, parcial em dia passado é mínima atingida, hoje sem progresso é pendente e o dia sem hábito programado é neutro, com o visual de não programado (tracejado). Regra completa em [../design-system/estados-visuais.md](../design-system/estados-visuais.md).
 
 Na grade do Mês, cada célula usa o estado agregado do dia. Na matriz da Semana e na lista do card, cada célula usa o estado do hábito no dia.
 
@@ -66,12 +68,14 @@ Ao abrir a aba, o dia selecionado é hoje (padrão do `.dc.html`). "Ver resumo d
 | `X/Y` do tile Hábitos | concluídos sobre programados, pulados fora |
 | Calorias do dia | soma de kcal das refeições, só dos nutrientes informados ([alimentacao.md](../dominio/alimentacao.md)) |
 | Água do dia | soma de `water_entry.ml` ([hidratacao.md](../dominio/hidratacao.md)) |
-| `N de M dias com metas cumpridas` | [dia-e-sequencia.md](../dominio/dia-e-sequencia.md) |
+| `N de M dias com metas cumpridas` | [dia-e-sequencia.md](../dominio/dia-e-sequencia.md). Dias neutros ficam fora de N e de M (decisão D8). |
 
 Regras que a tela deve respeitar:
 
 - Dia futuro nunca aparece como não cumprido (pendente ou programado).
-- Hábito pausado some do calendário a partir de hoje, e o histórico anterior fica ([ciclo-de-vida.md](../dominio/ciclo-de-vida.md)).
+- Hoje sem progresso é pendente, não parcial (decisão D8).
+- Dia sem nenhum hábito programado é neutro: célula com o visual de não programado (tracejado), % do dia `—`, fora da sequência e de todos os denominadores (decisão D8).
+- Hábito pausado some do calendário a partir de hoje, e o histórico anterior fica ([ciclo-de-vida.md](../dominio/ciclo-de-vida.md)). Os dias em que ele esteve pausado não viram "não cumprido" ao retomar (decisão D1).
 - Hábito arquivado sai do cálculo dali em diante, mas segue nos períodos passados.
 - Hábito pulado no dia conta como não programado naquele dia.
 
@@ -79,6 +83,7 @@ Regras que a tela deve respeitar:
 
 - **Visão Dia.** Sem grade nem legenda. Só o card do dia selecionado, com o rótulo `Linha do tempo`.
 - **Dia futuro.** Selo `Programado`, `—` em calorias e água, status `Pendente` nas linhas.
+- **Dia neutro.** Célula tracejada (não programado) e % `—` (decisão D8). O selo, os tiles e a lista estão em Em aberto.
 - **Hoje.** Rótulo `Hoje`, ponto accent na célula do mês.
 - **Vazio.** Não há estado desenhado (ver Em aberto).
 - **Carregando e erro.** Não se aplicam. Os dados são locais.
@@ -91,12 +96,12 @@ Regras que a tela deve respeitar:
 
 - **Parcial e pendente no mês.** O DESIGN.md §3 define parcial como borda partial com preenchimento pela metade e pendente como borda text-muted. A grade do Mês no `.dc.html` pinta o parcial com fundo suave (sem metade preenchida) e o pendente com borda `line`. A matriz da Semana e a legenda seguem o §3. Vale o §3 nos dois lugares.
 - **"Metas cumpridas" no selo.** O selo de dia concluído (todos na meta ideal) diz `Metas cumpridas`. No §6.3 "dia com metas cumpridas" significa meta mínima, e "dia perfeito" significa meta ideal. O mesmo vale para o subtítulo do mês `22 de 29 dias com metas cumpridas`, que no Analytics aparece como "dias perfeitos". Confirmar qual definição cada texto usa ([dia-e-sequencia.md](../dominio/dia-e-sequencia.md)).
-- **Denominador do mês.** O exemplo usa 29 dias para novembro com hoje no dia 30. Parece contar só dias fechados. O design não diz.
+- **Denominador do mês.** O exemplo usa 29 dias para novembro com hoje no dia 30. Parece contar só dias fechados. O design não diz. Dias neutros ficam fora do denominador (decisão D8).
 - **Linha "Treino" na Semana.** O `.dc.html` junta Upper, Lower e Full Body numa linha `Treino`. Pelo modelo (§7) cada treino é um hábito, com um dia por semana. Uma linha por hábito, ou uma linha agrupada?
 - **Ordem sem horário.** O Dashboard manda hábito sem horário no fim. O card do Calendário no `.dc.html` deixa Alimentação e Hidratação (horário `—`) no meio. Qual vale?
 - **Dias de outros meses.** Só o mês seguinte está desenhado (55% de opacidade). Se o mês começa no meio da semana, como ficam os dias do mês anterior?
 - **Limite de navegação.** Até onde ‹ e › avançam (futuro e passado)? Os botões não têm handler no `.dc.html`.
-- **Dia sem hábitos programados.** O selo, os tiles e a célula não estão desenhados.
+- **Dia sem hábitos programados.** A célula é tracejada e o % é `—` (decisão D8). O selo, os tiles (`Hábitos`, `Calorias`, `Água`) e a lista não estão desenhados.
 - **Pulado.** Como aparece um hábito pulado no dia na matriz e na lista? O §6.2 só diz que sai do cálculo.
 - **Toque na linha da lista do dia.** Leva ao Detalhe? Não há handler no `.dc.html`.
 - **Semana começa onde?** O `.dc.html` começa no domingo. Há a setting "Primeiro dia da semana" em [Configurações](configuracoes.md).

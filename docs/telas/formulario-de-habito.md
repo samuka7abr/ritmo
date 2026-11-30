@@ -2,7 +2,7 @@
 
 Cria ou edita um hábito: identidade, acompanhamento, metas, recorrência, lembretes, período e dependências.
 
-Fonte: [DESIGN.md §5.8, §6.1, §6.5, §6.8](../ritmo-design-handoff/DESIGN.md) · [screens/HabitForm.dc.html](../ritmo-design-handoff/screens/HabitForm.dc.html)
+Fonte: [DESIGN.md §5.8, §6.1, §6.5, §6.8](../ritmo-design-handoff/DESIGN.md) · [screens/HabitForm.dc.html](../ritmo-design-handoff/screens/HabitForm.dc.html) · [decisoes.md](../decisoes.md) (D3, D4, D5, D7, D12)
 
 ## Referência visual
 
@@ -21,19 +21,19 @@ O `.dc.html` só desenha o modo criar. Título, subtítulo e texto do botão no 
 ## Estrutura (de cima para baixo)
 
 1. **Barra.** ✕ à esquerda (`Fechar sem salvar`), título `Novo hábito` com a linha `Tipo: <categoria>` embaixo, e `Salvar` (accent, 14/700) à direita.
-2. **Identidade.** Ícone grande de 64 (raio 20) na cor escolhida. Campo `Nome` (46 de altura, 16/600, borda accent quando em foco). Campo `Descrição (opcional)` (textarea de duas linhas).
+2. **Identidade.** Ícone grande de 64 (raio 20) na cor escolhida. Campo `Nome` (48 de altura, decisão D12, ver [../decisoes.md](../decisoes.md); o `.dc.html` desenha 46. 16/600, borda accent quando em foco). Campo `Descrição (opcional)` (textarea de duas linhas).
 3. **Ícone e cor.** Seis ícones (`Halter`, `Chama`, `Coração`, `Alvo`, `Raio`, `Cronômetro`), cada um um botão de 44 de altura. Oito cores em círculos de 36: `Laranja`, `Âmbar`, `Verde`, `Azul`, `Índigo`, `Roxo`, `Rosa`, `Ardósia` (`habit-color-picker` em [tokens.json](../ritmo-design-handoff/tokens/tokens.json); o índice vai para `habit.color_index`). O ícone e o cartão de mecanismo selecionados usam a cor escolhida.
 4. **Categoria.** Chips: `Genérico`, `Treino`, `Alimentação`, `Hidratação`, `Leitura`, `Estudos`, `Sono`.
 5. **Acompanhamento.** Cinco cartões selecionáveis (mecanismo): `Checkbox` (`Feito ou não feito`), `Subtarefas` (`Lista de etapas`), `Contador` (`Toques: +1, +1…`), `Duração` (`Minutos ou horas`), `Quantidade` (`Valor com unidade`, ocupa a linha inteira). Conteúdo condicional logo abaixo:
    - **Subtarefas.** Cartão com título `Subtarefas · N exercícios` e `Arraste para ordenar`. Cada linha tem alça (grip), número, nome, detalhe (`4 × 10 · 60 kg`) e ✕ para remover (`Remover <nome>`). Botão tracejado `Adicionar exercício`. Toggle `Concluir automaticamente` com o texto `Ao marcar todas as subtarefas. A conclusão manual continua disponível.`, ligado por padrão (`habit.auto_complete = 1`).
    - **Contador, Duração, Quantidade.** Dois campos: `Valor por registro` e `Unidade` (`habit.step_value`, `habit.unit`).
-6. **Metas.** Dois cartões: `Meta mínima` (`Mantém a sequência`) e `Meta ideal` (`Conta como dia perfeito`). Em checkbox os dois mostram `Concluído` (mínima e ideal são o próprio "feito", [estado-do-habito.md](../dominio/estado-do-habito.md)). Em subtarefas, o valor é `N de M`. Nos demais, valor e unidade.
+6. **Metas.** Dois cartões: `Meta mínima` (`Mantém a sequência`) e `Meta ideal` (`Conta como dia perfeito`). Em checkbox os dois mostram `Concluído` (mínima e ideal são o próprio "feito", [estado-do-habito.md](../dominio/estado-do-habito.md)). Em subtarefas, o valor é `N de M`. Nos demais, valor e unidade. Meta mínima vazia vale mínima = ideal (decisão D3). Em Alimentação a meta de kcal vem de `nutrition_goal` (decisão D5, ver Em aberto).
 7. **Recorrência.**
    - Segmentado `Diária | Semanal | Mensal`.
    - Diária e Semanal: `Dias da semana` com sete círculos de 42 (`D S T Q Q S S`, rótulo de acessibilidade com o nome completo). Em Diária os sete aparecem marcados.
    - Mensal: `Dias do mês`, com chips `Dia 1`, `Dia 15` e `+ dia`.
    - Linha `Horário` com o valor em chip (`18:30`).
-8. **Lembretes locais.** Lista com ícone de sino, horário (14/600), descrição (`30 min antes · segunda`, `Se ainda estiver pendente`) e toggle. Botão `Adicionar lembrete`.
+8. **Lembretes locais.** Lista com ícone de sino, horário (14/600), descrição (`30 min antes · segunda`, `Se ainda estiver pendente`) e toggle. Botão `Adicionar lembrete`. O lembrete também pode ser por intervalo: a cada N minutos dentro de uma janela de início e fim (`reminder.interval_minutes`, `window_start`, `window_end`; decisão D7). O desenho só mostra lembrete de horário único, e o editor do intervalo não está desenhado.
 9. **Período.** `Início` (obrigatório, no exemplo `30/11/2026`) e `Término (opcional)` (placeholder `Sem data`).
 10. **Dependências.** Texto `Este hábito só fica disponível depois que os hábitos abaixo forem concluídos no dia.`, lista (ícone de elo, nome, `Genérico · diário · 13:00`, ✕ `Remover dependência <nome>`) e botão `Adicionar dependência`.
 11. **Rodapé fixo** (borda superior `line`): `Salvar template` (secundário, ícone de camadas, 52 de altura) e `Criar hábito` (primário, 52, mais largo).
@@ -46,8 +46,8 @@ Vale o §5.8. As colunas "no exemplo" só ajudam a ver a forma do dado.
 |---|---|---|---|---|---|
 | Genérico | Genérico | Checkbox | n/d | mínima = ideal = feito | `Meditação`, `Creatina` |
 | Treino | Treino | Subtarefas | n/d | `N de M` | cinco exercícios, mínima `4 de 5` (no exemplo do form a mínima é `M−1`) |
-| Alimentação | Alimentação | Quantidade | `kcal` | alimentado pelas refeições | meta `2.400 kcal` |
-| Hidratação | Hidratação | Contador | `ml` | ideal `3000` | meta `3.000 ml` |
+| Alimentação | Alimentação | Quantidade | `kcal` | vêm de `nutrition_goal` (decisão D5): ideal = meta de kcal, mínima = 80% dela (decisão D3). `habit.goal_ideal` e `goal_min` ficam nulos | meta `2.400 kcal` |
+| Hidratação | Hidratação | Contador | `ml` | ideal `3000` (também quando o Registro rápido abre a criação, decisão D4) | meta `3.000 ml`, mínima `2.400 ml` no seed |
 | Leitura | Leitura | Quantidade | `páginas` | | mínima 10, ideal 20 |
 | Estudos | Estudos | Duração | `min` | | ideal 45 |
 | Sono | Sono | Duração | `h` | | mínima 7h, ideal 8h |
@@ -76,7 +76,8 @@ Regras que o formulário respeita ao salvar:
 - Programação resultante ([programacao.md](../dominio/programacao.md)): `weekdays_mask` para Diária e Semanal, `month_days` para Mensal, `time_of_day` opcional.
 - Subtarefas, auto-conclusão e conclusão manual: [subtarefas-e-dependencias.md](../dominio/subtarefas-e-dependencias.md).
 - Dependências: impedir ciclos ao salvar ([subtarefas-e-dependencias.md](../dominio/subtarefas-e-dependencias.md)).
-- Lembretes: horário fixo e opção "só se ainda estiver pendente" ([lembretes.md](../dominio/lembretes.md)). Precisam funcionar com o app fechado.
+- Lembretes: horário fixo ou intervalo com janela, e opção "só se ainda estiver pendente" ([lembretes.md](../dominio/lembretes.md)). Precisam funcionar com o app fechado.
+- Alimentação e Hidratação: no máximo um hábito de cada tipo, entre os não excluídos (decisão D4).
 
 ## Validação
 
@@ -90,6 +91,7 @@ Definida no §5.8 e no schema:
 | Semanal: ao menos 1 dia da semana marcado | §5.8 |
 | `Início` obrigatório | §5.8 (item 8) |
 | Sem ciclo de dependência | §6.5 |
+| No máximo um hábito `water` e um `food` não excluídos | decisão D4 (índice único parcial) |
 
 Quando validar: ao tocar em `Salvar` ou `Criar hábito`. Nada grava se houver erro.
 
@@ -103,6 +105,7 @@ Apresentação do erro: o design não define. Proposta, a confirmar: borda misse
 | Semanal sem dia | `Escolha ao menos um dia da semana.` |
 | Início vazio | `Informe a data de início.` |
 | Ciclo de dependência | `Essa dependência cria um ciclo.` |
+| Segundo hábito de água ou alimentação | `Já existe um hábito de hidratação.` / `Já existe um hábito de alimentação.` |
 
 ## Dados exibidos e origem
 
@@ -115,11 +118,11 @@ Todos os campos mapeiam para `habit`, `subtask`, `habit_dependency` e `reminder`
 | Tipo (cabeçalho) e Categoria | `habit.kind`, `habit.category` |
 | Acompanhamento | `habit.tracking` |
 | Valor por registro, Unidade | `habit.step_value`, `habit.unit` |
-| Meta mínima, ideal | `habit.goal_min`, `habit.goal_ideal` |
+| Meta mínima, ideal | `habit.goal_min` (nulo = ideal, decisão D3), `habit.goal_ideal`. Alimentação: `nutrition_goal` (decisão D5) |
 | Recorrência, dias, Horário | `habit.frequency`, `weekdays_mask`, `month_days`, `time_of_day` |
 | Período | `habit.start_date`, `habit.end_date` |
 | Subtarefas e `Concluir automaticamente` | `subtask`, `habit.auto_complete` |
-| Lembretes | `reminder.time`, `only_if_pending`, `enabled` |
+| Lembretes | `reminder.time`, `only_if_pending`, `enabled`, `interval_minutes`, `window_start`, `window_end` |
 | Dependências | `habit_dependency` |
 
 ## Estados
@@ -141,9 +144,8 @@ Todos os campos mapeiam para `habit`, `subtask`, `habit_dependency` e `reminder`
 - **Editor de exercício.** `Adicionar exercício` cria `Novo exercício` / `Toque para definir séries`, mas o editor (nome, séries, repetições, carga, o texto de `subtask.detail`) não está desenhado. A reordenação por arrastar também só tem o aviso `Arraste para ordenar`.
 - **Seletores.** Horário, dia do mês, datas, lembrete (hora e `só se ainda estiver pendente`) e dependência (escolha de hábito) não têm desenho. As datas aparecem como campos de texto no formato `dd/mm/aaaa`.
 - **Metas por mecanismo.** Os valores de meta do `.dc.html` mudam com o mecanismo (contador 3 e 5 vezes, duração 30 e 45 min, quantidade 10 e 20 páginas, subtarefas `M−1 de M` e `M de M`). Só a meta 3000 da hidratação está no DESIGN.md. Os demais são exemplos, não padrões.
-- **Alimentação.** O mecanismo é quantidade em kcal, alimentada pelas refeições (§5.8). `Valor por registro` não se aplica, porque o progresso vem de `meal_nutrient`. O campo some, fica desabilitado ou segue visível?
-- **Hidratação.** `Valor por registro` e meta mínima não estão definidos. Os botões de adição da tela de Hidratação são fixos (100, 250, 500, 1000).
-- **Mais de um hábito de Alimentação ou Hidratação.** Ver [sheet-novo-habito.md](sheet-novo-habito.md).
+- **Alimentação.** O mecanismo é quantidade em kcal, alimentada pelas refeições (§5.8). `Valor por registro` não se aplica, porque o progresso vem de `meal_nutrient`. O campo some, fica desabilitado ou segue visível? Os cartões `Meta mínima` e `Meta ideal` mostram o valor derivado de `nutrition_goal` só para leitura, ou editam `nutrition_goal` (ver `Editar metas` em [alimentacao.md](alimentacao.md))?
+- **Hidratação.** `Valor por registro` não está definido. O valor inicial da meta mínima ao criar pelo formulário também não (o seed usa 2.400 ml, e sem `goal_min` vale mínima = ideal, decisão D3). Os botões de adição da tela de Hidratação são fixos (100, 250, 500, 1000).
 - **Validações que o design não cita.** Mensal sem nenhum dia do mês; término antes do início; valor por registro menor ou igual a zero; unidade vazia nos mecanismos com unidade; meta ideal zero. Definir.
 - **Mudar o mecanismo de um hábito com histórico.** Os registros existentes continuam válidos? Ver [ciclo-de-vida.md](../dominio/ciclo-de-vida.md).
 - **Descartar alterações.** ✕ e voltar saem direto ou pedem confirmação?

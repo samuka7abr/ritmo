@@ -2,7 +2,7 @@
 
 Estado vazio do primeiro uso, tela "Dia completo", sheet de ações do hábito, diálogo de exclusão e listas vazias.
 
-Fonte: [DESIGN.md §5.13, §6.8](../ritmo-design-handoff/DESIGN.md) · [EmptyState](../ritmo-design-handoff/screens/EmptyState.dc.html) · [DayComplete](../ritmo-design-handoff/screens/DayComplete.dc.html) · [HabitMenu](../ritmo-design-handoff/screens/HabitMenu.dc.html) · [ConfirmDelete](../ritmo-design-handoff/screens/ConfirmDelete.dc.html)
+Fonte: [DESIGN.md §5.13, §6.8](../ritmo-design-handoff/DESIGN.md) · [EmptyState](../ritmo-design-handoff/screens/EmptyState.dc.html) · [DayComplete](../ritmo-design-handoff/screens/DayComplete.dc.html) · [HabitMenu](../ritmo-design-handoff/screens/HabitMenu.dc.html) · [ConfirmDelete](../ritmo-design-handoff/screens/ConfirmDelete.dc.html) · [decisoes.md](../decisoes.md) (D2, D4, D7, D8, D12)
 
 ## Estado vazio (primeiro uso)
 
@@ -46,7 +46,7 @@ Celebra o dia fechado. Referência: [DayComplete.dc.html](../ritmo-design-handof
 
 ### Estrutura (de cima para baixo)
 
-Tela cheia, sem barra inferior, com fundo e cartões num tom esverdeado próprio.
+Tela cheia, sem barra inferior. O fundo usa o token `accent-soft` (decisão D12, ver [../decisoes.md](../decisoes.md)). Os cartões usam um tom esverdeado próprio no `.dc.html` (ver Em aberto).
 
 1. **✕** no canto superior direito (44, `Fechar`).
 2. **Ilustração** de 200 px: três anéis completos (treino, hidratação, accent cheio com check) e um anel pontilhado externo. Rótulo `Todos os anéis completos`.
@@ -70,6 +70,7 @@ Tela cheia, sem barra inferior, com fundo e cartões num tom esverdeado próprio
 | `N dias seguidos`, `Recorde` | sequência atual e recorde ([dia-e-sequencia.md](../dominio/dia-e-sequencia.md)) |
 | Sete círculos | últimos 7 dias, até hoje |
 | Treino, Água, Calorias | resumo do dia: subtarefas feitas, soma de `water_entry`, soma de kcal ([hidratacao.md](../dominio/hidratacao.md), [alimentacao.md](../dominio/alimentacao.md)) |
+| Já exibida hoje | chave `ui.day_complete_shown_on` em `setting` (decisão D7). Regra em [navegacao.md](navegacao.md) |
 
 ## Sheet "Ações do hábito"
 
@@ -118,7 +119,7 @@ Diálogo central (`alertdialog`) sobre scrim, raio 28, com margem de 24 dos lado
 
 | Toque | Resultado |
 |---|---|
-| `Excluir definitivamente` | apaga o hábito e seus registros (cascade) e volta a Hábitos |
+| `Excluir definitivamente` | apaga o hábito e seus registros (cascade) e volta a Hábitos. Em Hidratação e Alimentação, `water_entry` e `meal` do hábito também são apagados (decisão D4, ver [../decisoes.md](../decisoes.md)) |
 | `Arquivar` | arquiva o hábito e volta a Hábitos |
 | `Cancelar`, voltar do Android | fecha o diálogo e fica na tela de baixo (Detalhe ou Hábitos) |
 
@@ -135,7 +136,7 @@ Diálogo central (`alertdialog`) sobre scrim, raio 28, com margem de 24 dos lado
 | Hábitos, aba Arquivados sem itens | mesmo padrão, por analogia: `Nenhum hábito arquivado` |
 | Analytics sem dados no período | KPIs com `—` e o texto `Registre alguns dias para ver tendências` |
 
-Telas com possível estado vazio que o design não desenha: [Hábitos](habitos.md) (aba Ativos sem itens, busca ou filtro sem resultado), [Alimentação](alimentacao.md) (dia sem refeições), [Hidratação](hidratacao.md) (sem registros), [Detalhe](detalhe-do-habito.md) (sem histórico), [Calendário](calendario.md) e [Dashboard](dashboard.md) (dia sem hábitos programados), [Treino](treino.md) (sem sessões anteriores).
+Telas com possível estado vazio que o design não desenha: [Hábitos](habitos.md) (aba Ativos sem itens, busca ou filtro sem resultado), [Alimentação](alimentacao.md) (dia sem refeições), [Hidratação](hidratacao.md) (sem registros), [Detalhe](detalhe-do-habito.md) (sem histórico), [Calendário](calendario.md) e [Dashboard](dashboard.md) (conteúdo do dia sem hábitos programados; o estado neutro e o visual tracejado já estão definidos, decisão D8), [Treino](treino.md) (sem sessões anteriores).
 
 ## Divergências / Em aberto
 
@@ -148,11 +149,11 @@ Estado vazio:
 
 Dia completo:
 
-- **Fundo próprio.** Tons esverdeados específicos desta tela (diferentes de `bg` e `surface`) não estão nos tokens do §2. Ver [../design-system/](../design-system/README.md).
+- **Cartões.** O fundo é `accent-soft` (decisão D12), mas os cartões usam um tom esverdeado próprio no `.dc.html`, que não está nos tokens do §2. Qual token usar neles? Ver [../design-system/tokens.md](../design-system/tokens.md).
 - **Valores fixos no `.dc.html`.** `8 hábitos`, `13 dias seguidos`, `5/5`, `3,0 L` e `2.380` são exemplo. Os sete círculos aparecem todos com check no exemplo, mas a sequência de 7 dias deve mostrar o estado real de cada dia (não cumprido, por exemplo, sem check).
 - **Tiles condicionais.** Se o dia não tem treino, água ou alimentação programados, o tile some ou mostra `—`?
 - **Conclusão fora do Dashboard.** Quando o último hábito é concluído em outra tela. Ver [navegacao.md](navegacao.md).
-- **Hábito parcial.** O §5.13 diz "quando o último hábito pendente é concluído". Um hábito só parcial (meta mínima atingida, ideal não) não está concluído, então a tela não abre enquanto houver parcial. Confirmar.
+- **Hábito parcial.** O §5.13 diz "quando o último hábito pendente é concluído". Pela decisão D2, um hábito de hoje com progresso > 0 e abaixo da ideal é parcial, não concluído, então a tela não abre enquanto houver parcial. Confirmar.
 - **Destino de `Ver resumo do dia`.** O `.dc.html` aponta para `CalendarDay.dc.html`, que não existe no pacote. Usar `Calendar.dc.html` com `view = day`.
 
 Sheet de ações:
@@ -165,7 +166,7 @@ Sheet de ações:
 
 Diálogo de exclusão:
 
-- **O que conta como registro.** `214 registros` são linhas de `habit_log`? Entram `subtask_log`? Para Hidratação e Alimentação, `water_entry` e `meal` não têm `habit_id`: excluir o hábito apaga esses dados? Ver [ciclo-de-vida.md](../dominio/ciclo-de-vida.md).
+- **O que conta como registro.** `214 registros` são linhas de `habit_log`? Entram `subtask_log`? Para Hidratação e Alimentação, entram `water_entry` e `meal` (que são apagados junto, decisão D4)? Ver [ciclo-de-vida.md](../dominio/ciclo-de-vida.md).
 - **Singular, plural e zero.** `1 registro`, `0 registros`: texto não definido.
 - **Cancelar.** O `.dc.html` volta ao Detalhe. Siga a pilha: volta à tela de onde o diálogo abriu.
 - **Aspas.** O título usa aspas curvas (`“Leitura”`). Manter como no desenho.

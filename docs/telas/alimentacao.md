@@ -2,7 +2,7 @@
 
 Resumo do dia de calorias e nutrientes, refeições do dia, refeições salvas, evolução e histórico.
 
-Fonte: [DESIGN.md §5.10, §6.6](../ritmo-design-handoff/DESIGN.md) · [screens/Nutrition.dc.html](../ritmo-design-handoff/screens/Nutrition.dc.html)
+Fonte: [DESIGN.md §5.10, §6.6](../ritmo-design-handoff/DESIGN.md) · [screens/Nutrition.dc.html](../ritmo-design-handoff/screens/Nutrition.dc.html) · [decisoes.md](../decisoes.md) (D3, D4, D5)
 
 ## Referência visual
 
@@ -39,10 +39,10 @@ Cores dos nutrientes: proteínas = cor de estudos, carboidratos = cor de aliment
 
 | Item | Origem |
 |---|---|
-| Total de kcal do dia, anel, `Restam` | soma de `meal_nutrient.amount` onde `nutrient = 'kcal'`, contra a meta (`nutrition_goal`) |
+| Total de kcal do dia, anel, `Restam` | soma de `meal_nutrient.amount` onde `nutrient = 'kcal'`, contra a meta de `nutrition_goal`. A meta de kcal tem fonte única: `habit.goal_ideal` e `goal_min` ficam nulos no hábito de alimentação (decisão D5, ver [../decisoes.md](../decisoes.md)) |
 | Linhas de nutrientes, `X de Y refeições` | `v_daily_nutrient` (`total`, `meals_with_value`, `meals_in_day`) |
 | Donut | P, C e G do dia, kcal derivadas |
-| Refeições do dia | `meal`, e `meal_nutrient` para chips e kcal |
+| Refeições do dia | `meal` do hábito de alimentação (`meal.habit_id`, decisão D4), e `meal_nutrient` para chips e kcal |
 | Refeições salvas | `saved_meal`, `saved_meal_nutrient` |
 | Últimos 7 dias, média, histórico | agregados por dia, só dias com dado ([alimentacao.md](../dominio/alimentacao.md)) |
 | Metas | `nutrition_goal` (`kcal`, `protein`, `carbs`, `fat`, `fiber`) |
@@ -54,7 +54,8 @@ Regras que a tela deve cumprir:
 - Zero digitado pelo usuário é valor válido e conta.
 - Chips da refeição mostram só nutrientes informados.
 - Unidade kJ: converte só na exibição (1 kcal = 4,184 kJ). O banco guarda kcal.
-- O progresso do hábito Alimentação usa a soma de kcal do dia ([estado-do-habito.md](../dominio/estado-do-habito.md)).
+- O progresso do hábito Alimentação usa a soma de kcal do dia ([estado-do-habito.md](../dominio/estado-do-habito.md)), contra a meta de `nutrition_goal`. A mínima é 80% dessa meta (decisão D3).
+- Esta tela só existe com o hábito de alimentação cadastrado. Sem ele, o Registro rápido abre a criação dele ([sheet-novo-habito.md](sheet-novo-habito.md), decisão D4).
 
 ## Estados
 
