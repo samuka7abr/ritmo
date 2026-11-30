@@ -2,7 +2,7 @@
 
 Regras do projeto, separadas por assunto. Ponto de entrada para agentes: [`../CLAUDE.md`](../CLAUDE.md).
 
-Decisões ainda em aberto: [pendencias.md](pendencias.md).
+Decisões tomadas que ajustam o handoff: [decisoes.md](decisoes.md). Decisões ainda em aberto: [pendencias.md](pendencias.md).
 
 ## produto/
 - [escopo.md](produto/escopo.md): o que o app é e o que está fora de escopo.
