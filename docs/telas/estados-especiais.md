@@ -1,0 +1,176 @@
+# Estados especiais
+
+Estado vazio do primeiro uso, tela "Dia completo", sheet de ações do hábito, diálogo de exclusão e listas vazias.
+
+Fonte: [DESIGN.md §5.13, §6.8](../ritmo-design-handoff/DESIGN.md) · [EmptyState](../ritmo-design-handoff/screens/EmptyState.dc.html) · [DayComplete](../ritmo-design-handoff/screens/DayComplete.dc.html) · [HabitMenu](../ritmo-design-handoff/screens/HabitMenu.dc.html) · [ConfirmDelete](../ritmo-design-handoff/screens/ConfirmDelete.dc.html)
+
+## Estado vazio (primeiro uso)
+
+Boas-vindas no lugar do conteúdo do Dashboard enquanto não há hábitos. Referência: [EmptyState.dc.html](../ritmo-design-handoff/screens/EmptyState.dc.html).
+
+### Estrutura (de cima para baixo)
+
+1. **Cabeçalho.** Data por extenso (`Segunda, 30 de novembro`) e título `Boas-vindas` no lugar da saudação por período. Botão ⚙.
+2. **Ilustração** de 148 px: três anéis concêntricos incompletos (treino, hidratação, accent), com um check no centro.
+3. **Título** `Seu primeiro hábito começa aqui` (Space Grotesk 22) e texto `Crie um hábito, uma rotina de treino ou uma meta de água. O progresso aparece neste painel assim que você registrar algo.`
+4. **Botão** `Criar primeiro hábito` (52 de altura, ícone `+`).
+5. **Templates sugeridos.** Rótulo `OU COMECE COM UM TEMPLATE` e uma lista de três linhas, cada uma com ícone, nome, descrição e o link `Usar`:
+
+   | Template | Descrição |
+   |---|---|
+   | `Rotina matinal` | `Água ao acordar, meditação e leitura` |
+   | `Treino ABC` | `3 treinos com exercícios como subtarefas` |
+   | `Beber 3 L de água` | `Lembretes a cada 2 horas` |
+
+6. **Rodapé** `Sem conta e sem internet: tudo fica salvo neste aparelho.`
+7. **Barra inferior** visível, com `Início` ativo ([navegacao.md](navegacao.md)).
+
+### Interações
+
+| Toque | Resultado |
+|---|---|
+| `Criar primeiro hábito` | [Sheet Novo hábito](sheet-novo-habito.md) |
+| `Usar` em um template | Formulário de hábito no `.dc.html` (ver Em aberto) |
+| ⚙ | [Configurações](configuracoes.md) |
+| (+) da barra | Sheet Novo hábito |
+
+### Dados e estados
+
+- Os templates sugeridos são templates embutidos (`template.builtin = 1`, [../dados/banco.md](../dados/banco.md)).
+- A tela deixa de aparecer assim que existe um hábito (critério exato em Em aberto).
+- Sem carregando e sem erro.
+
+## Tela "Dia completo"
+
+Celebra o dia fechado. Referência: [DayComplete.dc.html](../ritmo-design-handoff/screens/DayComplete.dc.html). Quando e quantas vezes aparece: [navegacao.md](navegacao.md) ("Dia completo uma vez por dia").
+
+### Estrutura (de cima para baixo)
+
+Tela cheia, sem barra inferior, com fundo e cartões num tom esverdeado próprio.
+
+1. **✕** no canto superior direito (44, `Fechar`).
+2. **Ilustração** de 200 px: três anéis completos (treino, hidratação, accent cheio com check) e um anel pontilhado externo. Rótulo `Todos os anéis completos`.
+3. **Data** em caixa alta (`SEGUNDA, 30 DE NOVEMBRO`, accent), título `Dia completo` (Space Grotesk 34) e `Você concluiu os 8 hábitos de hoje.`
+4. **Card de sequência.** Chama e `13 dias seguidos` à esquerda, `Recorde: 34` à direita. Embaixo, sete círculos de 34 com check, um por dia, com a letra do dia. O de hoje é accent cheio com contorno.
+5. **Três tiles:** `Treino` (`5/5`), `Água` (`3,0 L`) e `Calorias` (`2.380`).
+6. **Botões** no rodapé: `Ver resumo do dia` (primário, 52) e `Voltar ao início` (texto, 48).
+
+### Interações
+
+| Toque | Resultado |
+|---|---|
+| `Ver resumo do dia` | [Calendário](calendario.md) na visão Dia, com hoje |
+| `Voltar ao início`, ✕, voltar do Android | [Dashboard](dashboard.md) |
+
+### Dados
+
+| Item | Origem |
+|---|---|
+| `os N hábitos de hoje` | hábitos programados hoje, sem os pulados ([dia-e-sequencia.md](../dominio/dia-e-sequencia.md)) |
+| `N dias seguidos`, `Recorde` | sequência atual e recorde ([dia-e-sequencia.md](../dominio/dia-e-sequencia.md)) |
+| Sete círculos | últimos 7 dias, até hoje |
+| Treino, Água, Calorias | resumo do dia: subtarefas feitas, soma de `water_entry`, soma de kcal ([hidratacao.md](../dominio/hidratacao.md), [alimentacao.md](../dominio/alimentacao.md)) |
+
+## Sheet "Ações do hábito"
+
+Menu de ações de um hábito. Referência: [HabitMenu.dc.html](../ritmo-design-handoff/screens/HabitMenu.dc.html).
+
+### Estrutura (de cima para baixo)
+
+Sheet colado embaixo, sobre scrim, com alça e **sem** botão ✕.
+
+1. **Cabeçalho do hábito.** Ícone de 48, nome (17/700) e linha `Quantidade · diário · 21:30` (mecanismo, recorrência, horário).
+2. **Dois botões** lado a lado (48 de altura): `Concluir hoje` (primário, com check) e `Pular hoje` (secundário, com seta).
+3. **Lista de ações** em card, cada linha com ícone, rótulo 15/600 e, em algumas, subtítulo:
+
+   | Ação | Subtítulo | O que faz |
+   |---|---|---|
+   | `Editar` | | [Formulário](formulario-de-habito.md) em modo edição |
+   | `Duplicar` | `Cria uma cópia com as mesmas configurações` | cópia do hábito e das subtarefas, `<nome> (cópia)`, sem registros ([ciclo-de-vida.md](../dominio/ciclo-de-vida.md)) |
+   | `Salvar como template` | `Reutilize em novos hábitos` | grava snapshot JSON em `template` |
+   | `Ver histórico` | | [Detalhe do hábito](detalhe-do-habito.md) |
+   | `Pausar` | `Some do dia sem quebrar a sequência` | pausa o hábito |
+   | `Arquivar` | `Mantém o histórico e remove da lista` | arquiva o hábito |
+   | `Excluir` (texto em missed) | | [diálogo de exclusão](#diálogo-de-exclusão) |
+
+### Interações e regras
+
+- Abre pelo ⋮ de [Hábitos](habitos.md), do [Detalhe](detalhe-do-habito.md) e do [Treino](treino.md).
+- `Concluir hoje` marca conclusão manual do dia (`habit_log.manual_done = 1`). `Pular hoje` grava `habit_log.skipped = 1`: o dia sai do cálculo e não quebra a sequência ([estado-do-habito.md](../dominio/estado-do-habito.md)).
+- `Pausar`, `Arquivar` e `Excluir`: [ciclo-de-vida.md](../dominio/ciclo-de-vida.md). Pausado some do Dashboard e do calendário a partir de hoje. Arquivado sai das listas e do cálculo dali em diante.
+- Toda ação fecha o sheet.
+
+## Diálogo de exclusão
+
+Confirmação antes de apagar um hábito. Referência: [ConfirmDelete.dc.html](../ritmo-design-handoff/screens/ConfirmDelete.dc.html).
+
+### Estrutura
+
+Diálogo central (`alertdialog`) sobre scrim, raio 28, com margem de 24 dos lados:
+
+1. Ícone de lixeira em quadrado de 48 (fundo missed-soft, ícone missed).
+2. Título `Excluir “Leitura”?` (Space Grotesk 22). O nome do hábito entra entre aspas.
+3. Texto `O hábito e os 214 registros do histórico serão apagados deste aparelho. Não é possível desfazer.`
+4. Caixa de sugestão com ícone de arquivo: `Prefere arquivar? O hábito sai da lista e o histórico continua nas análises.` (`arquivar` em negrito).
+5. Três botões empilhados: `Excluir definitivamente` (missed cheio, 50), `Arquivar` (secundário, 50) e `Cancelar` (texto muted, 44).
+
+### Interações e regras
+
+| Toque | Resultado |
+|---|---|
+| `Excluir definitivamente` | apaga o hábito e seus registros (cascade) e volta a Hábitos |
+| `Arquivar` | arquiva o hábito e volta a Hábitos |
+| `Cancelar`, voltar do Android | fecha o diálogo e fica na tela de baixo (Detalhe ou Hábitos) |
+
+- A exclusão sempre passa por este diálogo, oferecendo Arquivar ([ciclo-de-vida.md](../dominio/ciclo-de-vida.md)).
+- `214` é o número de registros do hábito, calculado na hora de abrir.
+- Origem: sheet de ações e botão `Excluir hábito` do Detalhe.
+- Ordem de fechamento no voltar: sheet, diálogo, tela ([navegacao.md](navegacao.md)).
+
+## Listas vazias
+
+| Onde | Texto |
+|---|---|
+| Hábitos, aba Pausados sem itens | `Nenhum hábito pausado` (texto curto, centralizado, text-muted) |
+| Hábitos, aba Arquivados sem itens | mesmo padrão, por analogia: `Nenhum hábito arquivado` |
+| Analytics sem dados no período | KPIs com `—` e o texto `Registre alguns dias para ver tendências` |
+
+Telas com possível estado vazio que o design não desenha: [Hábitos](habitos.md) (aba Ativos sem itens, busca ou filtro sem resultado), [Alimentação](alimentacao.md) (dia sem refeições), [Hidratação](hidratacao.md) (sem registros), [Detalhe](detalhe-do-habito.md) (sem histórico), [Calendário](calendario.md) e [Dashboard](dashboard.md) (dia sem hábitos programados), [Treino](treino.md) (sem sessões anteriores).
+
+## Divergências / Em aberto
+
+Estado vazio:
+
+- **Critério.** "Primeiro uso" é nenhum hábito cadastrado? E quando todos estão pausados, arquivados ou excluídos? Depois de excluir o último hábito, volta a aparecer?
+- **`Usar` leva ao Formulário** no `.dc.html`. O §6.8 diz que "Usar" cria hábitos a partir do template. `Treino ABC` tem três treinos. Cria os três ou abre um formulário por treino? Ver [habitos.md](habitos.md).
+- **Títulos.** `Boas-vindas` no lugar da saudação por período não está no §5.13. Está no `.dc.html`. Manter.
+- **Templates.** Esta lista difere da seção Templates de Hábitos. Quais são os embutidos?
+
+Dia completo:
+
+- **Fundo próprio.** Tons esverdeados específicos desta tela (diferentes de `bg` e `surface`) não estão nos tokens do §2. Ver [../design-system/](../design-system/README.md).
+- **Valores fixos no `.dc.html`.** `8 hábitos`, `13 dias seguidos`, `5/5`, `3,0 L` e `2.380` são exemplo. Os sete círculos aparecem todos com check no exemplo, mas a sequência de 7 dias deve mostrar o estado real de cada dia (não cumprido, por exemplo, sem check).
+- **Tiles condicionais.** Se o dia não tem treino, água ou alimentação programados, o tile some ou mostra `—`?
+- **Conclusão fora do Dashboard.** Quando o último hábito é concluído em outra tela. Ver [navegacao.md](navegacao.md).
+- **Hábito parcial.** O §5.13 diz "quando o último hábito pendente é concluído". Um hábito só parcial (meta mínima atingida, ideal não) não está concluído, então a tela não abre enquanto houver parcial. Confirmar.
+- **Destino de `Ver resumo do dia`.** O `.dc.html` aponta para `CalendarDay.dc.html`, que não existe no pacote. Usar `Calendar.dc.html` com `view = day`.
+
+Sheet de ações:
+
+- **`Duplicar`** abre o Formulário no `.dc.html`. O §6.8 descreve cópia direta.
+- **`Salvar como template`** não pede nome nem confirma. O `.dc.html` leva a Hábitos.
+- **Hábito pausado ou arquivado.** `Pausar` e `Arquivar` viram `Retomar` e `Restaurar`? `Concluir hoje` e `Pular hoje` valem para hábito não programado hoje, pausado ou arquivado? Não desenhado.
+- **Feedback.** Há snackbar após `Concluir hoje`, `Pular hoje`, `Pausar` ou `Arquivar` (com `Desfazer`)? Não desenhado.
+- **Toque no scrim.** Fecha o sheet? Ver [navegacao.md](navegacao.md).
+
+Diálogo de exclusão:
+
+- **O que conta como registro.** `214 registros` são linhas de `habit_log`? Entram `subtask_log`? Para Hidratação e Alimentação, `water_entry` e `meal` não têm `habit_id`: excluir o hábito apaga esses dados? Ver [ciclo-de-vida.md](../dominio/ciclo-de-vida.md).
+- **Singular, plural e zero.** `1 registro`, `0 registros`: texto não definido.
+- **Cancelar.** O `.dc.html` volta ao Detalhe. Siga a pilha: volta à tela de onde o diálogo abriu.
+- **Aspas.** O título usa aspas curvas (`“Leitura”`). Manter como no desenho.
+- **Destino após excluir ou arquivar.** O `.dc.html` leva a Hábitos. Se a exclusão vem do Detalhe aberto pelo Dashboard, volta para onde?
+
+Listas vazias:
+
+- **`Nenhum hábito arquivado`.** O §5.13 só cita o texto de pausados ("Nenhum hábito pausado"). O de arquivados é por analogia.
