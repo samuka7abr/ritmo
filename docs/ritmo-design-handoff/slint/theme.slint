@@ -1,0 +1,110 @@
+// Ritmo · tema global
+// Gerado a partir de tokens/tokens.json. Ponto de partida: NÃO foi compilado
+// no ambiente onde o design foi feito. Ajuste à versão de Slint do projeto.
+//
+// Uso:
+//   import { Theme, Category } from "theme.slint";
+//   Rectangle { background: Theme.surface; }
+//   Theme.dark = true;   // a partir do Rust: ui.global::<Theme>().set_dark(true)
+//
+// Fontes: embutir Inter e Space Grotesk (.ttf) e importá-las no arquivo raiz:
+//   import "../assets/fonts/Inter-Variable.ttf";
+//   import "../assets/fonts/SpaceGrotesk-Variable.ttf";
+
+export enum Category { generic, workout, food, water, reading, study, sleep }
+export enum DayStatus { done, partial, pending, missed, unscheduled }
+
+export global Theme {
+    // Definido pelo Rust a partir de Configurações (claro / escuro / sistema).
+    in-out property <bool> dark: false;
+
+    // Superfícies
+    out property <color> bg:          dark ? #0D0F0E : #F5F6F3;
+    out property <color> surface:     dark ? #161917 : #FFFFFF;
+    out property <color> surface-2:   dark ? #1F2321 : #EEF0EC;
+    out property <color> sheet:       dark ? #141716 : #F8F9F7;
+    out property <color> line:        dark ? #272C29 : #E3E6E1;
+    out property <color> scrim:       dark ? #0000009E : #12161373;
+
+    // Texto
+    out property <color> text:        dark ? #EDEFEC : #121613;
+    out property <color> text-muted:  dark ? #9BA39E : #5C635E;
+
+    // Acento e estados
+    out property <color> accent:       dark ? #3DD68C : #0B7A53;
+    out property <color> accent-soft:  dark ? #3DD68C24 : #0B7A531A;
+    out property <color> accent-text:  dark ? #8DEBBE : #075C3E;
+    out property <color> on-accent:    dark ? #06140D : #FFFFFF;
+    out property <color> partial:      dark ? #F2B84B : #A35F00;
+    out property <color> partial-soft: dark ? #F2B84B29 : #F5A62333;
+    out property <color> missed:       dark ? #FF7B6E : #C2372C;
+    out property <color> missed-soft:  dark ? #FF7B6E26 : #C2372C1F;
+    out property <color> on-missed:    dark ? #1F0705 : #FFFFFF;
+
+    // Controles
+    out property <color> toggle-off:      dark ? #3A403C : #D5D9D3;
+    out property <color> toggle-knob-off: dark ? #9BA39E : #FFFFFF;
+    out property <color> snackbar:        dark ? #EDEFEC : #1C211E;
+    out property <color> snackbar-text:   dark ? #121613 : #EDEFEC;
+    out property <color> snackbar-action: dark ? #0B7A53 : #3DD68C;
+
+    // Macronutrientes
+    out property <color> macro-protein: dark ? #8B95FF : #4652C9;
+    out property <color> macro-carbs:   dark ? #F2B84B : #B97F00;
+    out property <color> macro-fat:     dark ? #FF8A5C : #D9572B;
+    out property <color> macro-fiber:   dark ? #3DD68C : #0B7A53;
+
+    // Heatmap (0 = vazio ... 4 = 100%)
+    out property <[color]> heatmap: dark
+        ? [#1F2321, #173D2A, #1F6B45, #2EA567, #3DD68C]
+        : [#E6E9E4, #C2E5D1, #84CBA5, #3A9E6E, #0B7A53];
+
+    // Tipografia
+    out property <string> font-display: "Space Grotesk";
+    out property <string> font-body: "Inter";
+
+    // Espaçamento
+    out property <length> space-xs: 4px;
+    out property <length> space-s: 8px;
+    out property <length> space-m: 12px;
+    out property <length> space-l: 16px;
+    out property <length> space-xl: 20px;
+    out property <length> space-xxl: 24px;
+    out property <length> space-section: 28px;
+    out property <length> page-x: 20px;
+
+    // Raios
+    out property <length> radius-chip: 10px;
+    out property <length> radius-input: 14px;
+    out property <length> radius-button: 16px;
+    out property <length> radius-row: 18px;
+    out property <length> radius-card: 22px;
+    out property <length> radius-hero: 24px;
+    out property <length> radius-sheet: 28px;
+
+    // Tamanhos
+    out property <length> touch-min: 44px;
+    out property <length> nav-height: 88px;
+
+    public pure function category-color(c: Category) -> color {
+        return c == Category.workout ? (dark ? #FF8A5C : #D9572B)
+             : c == Category.food    ? (dark ? #F2B84B : #B97F00)
+             : c == Category.water   ? (dark ? #5EA2FF : #2A72CF)
+             : c == Category.reading ? (dark ? #B79CFF : #7C4DE0)
+             : c == Category.study   ? (dark ? #8B95FF : #4652C9)
+             : c == Category.sleep   ? (dark ? #A5B3CF : #56647F)
+             : (dark ? #3DD68C : #0B7A53);
+    }
+
+    // Fundo do quadrado de ícone da categoria.
+    public pure function category-soft(c: Category) -> color {
+        return category-color(c).with-alpha(dark ? 0.15 : 0.10);
+    }
+
+    public pure function status-color(s: DayStatus) -> color {
+        return s == DayStatus.done ? accent
+             : s == DayStatus.partial ? partial
+             : s == DayStatus.missed ? missed
+             : text-muted;
+    }
+}

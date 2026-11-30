@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Alimentação</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div style="width:390px; height:1980px; position:relative; overflow:hidden; box-sizing:border-box; background:{{c.bg}}; color:{{c.tx}}; font-family:Inter, system-ui, sans-serif; font-size:14px">
+
+  <header style="padding:16px 12px 0; display:flex; align-items:center; gap:4px">
+    <a href="{{go.back}}" aria-label="Voltar" style="width:44px; height:44px; display:flex; align-items:center; justify-content:center; color:{{c.tx}}; border-radius:12px"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg></a>
+    <h1 style="flex:1; margin:0; font-family:'Space Grotesk', sans-serif; font-size:22px; font-weight:600">Alimentação</h1>
+    <button type="button" style="height:40px; padding:0 12px; border-radius:12px; border:1px solid {{c.line}}; background:{{c.card}}; color:{{c.tx}}; font:inherit; font-size:13px; font-weight:600; display:flex; align-items:center; gap:6px; cursor:pointer"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v4M16 2v4M3 9h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"></path></svg>Hoje, 30 nov</button>
+  </header>
+
+  <section aria-label="Resumo calórico" style="margin:14px 20px 0; background:{{c.card}}; border:1px solid {{c.line}}; border-radius:24px; padding:20px; box-shadow:{{c.shadow}}; display:flex; align-items:center; gap:20px">
+    <div style="position:relative; width:128px; height:128px; flex:none">
+      <svg width="128" height="128" viewBox="0 0 128 128" style="position:absolute; left:0; top:0; transform:rotate(-90deg)" role="img" aria-label="1.480 de 2.400 kcal consumidas"><circle cx="64" cy="64" r="54" fill="none" stroke="{{c.card2}}" stroke-width="11"></circle><circle cx="64" cy="64" r="54" fill="none" stroke="{{c.alim}}" stroke-width="11" stroke-linecap="round" stroke-dasharray="{{kDash}}"></circle></svg>
+      <div style="position:absolute; left:0; top:0; width:128px; height:128px; display:flex; flex-direction:column; align-items:center; justify-content:center">
+        <span style="font-family:'Space Grotesk', sans-serif; font-size:28px; font-weight:600; letter-spacing:-0.02em">1.480</span>
+        <span style="font-size:12px; color:{{c.mut}}">de 2.400 kcal</span>
+      </div>
+    </div>
+    <div style="display:flex; flex-direction:column; gap:12px; flex:1">
+      <div style="display:flex; flex-direction:column; gap:2px"><span style="font-size:12px; color:{{c.mut}}">Restam</span><span style="font-size:20px; font-weight:700">920 kcal</span></div>
+      <div style="display:flex; flex-direction:column; gap:2px"><span style="font-size:12px; color:{{c.mut}}">Refeições</span><span style="font-size:20px; font-weight:700">3 <span style="font-size:13px; font-weight:500; color:{{c.mut}}">de 4 planejadas</span></span></div>
+    </div>
+  </section>
+
+  <section aria-label="Macronutrientes" style="margin:12px 20px 0; background:{{c.card}}; border:1px solid {{c.line}}; border-radius:22px; padding:16px; display:flex; flex-direction:column; gap:14px">
+    <div style="display:flex; align-items:baseline; justify-content:space-between">
+      <h2 style="margin:0; font-size:15px; font-weight:600">Nutrientes registrados</h2>
+      <a href="{{go.form}}" style="font-size:13px; font-weight:600; color:{{c.acc}}; text-decoration:none; padding:6px 0">Editar metas</a>
+    </div>
+    <sc-for list="{{macros}}" as="m" hint-placeholder-count="4">
+      <div style="display:flex; flex-direction:column; gap:6px">
+        <span style="display:flex; justify-content:space-between; align-items:baseline"><span style="display:flex; align-items:center; gap:8px; font-size:13px; font-weight:600"><span style="width:10px; height:10px; border-radius:3px; background:{{m.col}}"></span>{{m.n}}</span><span style="font-size:13px"><b>{{m.v}} g</b> <span style="color:{{c.mut}}">/ {{m.g}} g</span></span></span>
+        <span style="display:block; height:8px; border-radius:6px; background:{{c.card2}}; overflow:hidden"><span style="display:block; height:8px; width:{{m.w}}; border-radius:6px; background:{{m.col}}"></span></span>
+        <sc-if value="{{m.hasNote}}" hint-placeholder-val="{{ false }}"><span style="font-size:12px; color:{{c.mut}}">{{m.note}}</span></sc-if>
+      </div>
+    </sc-for>
+  </section>
+
+  <section aria-label="Distribuição de macronutrientes" style="margin:12px 20px 0; background:{{c.card}}; border:1px solid {{c.line}}; border-radius:22px; padding:16px; display:flex; align-items:center; gap:18px">
+    <svg width="104" height="104" viewBox="0 0 104 104" style="flex:none; transform:rotate(-90deg)" role="img" aria-label="Distribuição calórica: proteínas 27%, carboidratos 46%, gorduras 27%">
+      <circle cx="52" cy="52" r="40" fill="none" stroke="{{d0.col}}" stroke-width="16" stroke-dasharray="{{d0.da}}" stroke-dashoffset="{{d0.off}}"></circle>
+      <circle cx="52" cy="52" r="40" fill="none" stroke="{{d1.col}}" stroke-width="16" stroke-dasharray="{{d1.da}}" stroke-dashoffset="{{d1.off}}"></circle>
+      <circle cx="52" cy="52" r="40" fill="none" stroke="{{d2.col}}" stroke-width="16" stroke-dasharray="{{d2.da}}" stroke-dashoffset="{{d2.off}}"></circle>
+    </svg>
+    <div style="flex:1; display:flex; flex-direction:column; gap:10px">
+      <h2 style="margin:0; font-size:15px; font-weight:600">Distribuição</h2>
+      <sc-for list="{{donut}}" as="s" hint-placeholder-count="3">
+        <span style="display:flex; align-items:center; gap:8px; font-size:13px"><span style="width:10px; height:10px; border-radius:3px; background:{{s.col}}"></span><span style="flex:1">{{s.n}}</span><b>{{s.p}}%</b></span>
+      </sc-for>
+    </div>
+  </section>
+
+  <section aria-label="Refeições de hoje" style="margin:24px 20px 0">
+    <div style="display:flex; align-items:baseline; justify-content:space-between; margin-bottom:10px">
+      <h2 style="margin:0; font-size:17px; font-weight:600">Refeições de hoje</h2>
+      <span style="font-size:12px; color:{{c.mut}}">Toque para editar</span>
+    </div>
+    <div style="display:flex; flex-direction:column; gap:8px">
+      <sc-for list="{{meals}}" as="m" hint-placeholder-count="3">
+        <a href="{{go.meal}}" style="padding:14px; border-radius:18px; background:{{c.card}}; border:1px solid {{c.line}}; text-decoration:none; color:inherit; display:flex; flex-direction:column; gap:10px">
+          <span style="display:flex; align-items:center; gap:12px">
+            <span style="width:44px; flex:none; font-size:12px; font-weight:700; color:{{c.mut}}; font-variant-numeric:tabular-nums">{{m.t}}</span>
+            <span style="flex:1; display:flex; flex-direction:column; gap:2px; min-width:0"><span style="font-size:15px; font-weight:600">{{m.n}}</span><span style="font-size:12px; color:{{c.mut}}; overflow:hidden; text-overflow:ellipsis; white-space:nowrap">{{m.d}}</span></span>
+            <span style="font-size:15px; font-weight:700">{{m.k}} <span style="font-size:12px; font-weight:500; color:{{c.mut}}">kcal</span></span>
+          </span>
+          <span style="display:flex; gap:6px; flex-wrap:wrap; padding-left:56px">
+            <sc-for list="{{m.chips}}" as="ch" hint-placeholder-count="4"><span style="font-size:11px; font-weight:600; padding:4px 8px; border-radius:8px; background:{{c.card2}}; display:flex; align-items:center; gap:5px"><span style="width:6px; height:6px; border-radius:2px; background:{{ch.col}}"></span>{{ch.l}}</span></sc-for>
+          </span>
+        </a>
+      </sc-for>
+      <a href="{{go.meal}}" style="height:54px; border-radius:18px; border:1.5px dashed {{c.line}}; display:flex; align-items:center; justify-content:center; gap:8px; text-decoration:none; color:{{c.acc}}; font-size:14px; font-weight:700"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>Adicionar refeição</a>
+    </div>
+  </section>
+
+  <section aria-label="Refeições salvas" style="margin:24px 0 0">
+    <div style="padding:0 20px; display:flex; align-items:baseline; justify-content:space-between; margin-bottom:10px">
+      <h2 style="margin:0; font-size:15px; font-weight:600">Refeições salvas</h2>
+      <span style="font-size:12px; color:{{c.mut}}">Adicione com um toque</span>
+    </div>
+    <div style="padding:0 20px; display:flex; gap:8px; overflow-x:auto">
+      <sc-for list="{{saved}}" as="s" hint-placeholder-count="3">
+        <div style="flex:none; width:150px; box-sizing:border-box; padding:12px; border-radius:16px; background:{{c.card}}; border:1px solid {{c.line}}; display:flex; flex-direction:column; gap:8px">
+          <span style="display:flex; flex-direction:column; gap:2px"><span style="font-size:13px; font-weight:600">{{s.n}}</span><span style="font-size:12px; color:{{c.mut}}">{{s.k}} kcal · {{s.p}}</span></span>
+          <button type="button" aria-label="Adicionar {{s.n}}" style="height:36px; border-radius:10px; border:0; background:{{c.alimS}}; color:{{c.alimT}}; font:inherit; font-size:12px; font-weight:700; cursor:pointer">+ Adicionar</button>
+        </div>
+      </sc-for>
+    </div>
+  </section>
+
+  <section aria-label="Evolução do consumo" style="margin:24px 20px 0; background:{{c.card}}; border:1px solid {{c.line}}; border-radius:22px; padding:16px">
+    <div style="display:flex; align-items:baseline; justify-content:space-between">
+      <h2 style="margin:0; font-size:15px; font-weight:600">Últimos 7 dias</h2>
+      <span style="font-size:12px; color:{{c.mut}}">Média 2.236 kcal</span>
+    </div>
+    <div style="position:relative; height:130px; margin-top:14px" role="img" aria-label="Barras de calorias dos últimos 7 dias com linha de meta em 2.400 kcal">
+      <span style="position:absolute; left:0; right:0; top:{{goalTop}}; border-top:1.5px dashed {{c.tx}}; opacity:0.45"></span>
+      <span style="position:absolute; right:0; top:{{goalLabelTop}}; font-size:10px; font-weight:700; color:{{c.mut}}; background:{{c.card}}; padding:0 4px">meta 2.400</span>
+      <div style="position:absolute; left:0; right:0; bottom:0; height:130px; display:flex; align-items:flex-end; gap:10px">
+        <sc-for list="{{week}}" as="w" hint-placeholder-count="7"><span style="flex:1; display:block; box-sizing:border-box; height:{{w.h}}; border-radius:8px 8px 4px 4px; background:{{w.bg}}; border:{{w.bd}}"></span></sc-for>
+      </div>
+    </div>
+    <div style="display:flex; gap:10px; margin-top:8px"><sc-for list="{{week}}" as="w" hint-placeholder-count="7"><span style="flex:1; text-align:center; font-size:11px; font-weight:600; color:{{c.mut}}">{{w.l}}</span></sc-for></div>
+  </section>
+
+  <section aria-label="Histórico de refeições" style="margin:12px 20px 0; background:{{c.card}}; border:1px solid {{c.line}}; border-radius:22px; padding:6px 16px">
+    <h2 style="margin:8px 0 4px; font-size:15px; font-weight:600">Histórico</h2>
+    <sc-for list="{{hist}}" as="h" hint-placeholder-count="3">
+      <div style="display:flex; align-items:center; gap:12px; min-height:52px; border-top:1px solid {{c.line}}">
+        <span style="flex:1; display:flex; flex-direction:column; gap:2px"><span style="font-size:14px; font-weight:600">{{h.d}}</span><span style="font-size:12px; color:{{c.mut}}">{{h.s}}</span></span>
+        <span style="font-size:14px; font-weight:700">{{h.k}}</span>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="{{c.mut}}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg>
+      </div>
+    </sc-for>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dark":{"editor":"boolean","default":false},"$preview":{"width":390,"height":1980}}'>
+class Component extends DCLogic {
+  theme(d) {
+    return d ? {
+      bg:'#0D0F0E', card:'#161917', card2:'#1F2321', line:'#272C29', tx:'#EDEFEC', mut:'#9BA39E', acc:'#3DD68C', shadow:'none', alim:'#F2B84B', alimS:'#F2B84B24', alimT:'#F6CB78',
+      mac:{P:'#8B95FF', C:'#F2B84B', G:'#FF8A5C', F:'#3DD68C'}
+    } : {
+      bg:'#F5F6F3', card:'#FFFFFF', card2:'#EEF0EC', line:'#E3E6E1', tx:'#121613', mut:'#5C635E', acc:'#0B7A53', shadow:'0 1px 2px rgba(18,22,19,.04), 0 8px 24px rgba(18,22,19,.05)', alim:'#B97F00', alimS:'#F5A6232E', alimT:'#7A5300',
+      mac:{P:'#4652C9', C:'#B97F00', G:'#D9572B', F:'#0B7A53'}
+    };
+  }
+  renderVals() {
+    const dark = this.props.dark ?? false;
+    const c = this.theme(dark);
+    const sfx = dark ? 'Dark' : '';
+    const go = { back: dark ? 'DashboardDark.dc.html' : 'Main.dc.html', meal: 'MealSheet' + sfx + '.dc.html', form: 'HabitForm' + sfx + '.dc.html' };
+    const C = 2 * Math.PI * 54;
+    const macros = [
+      { n:'Proteínas', v:98, g:160, col:c.mac.P },
+      { n:'Carboidratos', v:165, g:270, col:c.mac.C },
+      { n:'Gorduras', v:44, g:75, col:c.mac.G },
+      { n:'Fibras', v:18, g:30, col:c.mac.F, note:'Informadas em 2 de 3 refeições. O lanche não entra neste total.' }
+    ].map((m) => Object.assign(m, { w: Math.round(m.v / m.g * 100) + '%', hasNote: !!m.note, note: m.note || '' }));
+    const dc = 2 * Math.PI * 40;
+    const parts = [['Proteínas', 392, c.mac.P], ['Carboidratos', 660, c.mac.C], ['Gorduras', 396, c.mac.G]];
+    const tot = parts.reduce((a, p) => a + p[1], 0);
+    let acc = 0;
+    const donut = parts.map((p) => {
+      const len = p[1] / tot * dc;
+      const o = { n: p[0], col: p[2], p: Math.round(p[1] / tot * 100), da: (len - 2) + ' ' + (dc - len + 2), off: -acc };
+      acc += len;
+      return o;
+    });
+    const chip = (k, v) => ({ l: k + ' ' + v + ' g', col: c.mac[k === 'Prot' ? 'P' : k === 'Carb' ? 'C' : k === 'Gord' ? 'G' : 'F'] });
+    const meals = [
+      { t:'07:40', n:'Café da manhã', d:'Ovos mexidos, pão integral e café', k:420, chips:[chip('Prot',26), chip('Carb',38), chip('Gord',18), chip('Fibras',5)] },
+      { t:'12:30', n:'Almoço', d:'Arroz, feijão, frango grelhado e salada', k:720, chips:[chip('Prot',52), chip('Carb',88), chip('Gord',16), chip('Fibras',13)] },
+      { t:'16:00', n:'Lanche', d:'Iogurte natural com banana', k:340, chips:[chip('Prot',20), chip('Carb',39), chip('Gord',10)] }
+    ];
+    const saved = [
+      { n:'Café padrão', k:420, p:'4 nutrientes' },
+      { n:'Pós-treino', k:380, p:'P 35 g' },
+      { n:'Marmita frango', k:640, p:'5 nutrientes' }
+    ];
+    const W = [['T',2310],['Q',2180],['Q',2450],['S',2290],['S',2620],['D',2110],['S',1480]];
+    const H = 130, mx = 2800;
+    const week = W.map((w, i) => ({ l: w[0], h: Math.round(w[1] / mx * H) + 'px',
+      bg: i === 6 ? 'transparent' : (w[1] > 2400 ? c.mac.G : c.alim), bd: i === 6 ? '2px dashed ' + c.alim : '0' }));
+    return {
+      c, go, macros, donut, meals, saved, week, d0: donut[0], d1: donut[1], d2: donut[2],
+      kDash: (1480 / 2400 * C) + ' ' + C,
+      goalTop: Math.round(H - 2400 / mx * H) + 'px', goalLabelTop: Math.round(H - 2400 / mx * H - 16) + 'px',
+      hist: [
+        { d:'Domingo, 29 nov', s:'4 refeições · P 138 g · C 240 g', k:'2.110 kcal' },
+        { d:'Sábado, 28 nov', s:'5 refeições · P 151 g · G 92 g', k:'2.620 kcal' },
+        { d:'Sexta, 27 nov', s:'4 refeições · P 160 g · C 262 g', k:'2.290 kcal' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

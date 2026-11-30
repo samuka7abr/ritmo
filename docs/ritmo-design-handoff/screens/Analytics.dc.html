@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Analytics</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div style="width:390px; height:2760px; position:relative; overflow:hidden; box-sizing:border-box; background:{{c.bg}}; color:{{c.tx}}; font-family:Inter, system-ui, sans-serif; font-size:14px">
+
+  <header style="padding:24px 20px 0; display:flex; align-items:center; justify-content:space-between">
+    <h1 style="margin:0; font-family:'Space Grotesk', sans-serif; font-size:28px; font-weight:600; letter-spacing:-0.02em">Analytics</h1>
+    <a href="{{go.settings}}" aria-label="Configurações" style="width:44px; height:44px; box-sizing:border-box; border-radius:14px; display:flex; align-items:center; justify-content:center; background:{{c.card}}; border:1px solid {{c.line}}; color:{{c.tx}}">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{gear}}"></path></svg>
+    </a>
+  </header>
+
+  <div role="tablist" aria-label="Período" style="margin:18px 20px 0; display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:4px; padding:4px; border-radius:16px; background:{{c.card2}}">
+    <sc-for list="{{tabs}}" as="t" hint-placeholder-count="4">
+      <button type="button" role="tab" aria-selected="{{t.on}}" onClick="{{t.pick}}" style="height:40px; border:0; border-radius:12px; background:{{t.bg}}; color:{{t.col}}; box-shadow:{{t.sh}}; font:inherit; font-size:12px; font-weight:600; cursor:pointer">{{t.label}}</button>
+    </sc-for>
+  </div>
+  <div style="margin:12px 20px 0; display:flex; align-items:center; justify-content:space-between; gap:8px">
+    <button type="button" style="height:40px; padding:0 12px; border-radius:12px; border:1px solid {{c.line}}; background:{{c.card}}; color:{{c.tx}}; font:inherit; font-size:13px; font-weight:600; display:flex; align-items:center; gap:8px; cursor:pointer">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v4M16 2v4M3 9h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"></path></svg>{{p.range}}</button>
+    <span style="font-size:12px; color:{{c.mut}}">comparado a {{p.prev}}</span>
+  </div>
+
+  <div style="margin:14px 20px 0; display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:10px">
+    <sc-for list="{{kpis}}" as="k" hint-placeholder-count="4">
+      <div style="background:{{c.card}}; border:1px solid {{c.line}}; border-radius:18px; padding:14px; display:flex; flex-direction:column; gap:4px">
+        <span style="font-size:12px; color:{{c.mut}}">{{k.l}}</span>
+        <span style="font-family:'Space Grotesk', sans-serif; font-size:26px; font-weight:600; letter-spacing:-0.02em">{{k.v}}</span>
+        <span style="font-size:12px; font-weight:600; color:{{k.dc}}">{{k.d}}</span>
+      </div>
+    </sc-for>
+  </div>
+
+  <h2 style="margin:28px 20px 10px; font-size:12px; font-weight:700; color:{{c.mut}}; text-transform:uppercase; letter-spacing:0.08em">Consistência</h2>
+
+  <section aria-label="Heatmap anual" style="margin:0 20px; background:{{c.card}}; border:1px solid {{c.line}}; border-radius:22px; padding:16px">
+    <div style="display:flex; align-items:baseline; justify-content:space-between; margin-bottom:12px">
+      <h3 style="margin:0; font-size:15px; font-weight:600">2026</h3>
+      <span style="font-size:12px; color:{{c.mut}}">214 dias com metas cumpridas</span>
+    </div>
+    <sc-for list="{{halves}}" as="hf" hint-placeholder-count="2">
+      <div style="margin-bottom:12px">
+        <div style="display:flex; justify-content:space-between; font-size:10px; color:{{c.mut}}; margin-bottom:4px; padding-right:12px">
+          <sc-for list="{{hf.months}}" as="mo" hint-placeholder-count="6"><span>{{mo}}</span></sc-for>
+        </div>
+        <div style="display:flex; gap:2px" role="img" aria-label="{{hf.aria}}">
+          <sc-for list="{{hf.weeks}}" as="wk" hint-placeholder-count="26">
+            <div style="display:flex; flex-direction:column; gap:2px">
+              <sc-for list="{{wk.days}}" as="dd" hint-placeholder-count="7"><span style="display:block; box-sizing:border-box; width:10px; height:10px; border-radius:3px; background:{{dd.bg}}; border:{{dd.bd}}"></span></sc-for>
+            </div>
+          </sc-for>
+        </div>
+      </div>
+    </sc-for>
+    <div style="display:flex; align-items:center; justify-content:flex-end; gap:3px; font-size:10px; color:{{c.mut}}">Menos
+      <sc-for list="{{c.hm}}" as="lv" hint-placeholder-count="5"><span style="display:block; width:10px; height:10px; border-radius:3px; background:{{lv}}"></span></sc-for>Mais</div>
+  </section>
+
+  <section aria-label="Evolução da consistência" style="margin:12px 20px 0; background:{{c.card}}; border:1px solid {{c.line}}; border-radius:22px; padding:16px">
+    <div style="display:flex; align-items:baseline; justify-content:space-between">
+      <h3 style="margin:0; font-size:15px; font-weight:600">Evolução da consistência</h3>
+      <span style="font-size:12px; font-weight:600; color:{{c.acc}}">+6 p.p.</span>
+    </div>
+    <div style="display:flex; gap:14px; margin-top:8px; font-size:12px; color:{{c.mut}}">
+      <span style="display:flex; align-items:center; gap:6px"><span style="width:16px; height:3px; border-radius:2px; background:{{c.acc}}"></span>Período atual</span>
+      <span style="display:flex; align-items:center; gap:6px"><span style="width:16px; height:0; border-top:2px dashed {{c.mut}}"></span>Período anterior</span>
+    </div>
+    <svg width="318" height="150" viewBox="0 0 318 150" style="display:block; margin-top:12px" role="img" aria-label="Linha da taxa de conclusão semanal: período atual subiu de 72% para 88%; período anterior ficou entre 68% e 80%">
+      <line x1="0" y1="10" x2="318" y2="10" stroke="{{c.line}}" stroke-width="1"></line>
+      <line x1="0" y1="70" x2="318" y2="70" stroke="{{c.line}}" stroke-width="1"></line>
+      <line x1="0" y1="130" x2="318" y2="130" stroke="{{c.line}}" stroke-width="1"></line>
+      <polyline points="{{linePrev}}" fill="none" stroke="{{c.mut}}" stroke-width="2" stroke-dasharray="5 5" stroke-linecap="round" stroke-linejoin="round"></polyline>
+      <polygon points="{{areaCur}}" fill="{{c.accS}}"></polygon>
+      <polyline points="{{lineCur}}" fill="none" stroke="{{c.acc}}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"></polyline>
+      <circle cx="{{lastX}}" cy="{{lastY}}" r="5" fill="{{c.card}}" stroke="{{c.acc}}" stroke-width="2.5"></circle>
+    </svg>
+    <div style="display:flex; justify-content:space-between; font-size:10px; color:{{c.mut}}; margin-top:4px"><span>S1</span><span>S3</span><span>S5</span><span>S7</span><span>S9</span><span>S12</span></div>
+  </section>
+
+  <section aria-label="Dias da semana com melhor desempenho" style="margin:12px 20px 0; background:{{c.card}}; border:1px solid {{c.line}}; border-radius:22px; padding:16px">
+    <h3 style="margin:0 0 12px; font-size:15px; font-weight:600">Melhores dias da semana</h3>
+    <div style="display:flex; flex-direction:column; gap:9px">
+      <sc-for list="{{wdays}}" as="w" hint-placeholder-count="7">
+        <div style="display:flex; align-items:center; gap:10px">
+          <span style="width:30px; font-size:12px; font-weight:600; color:{{w.lc}}">{{w.l}}</span>
+          <span style="flex:1; display:block; height:10px; border-radius:6px; background:{{c.card2}}; overflow:hidden"><span style="display:block; height:10px; width:{{w.w}}; border-radius:6px; background:{{w.bg}}"></span></span>
+          <span style="width:36px; text-align:right; font-size:12px; font-weight:600; font-variant-numeric:tabular-nums">{{w.v}}%</span>
+        </div>
+      </sc-for>
+    </div>
+  </section>
+
+  <h2 style="margin:28px 20px 10px; font-size:12px; font-weight:700; color:{{c.mut}}; text-transform:uppercase; letter-spacing:0.08em">Desempenho individual</h2>
+
+  <section aria-label="Taxa por hábito" style="margin:0 20px; background:{{c.card}}; border:1px solid {{c.line}}; border-radius:22px; padding:6px 16px">
+    <sc-for list="{{perHabit}}" as="h" hint-placeholder-count="8">
+      <a href="{{go.detail}}" style="display:flex; flex-direction:column; gap:7px; padding:11px 0; border-bottom:1px solid {{h.bd}}; text-decoration:none; color:inherit">
+        <span style="display:flex; align-items:center; gap:10px">
+          <span style="width:10px; height:10px; border-radius:3px; background:{{h.col}}"></span>
+          <span style="flex:1; font-size:14px; font-weight:600">{{h.n}}</span>
+          <span style="font-size:12px; color:{{c.mut}}">{{h.f}}</span>
+          <span style="width:40px; text-align:right; font-size:14px; font-weight:700">{{h.r}}%</span>
+        </span>
+        <span style="display:block; height:6px; border-radius:4px; background:{{c.card2}}; overflow:hidden"><span style="display:block; height:6px; width:{{h.w}}; border-radius:4px; background:{{h.col}}"></span></span>
+      </a>
+    </sc-for>
+  </section>
+
+  <section aria-label="Metas quantitativas" style="margin:12px 20px 0; display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:8px">
+    <sc-for list="{{quant}}" as="q" hint-placeholder-count="3">
+      <div style="background:{{c.card}}; border:1px solid {{c.line}}; border-radius:18px; padding:12px; display:flex; flex-direction:column; gap:6px">
+        <span style="font-size:11px; font-weight:600; color:{{c.mut}}">{{q.n}}</span>
+        <span style="font-family:'Space Grotesk', sans-serif; font-size:18px; font-weight:600">{{q.v}}</span>
+        <span style="display:flex; align-items:flex-end; gap:2px; height:28px" aria-hidden="true"><sc-for list="{{q.sp}}" as="s" hint-placeholder-count="10"><span style="flex:1; display:block; height:{{s}}; border-radius:2px; background:{{q.col}}"></span></sc-for></span>
+        <span style="font-size:11px; color:{{c.mut}}">{{q.g}}</span>
+      </div>
+    </sc-for>
+  </section>
+
+  <h2 style="margin:28px 20px 10px; font-size:12px; font-weight:700; color:{{c.mut}}; text-transform:uppercase; letter-spacing:0.08em">Alimentação</h2>
+
+  <section aria-label="Consumo calórico" style="margin:0 20px; background:{{c.card}}; border:1px solid {{c.line}}; border-radius:22px; padding:16px">
+    <div style="display:flex; align-items:flex-end; justify-content:space-between">
+      <div style="display:flex; flex-direction:column; gap:2px"><span style="font-size:12px; color:{{c.mut}}">Média diária</span><span style="font-family:'Space Grotesk', sans-serif; font-size:26px; font-weight:600">2.214 <span style="font-size:13px; font-family:Inter, sans-serif; color:{{c.mut}}">kcal</span></span></div>
+      <span style="font-size:12px; color:{{c.mut}}">Meta 2.400 · 92%</span>
+    </div>
+    <div style="position:relative; height:120px; margin-top:14px" role="img" aria-label="Barras de calorias diárias de novembro com linha de meta em 2.400 kcal">
+      <span style="position:absolute; left:0; right:0; top:{{kcalGoalTop}}; border-top:1.5px dashed {{c.tx}}; opacity:0.5"></span>
+      <div style="position:absolute; left:0; right:0; bottom:0; height:120px; display:flex; align-items:flex-end; gap:3px">
+        <sc-for list="{{kcal}}" as="k" hint-placeholder-count="30"><span style="flex:1; display:block; height:{{k.h}}; border-radius:3px; background:{{k.bg}}"></span></sc-for>
+      </div>
+    </div>
+    <div style="display:flex; justify-content:space-between; font-size:10px; color:{{c.mut}}; margin-top:6px"><span>1 nov</span><span>15 nov</span><span>30 nov</span></div>
+    <div style="display:flex; flex-direction:column; gap:10px; margin-top:16px; padding-top:14px; border-top:1px solid {{c.line}}">
+      <span style="font-size:13px; font-weight:600">Macronutrientes · média vs meta</span>
+      <sc-for list="{{macros}}" as="m" hint-placeholder-count="4">
+        <div style="display:flex; flex-direction:column; gap:5px">
+          <span style="display:flex; justify-content:space-between; font-size:12px"><span style="font-weight:600">{{m.n}}</span><span style="color:{{c.mut}}">{{m.v}} / {{m.g}} g · {{m.note}}</span></span>
+          <span style="position:relative; display:block; height:8px; border-radius:5px; background:{{c.card2}}"><span style="display:block; height:8px; width:{{m.w}}; border-radius:5px; background:{{m.col}}"></span></span>
+        </div>
+      </sc-for>
+      <span style="font-size:12px; color:{{c.mut}}; line-height:1.45">Fibras foram registradas em 18 de 30 dias. As médias consideram apenas os dias em que cada nutriente foi informado.</span>
+    </div>
+  </section>
+
+  <h2 style="margin:28px 20px 10px; font-size:12px; font-weight:700; color:{{c.mut}}; text-transform:uppercase; letter-spacing:0.08em">Hidratação</h2>
+
+  <section aria-label="Hidratação" style="margin:0 20px; background:{{c.card}}; border:1px solid {{c.line}}; border-radius:22px; padding:16px">
+    <div style="display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:10px">
+      <div style="display:flex; flex-direction:column; gap:2px"><span style="font-size:12px; color:{{c.mut}}">Média diária</span><span style="font-family:'Space Grotesk', sans-serif; font-size:26px; font-weight:600">2,6 L</span><span style="font-size:12px; font-weight:600; color:{{c.acc}}">+0,3 L vs outubro</span></div>
+      <div style="display:flex; flex-direction:column; gap:2px"><span style="font-size:12px; color:{{c.mut}}">Meta cumprida</span><span style="font-family:'Space Grotesk', sans-serif; font-size:26px; font-weight:600">19 dias</span><span style="font-size:12px; color:{{c.mut}}">63% do período</span></div>
+    </div>
+    <div style="position:relative; height:110px; margin-top:16px" role="img" aria-label="Barras de consumo diário de água em novembro com linha de meta em 3 litros">
+      <span style="position:absolute; left:0; right:0; top:{{waterGoalTop}}; border-top:1.5px dashed {{c.agua}}"></span>
+      <div style="position:absolute; left:0; right:0; bottom:0; height:110px; display:flex; align-items:flex-end; gap:3px">
+        <sc-for list="{{water}}" as="w" hint-placeholder-count="30"><span style="flex:1; display:block; height:{{w.h}}; border-radius:3px; background:{{w.bg}}"></span></sc-for>
+      </div>
+    </div>
+    <div style="display:flex; justify-content:space-between; font-size:10px; color:{{c.mut}}; margin-top:6px"><span>1 nov</span><span>15 nov</span><span>30 nov</span></div>
+  </section>
+
+  <div style="position:absolute; left:0; bottom:0; width:390px">
+    <dc-import name="NavBar" active="analytics" dark="{{dark}}" hint-size="390px,88px"></dc-import>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dark":{"editor":"boolean","default":false},"$preview":{"width":390,"height":2760}}'>
+class Component extends DCLogic {
+  state = { period: 'mes' };
+  theme(d) {
+    return d ? {
+      bg:'#0D0F0E', card:'#161917', card2:'#1F2321', line:'#272C29', tx:'#EDEFEC', mut:'#9BA39E', acc:'#3DD68C', accS:'#3DD68C1F', tabSh:'none', tabBg:'#2A2F2C', bad:'#FF7B6E', agua:'#5EA2FF',
+      hm:['#1F2321','#173D2A','#1F6B45','#2EA567','#3DD68C'],
+      cat:{treino:'#FF8A5C', alim:'#F2B84B', agua:'#5EA2FF', leit:'#B79CFF', est:'#8B95FF', sono:'#A5B3CF', gen:'#3DD68C'},
+      mac:{P:'#8B95FF', C:'#F2B84B', G:'#FF8A5C', F:'#3DD68C'}
+    } : {
+      bg:'#F5F6F3', card:'#FFFFFF', card2:'#EEF0EC', line:'#E3E6E1', tx:'#121613', mut:'#5C635E', acc:'#0B7A53', accS:'#0B7A5314', tabSh:'0 1px 3px rgba(18,22,19,.1)', tabBg:'#FFFFFF', bad:'#C2372C', agua:'#2A72CF',
+      hm:['#E6E9E4','#C2E5D1','#84CBA5','#3A9E6E','#0B7A53'],
+      cat:{treino:'#D9572B', alim:'#B97F00', agua:'#2A72CF', leit:'#7C4DE0', est:'#4652C9', sono:'#56647F', gen:'#0B7A53'},
+      mac:{P:'#4652C9', C:'#B97F00', G:'#D9572B', F:'#0B7A53'}
+    };
+  }
+  renderVals() {
+    const dark = this.props.dark ?? false;
+    const c = this.theme(dark);
+    const sfx = dark ? 'Dark' : '';
+    const go = { settings: 'Settings' + sfx + '.dc.html', detail: 'HabitDetail' + sfx + '.dc.html' };
+    const period = this.state.period;
+    const P = {
+      semana: { range:'24 – 30 nov 2026', prev:'17 – 23 nov', k:[['Taxa de conclusão','88%','+4 p.p.'],['Dias perfeitos','4 de 7','+1 dia'],['Streak atual','12 dias','Recorde: 34'],['Hábitos ativos','10','Sem alteração']] },
+      mes: { range:'1 – 30 nov 2026', prev:'outubro', k:[['Taxa de conclusão','84%','+6 p.p.'],['Dias perfeitos','22 de 29','+5 dias'],['Streak atual','12 dias','Recorde: 34'],['Hábitos ativos','10','+2 novos']] },
+      ano: { range:'jan – nov 2026', prev:'2025', k:[['Taxa de conclusão','79%','+11 p.p.'],['Dias perfeitos','214','+63 dias'],['Maior streak','34 dias','mar 2026'],['Hábitos criados','15','3 arquivados']] },
+      custom: { range:'01/09 – 30/11/2026', prev:'jun – ago', k:[['Taxa de conclusão','82%','+7 p.p.'],['Dias perfeitos','66 de 90','+12 dias'],['Streak atual','12 dias','Recorde: 34'],['Hábitos ativos','10','+3 novos']] }
+    }[period];
+    const kpis = P.k.map((k, i) => ({ l: k[0], v: k[1], d: k[2], dc: i === 2 || k[2] === 'Sem alteração' || i === 3 && period === 'ano' ? c.mut : c.acc }));
+    const tabs = [['semana','Semana'],['mes','Mês'],['ano','Ano'],['custom','Período']].map((t) => ({
+      label: t[1], on: period === t[0], pick: () => this.setState({ period: t[0] }),
+      bg: period === t[0] ? c.tabBg : 'transparent', col: period === t[0] ? c.tx : c.mut, sh: period === t[0] ? c.tabSh : 'none'
+    }));
+    let s = 3;
+    const rnd = () => { s = (s * 9301 + 49297) % 233280; return s / 233280; };
+    const halves = [0, 1].map((hIdx) => {
+      const weeks = [];
+      for (let w = 0; w < 26; w++) {
+        const days = [];
+        for (let r = 0; r < 7; r++) {
+          const dayOfYear = (hIdx * 26 + w) * 7 + r - 4;
+          const x = rnd();
+          let lv = x < 0.1 ? 0 : x < 0.25 ? 1 : x < 0.48 ? 2 : x < 0.74 ? 3 : 4;
+          if (dayOfYear > 321 && dayOfYear <= 333) lv = 4;
+          if (dayOfYear < 0 || dayOfYear > 333) days.push({ bg: 'transparent', bd: '1px dashed ' + c.line });
+          else days.push({ bg: c.hm[lv], bd: dayOfYear === 333 ? '1.5px solid ' + c.tx : '0' });
+        }
+        weeks.push({ days });
+      }
+      return { weeks, months: hIdx ? ['Jul','Ago','Set','Out','Nov','Dez'] : ['Jan','Fev','Mar','Abr','Mai','Jun'], aria: hIdx ? 'Consistência de julho a dezembro' : 'Consistência de janeiro a junho' };
+    });
+    const cur = [72,70,76,74,79,78,82,80,85,83,86,88];
+    const prev = [70,74,68,72,75,71,77,80,74,76,78,79];
+    const X = (i) => Math.round(i * (318 - 10) / 11) + 5;
+    const Y = (v) => Math.round(130 - (v - 60) / 30 * 120);
+    const pts = (a) => a.map((v, i) => X(i) + ',' + Y(v)).join(' ');
+    const wd = [['Seg',93],['Ter',88],['Qua',86],['Qui',84],['Sex',81],['Sáb',72],['Dom',76]];
+    const wdays = wd.map((w) => ({ l: w[0], v: w[1], w: w[1] + '%', bg: w[1] === 93 ? c.acc : c.hm[3], lc: w[1] === 93 ? c.acc : c.mut }));
+    const ph = [['Creatina','gen',100,'30/30'],['Meditação','gen',97,'29/30'],['Upper Body','treino',92,'4/4'],['Sono','sono',90,'27/30'],['Estudos · Inglês','est',88,'18/21'],['Leitura','leit',87,'26/30'],['Lower Body','treino',83,'3/4'],['Alimentação','alim',80,'24/30'],['Full Body','treino',75,'3/4'],['Hidratação','agua',63,'19/30']];
+    const perHabit = ph.map((h, i) => ({ n: h[0], col: c.cat[h[1]], r: h[2], w: h[2] + '%', f: h[3], bd: i === ph.length - 1 ? 'transparent' : c.line }));
+    const spark = (n, lo, hi) => { const a = []; for (let i = 0; i < n; i++) a.push(Math.round(8 + (lo + rnd() * (hi - lo)) * 20) + 'px'); return a; };
+    const quant = [
+      { n:'Leitura', v:'21,4 págs', g:'Ideal 20 · mín. 10', col:c.cat.leit, sp: spark(10, 0.5, 1) },
+      { n:'Estudos', v:'41 min', g:'Ideal 45 min', col:c.cat.est, sp: spark(10, 0.4, 0.9) },
+      { n:'Sono', v:'7h12', g:'Mín. 7h · ideal 8h', col:c.cat.sono, sp: spark(10, 0.45, 0.85) }
+    ];
+    const kcal = [];
+    for (let i = 0; i < 30; i++) {
+      const v = i === 29 ? 1480 : Math.round(1850 + rnd() * 700);
+      kcal.push({ h: Math.round(v / 2800 * 120) + 'px', bg: i === 29 ? c.cat.alim + '66' : (v > 2400 ? c.cat.treino : c.cat.alim) });
+    }
+    const water = [];
+    for (let i = 0; i < 30; i++) {
+      const v = i === 29 ? 1750 : Math.round(20 + rnd() * 15) * 100;
+      water.push({ h: Math.round(v / 3600 * 110) + 'px', bg: v >= 3000 ? c.agua : c.agua + '66' });
+    }
+    const macros = [
+      { n:'Proteínas', v:142, g:160, col:c.mac.P, note:'89%' },
+      { n:'Carboidratos', v:251, g:270, col:c.mac.C, note:'93%' },
+      { n:'Gorduras', v:71, g:75, col:c.mac.G, note:'95%' },
+      { n:'Fibras', v:24, g:30, col:c.mac.F, note:'18 dias' }
+    ].map((m) => Object.assign(m, { w: Math.min(100, Math.round(m.v / m.g * 100)) + '%' }));
+    return {
+      c, go, dark, tabs, p: P, kpis, halves, wdays, perHabit, quant, kcal, water, macros,
+      gear:'M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
+      lineCur: pts(cur), linePrev: pts(prev),
+      areaCur: pts(cur) + ' ' + X(11) + ',130 ' + X(0) + ',130',
+      lastX: X(11), lastY: Y(cur[11]),
+      kcalGoalTop: Math.round(120 - 2400 / 2800 * 120) + 'px',
+      waterGoalTop: Math.round(110 - 3000 / 3600 * 110) + 'px'
+    };
+  }
+}
+</script>
+</body>
+</html>

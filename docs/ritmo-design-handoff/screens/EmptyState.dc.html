@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Estado vazio · Primeiro uso</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div style="width:390px; height:844px; position:relative; overflow:hidden; box-sizing:border-box; background:{{c.bg}}; color:{{c.tx}}; font-family:Inter, system-ui, sans-serif; font-size:14px">
+  <header style="padding:24px 20px 0; display:flex; align-items:center; justify-content:space-between">
+    <div style="display:flex; flex-direction:column; gap:2px">
+      <span style="font-size:13px; font-weight:500; color:{{c.mut}}">Segunda, 30 de novembro</span>
+      <h1 style="margin:0; font-family:'Space Grotesk', sans-serif; font-size:28px; font-weight:600; letter-spacing:-0.02em">Boas-vindas</h1>
+    </div>
+    <a href="{{go.settings}}" aria-label="Configurações" style="width:44px; height:44px; box-sizing:border-box; border-radius:14px; display:flex; align-items:center; justify-content:center; background:{{c.card}}; border:1px solid {{c.line}}; color:{{c.tx}}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"></path></svg></a>
+  </header>
+
+  <section style="margin:28px 20px 0; display:flex; flex-direction:column; align-items:center; text-align:center; gap:14px">
+    <svg width="148" height="148" viewBox="0 0 148 148" aria-hidden="true">
+      <circle cx="74" cy="74" r="66" fill="none" stroke="{{c.line}}" stroke-width="10"></circle>
+      <circle cx="74" cy="74" r="66" fill="none" stroke="{{c.cat.treino}}" stroke-width="10" stroke-linecap="round" stroke-dasharray="40 375" transform="rotate(-90 74 74)"></circle>
+      <circle cx="74" cy="74" r="48" fill="none" stroke="{{c.line}}" stroke-width="10"></circle>
+      <circle cx="74" cy="74" r="48" fill="none" stroke="{{c.cat.agua}}" stroke-width="10" stroke-linecap="round" stroke-dasharray="30 272" transform="rotate(-20 74 74)"></circle>
+      <circle cx="74" cy="74" r="30" fill="none" stroke="{{c.line}}" stroke-width="10"></circle>
+      <circle cx="74" cy="74" r="30" fill="none" stroke="{{c.acc}}" stroke-width="10" stroke-linecap="round" stroke-dasharray="22 167" transform="rotate(60 74 74)"></circle>
+      <path d="M68 74l5 5 9-10" fill="none" stroke="{{c.acc}}" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"></path>
+    </svg>
+    <h2 style="margin:4px 0 0; font-family:'Space Grotesk', sans-serif; font-size:22px; font-weight:600">Seu primeiro hábito começa aqui</h2>
+    <p style="margin:0; max-width:300px; font-size:14px; line-height:1.5; color:{{c.mut}}">Crie um hábito, uma rotina de treino ou uma meta de água. O progresso aparece neste painel assim que você registrar algo.</p>
+    <a href="{{go.create}}" style="margin-top:6px; height:52px; padding:0 24px; border-radius:16px; background:{{c.acc}}; color:{{c.onAcc}}; display:flex; align-items:center; gap:8px; text-decoration:none; font-size:15px; font-weight:700"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>Criar primeiro hábito</a>
+  </section>
+
+  <section aria-label="Templates sugeridos" style="margin:28px 20px 0">
+    <h3 style="margin:0 0 10px; font-size:12px; font-weight:700; color:{{c.mut}}; text-transform:uppercase; letter-spacing:0.08em">Ou comece com um template</h3>
+    <div style="background:{{c.card}}; border:1px solid {{c.line}}; border-radius:20px; padding:0 14px">
+      <sc-for list="{{tpls}}" as="t" hint-placeholder-count="3">
+        <a href="{{go.form}}" style="display:flex; align-items:center; gap:12px; min-height:62px; border-top:1px solid {{t.bt}}; text-decoration:none; color:inherit">
+          <span style="width:38px; height:38px; border-radius:12px; display:flex; align-items:center; justify-content:center; background:{{t.bg}}; color:{{t.col}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{t.icon}}"></path></svg></span>
+          <span style="flex:1; display:flex; flex-direction:column; gap:2px"><span style="font-size:14px; font-weight:600">{{t.n}}</span><span style="font-size:12px; color:{{c.mut}}">{{t.d}}</span></span>
+          <span style="font-size:13px; font-weight:700; color:{{c.acc}}">Usar</span>
+        </a>
+      </sc-for>
+    </div>
+  </section>
+  <p style="margin:14px 20px 0; text-align:center; font-size:12px; color:{{c.mut}}">Sem conta e sem internet: tudo fica salvo neste aparelho.</p>
+
+  <div style="position:absolute; left:0; bottom:0; width:390px">
+    <dc-import name="NavBar" active="dashboard" dark="{{dark}}" hint-size="390px,88px"></dc-import>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dark":{"editor":"boolean","default":false},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  theme(d) {
+    return d ? { bg:'#0D0F0E', card:'#161917', card2:'#1F2321', line:'#272C29', tx:'#EDEFEC', mut:'#9BA39E', acc:'#3DD68C', onAcc:'#06140D',
+      cat:{treino:'#FF8A5C', alim:'#F2B84B', agua:'#5EA2FF', leit:'#B79CFF', gen:'#3DD68C'} }
+      : { bg:'#F5F6F3', card:'#FFFFFF', card2:'#EEF0EC', line:'#E3E6E1', tx:'#121613', mut:'#5C635E', acc:'#0B7A53', onAcc:'#FFFFFF',
+      cat:{treino:'#D9572B', alim:'#B97F00', agua:'#2A72CF', leit:'#7C4DE0', gen:'#0B7A53'} };
+  }
+  renderVals() {
+    const dark = this.props.dark ?? false;
+    const c = this.theme(dark);
+    const sfx = dark ? 'Dark' : '';
+    const f = (n) => n + sfx + '.dc.html';
+    const go = { settings: f('Settings'), create: f('CreateSheet'), form: f('HabitForm') };
+    const T = [
+      ['Rotina matinal','Água ao acordar, meditação e leitura','gen','M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 18a6 6 0 1 0 0-12 6 6 0 0 0 0 12zM12 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4z'],
+      ['Treino ABC','3 treinos com exercícios como subtarefas','treino','M6.5 6.5v11M17.5 6.5v11M3 9.5v5M21 9.5v5M6.5 12h11'],
+      ['Beber 3 L de água','Lembretes a cada 2 horas','agua','M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5S12.5 5.5 12 2.5c-.5 3-2 5-4 6.5S5 13 5 15a7 7 0 0 0 7 7z']
+    ];
+    const tpls = T.map((t, i) => ({ n: t[0], d: t[1], icon: t[3], col: c.cat[t[2]], bg: c.cat[t[2]] + (dark ? '26' : '1A'), bt: i === 0 ? 'transparent' : c.line }));
+    return { c, go, dark, tpls };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Ritmo · Ícone do app</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div style="width:1440px; height:1200px; box-sizing:border-box; padding:64px; background:#FFFFFF; color:#121613; font-family:Inter, system-ui, sans-serif; display:flex; flex-direction:column; gap:32px">
+
+  <header style="display:flex; align-items:flex-end; justify-content:space-between; gap:48px">
+    <div style="display:flex; flex-direction:column; gap:8px">
+      <span style="font-size:12px; font-weight:700; color:#5C635E; text-transform:uppercase; letter-spacing:0.1em">Marca · Android</span>
+      <h1 style="margin:0; font-family:'Space Grotesk', sans-serif; font-size:48px; font-weight:600; letter-spacing:-0.03em">Ícone do app</h1>
+    </div>
+    <p style="margin:0; max-width:540px; font-size:15px; line-height:1.55; color:#5C635E">Ícone adaptativo de 108 × 108 dp: fundo verde da marca em tela cheia e o símbolo dentro da zona segura de 66 dp, para funcionar com qualquer máscara do launcher.</p>
+  </header>
+
+  <div style="display:grid; grid-template-columns:420px minmax(0, 1fr); gap:24px">
+    <section style="border-radius:28px; background:#F5F6F3; padding:32px; display:flex; flex-direction:column; align-items:center; gap:16px">
+      <div style="position:relative; width:320px; height:320px; background:#0B7A53; display:flex; align-items:center; justify-content:center">
+        <dc-import name="LogoMark" size="{{ 198 }}" ring="#FFFFFF" dot="#A8EBC8" hint-size="198px,198px"></dc-import>
+        <span aria-hidden="true" style="position:absolute; left:50%; top:50%; width:196px; height:196px; margin:-98px 0 0 -98px; box-sizing:border-box; border-radius:50%; border:1.5px dashed #FFD27A"></span>
+        <span aria-hidden="true" style="position:absolute; left:50%; top:50%; width:213px; height:213px; margin:-106.5px 0 0 -106.5px; box-sizing:border-box; border-radius:50%; border:1px dotted rgba(255,255,255,.55)"></span>
+        <span aria-hidden="true" style="position:absolute; left:0; top:0; width:320px; height:320px; box-sizing:border-box; border:1.5px dashed rgba(255,255,255,.5)"></span>
+      </div>
+      <div style="display:flex; flex-direction:column; gap:6px; font-size:12px; color:#5C635E; align-self:stretch">
+        <span style="display:flex; align-items:center; gap:8px"><span style="width:18px; border-top:1.5px dashed #C98A00"></span>Zona segura · 66 dp</span>
+        <span style="display:flex; align-items:center; gap:8px"><span style="width:18px; border-top:1px dotted #5C635E"></span>Área visível mínima · 72 dp</span>
+        <span style="display:flex; align-items:center; gap:8px"><span style="width:18px; border-top:1.5px dashed #9AA19C"></span>Camada de fundo · 108 dp</span>
+      </div>
+    </section>
+
+    <div style="display:flex; flex-direction:column; gap:24px">
+      <section style="border-radius:28px; background:#F5F6F3; padding:28px; display:flex; flex-direction:column; gap:18px">
+        <h2 style="margin:0; font-size:17px; font-weight:700">Máscaras do launcher</h2>
+        <div style="display:flex; gap:36px; align-items:flex-end">
+          <sc-for list="{{masks}}" as="m" hint-placeholder-count="4">
+            <span style="display:flex; flex-direction:column; align-items:center; gap:10px">
+              <span style="width:136px; height:136px; border-radius:{{m.r}}; background:#0B7A53; display:flex; align-items:center; justify-content:center; overflow:hidden"><dc-import name="LogoMark" size="{{ 84 }}" ring="#FFFFFF" dot="#A8EBC8" hint-size="84px,84px"></dc-import></span>
+              <span style="font-size:12px; color:#5C635E">{{m.l}}</span>
+            </span>
+          </sc-for>
+        </div>
+      </section>
+      <section style="border-radius:28px; background:#F5F6F3; padding:28px; display:flex; flex-direction:column; gap:18px">
+        <h2 style="margin:0; font-size:17px; font-weight:700">Tamanhos reais</h2>
+        <div style="display:flex; gap:32px; align-items:flex-end">
+          <sc-for list="{{sizes}}" as="s" hint-placeholder-count="5">
+            <span style="display:flex; flex-direction:column; align-items:center; gap:10px">
+              <span style="width:{{s.px}}; height:{{s.px}}; border-radius:50%; background:#0B7A53; display:flex; align-items:center; justify-content:center"><dc-import name="LogoMark" size="{{s.m}}" ring="#FFFFFF" dot="#A8EBC8" weight="{{s.w}}" hint-size="{{s.hs}}"></dc-import></span>
+              <span style="font-size:12px; color:#5C635E">{{s.l}}</span>
+            </span>
+          </sc-for>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <div style="display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:24px; flex:1">
+    <section style="border-radius:28px; background:#F5F6F3; padding:28px; display:flex; flex-direction:column; gap:16px">
+      <h2 style="margin:0; font-size:17px; font-weight:700">Ícone temático (Android 13+)</h2>
+      <div style="display:flex; gap:16px">
+        <div style="flex:1; height:150px; border-radius:20px; background:#E9EEEA; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px">
+          <span style="width:76px; height:76px; border-radius:50%; background:#CFEBDB; display:flex; align-items:center; justify-content:center"><dc-import name="LogoMark" size="{{ 48 }}" ring="#0B4D35" dot="#0B4D35" hint-size="48px,48px"></dc-import></span>
+          <span style="font-size:12px; color:#3F4742">Claro</span>
+        </div>
+        <div style="flex:1; height:150px; border-radius:20px; background:#151A17; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px">
+          <span style="width:76px; height:76px; border-radius:50%; background:#1F3A2C; display:flex; align-items:center; justify-content:center"><dc-import name="LogoMark" size="{{ 48 }}" ring="#B6F0D2" dot="#B6F0D2" hint-size="48px,48px"></dc-import></span>
+          <span style="font-size:12px; color:#B9C1BC">Escuro</span>
+        </div>
+      </div>
+      <span style="font-size:13px; line-height:1.5; color:#5C635E">Camada monocromática: o sistema aplica as cores do papel de parede do usuário.</span>
+    </section>
+
+    <section style="border-radius:28px; background:#F5F6F3; padding:28px; display:flex; flex-direction:column; gap:16px">
+      <h2 style="margin:0; font-size:17px; font-weight:700">Na tela inicial</h2>
+      <div style="flex:1; border-radius:20px; background:#DCE3DE; padding:20px; display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:14px 10px; align-content:center">
+        <sc-for list="{{slots}}" as="s" hint-placeholder-count="8">
+          <span style="display:flex; flex-direction:column; align-items:center; gap:6px">
+            <span style="width:54px; height:54px; border-radius:50%; background:{{s.bg}}; display:flex; align-items:center; justify-content:center">
+              <sc-if value="{{s.me}}" hint-placeholder-val="{{ false }}"><dc-import name="LogoMark" size="{{ 34 }}" ring="#FFFFFF" dot="#A8EBC8" weight="bold" hint-size="34px,34px"></dc-import></sc-if>
+            </span>
+            <span style="height:8px; font-size:11px; font-weight:600; color:#121613">{{s.l}}</span>
+          </span>
+        </sc-for>
+      </div>
+    </section>
+
+    <section style="border-radius:28px; background:#F5F6F3; padding:28px; display:flex; flex-direction:column; gap:16px">
+      <h2 style="margin:0; font-size:17px; font-weight:700">Splash screen</h2>
+      <div style="display:flex; gap:16px; justify-content:center; flex:1">
+        <div style="width:120px; border-radius:22px; background:#F5F6F3; border:6px solid #121613; display:flex; align-items:center; justify-content:center">
+          <span style="width:56px; height:56px; border-radius:50%; background:#0B7A53; display:flex; align-items:center; justify-content:center"><dc-import name="LogoMark" size="{{ 35 }}" ring="#FFFFFF" dot="#A8EBC8" weight="bold" hint-size="35px,35px"></dc-import></span>
+        </div>
+        <div style="width:120px; border-radius:22px; background:#0D0F0E; border:6px solid #2A2F2C; display:flex; align-items:center; justify-content:center">
+          <span style="width:56px; height:56px; border-radius:50%; background:#0B7A53; display:flex; align-items:center; justify-content:center"><dc-import name="LogoMark" size="{{ 35 }}" ring="#FFFFFF" dot="#3DD68C" weight="bold" hint-size="35px,35px"></dc-import></span>
+        </div>
+      </div>
+      <span style="font-size:13px; line-height:1.5; color:#5C635E">Fundo segue o tema do app. Play Store: exportar o ícone em 512 × 512 px.</span>
+    </section>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1200}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const sz = (px, w, l) => { const m = Math.round(px * 0.62); return { px: px + 'px', m, hs: m + 'px,' + m + 'px', w, l }; };
+    return {
+      masks: [{ r:'50%', l:'Círculo' }, { r:'38%', l:'Squircle' }, { r:'24%', l:'Quadrado arredondado' }, { r:'50% 50% 50% 14%', l:'Gota' }],
+      sizes: [sz(192, 'regular', '192 px'), sz(144, 'regular', '144 px'), sz(96, 'regular', '96 px'), sz(72, 'bold', '72 px'), sz(48, 'bold', '48 px')],
+      slots: [
+        { bg:'#C3CCC6', l:'', me:false }, { bg:'#C3CCC6', l:'', me:false }, { bg:'#0B7A53', l:'Ritmo', me:true }, { bg:'#C3CCC6', l:'', me:false },
+        { bg:'#C3CCC6', l:'', me:false }, { bg:'#C3CCC6', l:'', me:false }, { bg:'#C3CCC6', l:'', me:false }, { bg:'#C3CCC6', l:'', me:false }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

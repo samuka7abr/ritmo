@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Dia completo</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div style="width:390px; height:844px; position:relative; overflow:hidden; box-sizing:border-box; background:{{c.bg}}; color:{{c.tx}}; font-family:Inter, system-ui, sans-serif; font-size:14px; display:flex; flex-direction:column; align-items:center; padding:56px 24px 32px">
+  <a href="{{go.home}}" aria-label="Fechar" style="position:absolute; right:16px; top:16px; width:44px; height:44px; border-radius:50%; background:{{c.card2}}; display:flex; align-items:center; justify-content:center; color:{{c.tx}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg></a>
+
+  <div style="position:relative; width:200px; height:200px; margin-top:24px">
+    <svg width="200" height="200" viewBox="0 0 200 200" role="img" aria-label="Todos os anéis completos">
+      <circle cx="100" cy="100" r="92" fill="none" stroke="{{c.r1}}" stroke-width="2" stroke-dasharray="2 10" stroke-linecap="round"></circle>
+      <circle cx="100" cy="100" r="78" fill="none" stroke="{{c.cat.treino}}" stroke-width="12"></circle>
+      <circle cx="100" cy="100" r="61" fill="none" stroke="{{c.cat.agua}}" stroke-width="12"></circle>
+      <circle cx="100" cy="100" r="44" fill="{{c.acc}}" stroke="{{c.acc}}" stroke-width="12"></circle>
+      <path d="M82 101l12 12 24-26" fill="none" stroke="{{c.onAcc}}" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"></path>
+    </svg>
+  </div>
+
+  <span style="margin-top:28px; font-size:12px; font-weight:700; color:{{c.accT}}; text-transform:uppercase; letter-spacing:0.1em">Segunda, 30 de novembro</span>
+  <h1 style="margin:8px 0 0; font-family:'Space Grotesk', sans-serif; font-size:34px; font-weight:600; letter-spacing:-0.02em; text-align:center">Dia completo</h1>
+  <p style="margin:8px 0 0; font-size:15px; color:{{c.mut}}; text-align:center">Você concluiu os 8 hábitos de hoje.</p>
+
+  <div style="margin-top:24px; width:100%; box-sizing:border-box; padding:16px; border-radius:22px; background:{{c.card}}; border:1px solid {{c.line}}; display:flex; flex-direction:column; gap:14px">
+    <div style="display:flex; align-items:center; justify-content:space-between">
+      <span style="display:flex; align-items:center; gap:8px; font-size:15px; font-weight:700"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="{{c.cat.treino}}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3 0 1.5 1.25 2.5 2.5 2.5z"></path></svg>13 dias seguidos</span>
+      <span style="font-size:12px; color:{{c.mut}}">Recorde: 34</span>
+    </div>
+    <div style="display:flex; justify-content:space-between">
+      <sc-for list="{{days}}" as="d" hint-placeholder-count="7">
+        <span style="display:flex; flex-direction:column; align-items:center; gap:6px">
+          <span style="width:34px; height:34px; border-radius:50%; display:flex; align-items:center; justify-content:center; background:{{d.bg}}; color:{{d.col}}; outline:{{d.ol}}; outline-offset:2px"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg></span>
+          <span style="font-size:11px; font-weight:600; color:{{c.mut}}">{{d.l}}</span>
+        </span>
+      </sc-for>
+    </div>
+  </div>
+
+  <div style="margin-top:10px; width:100%; display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:8px">
+    <sc-for list="{{chips}}" as="s" hint-placeholder-count="3">
+      <span style="padding:12px; border-radius:16px; background:{{c.card}}; border:1px solid {{c.line}}; display:flex; flex-direction:column; gap:2px"><span style="font-size:11px; color:{{c.mut}}">{{s.l}}</span><span style="font-size:15px; font-weight:700">{{s.v}}</span></span>
+    </sc-for>
+  </div>
+
+  <div style="margin-top:auto; width:100%; display:flex; flex-direction:column; gap:8px">
+    <a href="{{go.day}}" style="height:52px; border-radius:16px; background:{{c.acc}}; color:{{c.onAcc}}; display:flex; align-items:center; justify-content:center; text-decoration:none; font-size:15px; font-weight:700">Ver resumo do dia</a>
+    <a href="{{go.home}}" style="height:48px; border-radius:16px; display:flex; align-items:center; justify-content:center; text-decoration:none; color:{{c.tx}}; font-size:14px; font-weight:600">Voltar ao início</a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dark":{"editor":"boolean","default":false},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  theme(d) {
+    return d ? { bg:'#0F1411', card:'#171C19', card2:'#1F2522', line:'#28302B', tx:'#EDEFEC', mut:'#9BA39E', acc:'#3DD68C', accT:'#8DEBBE', onAcc:'#06140D', r1:'#3DD68C66',
+      cat:{treino:'#FF8A5C', agua:'#5EA2FF'} }
+      : { bg:'#EEF6F1', card:'#FFFFFF', card2:'#E1EEE6', line:'#D8E6DD', tx:'#121613', mut:'#4F5852', acc:'#0B7A53', accT:'#075C3E', onAcc:'#FFFFFF', r1:'#0B7A5366',
+      cat:{treino:'#D9572B', agua:'#2A72CF'} };
+  }
+  renderVals() {
+    const dark = this.props.dark ?? false;
+    const c = this.theme(dark);
+    const go = dark ? { home:'DashboardDark.dc.html', day:'CalendarDayDark.dc.html' } : { home:'Main.dc.html', day:'CalendarDay.dc.html' };
+    const days = ['T','Q','Q','S','S','D','S'].map((l, i) => ({ l, bg: i === 6 ? c.acc : c.acc + '33', col: i === 6 ? c.onAcc : c.accT, ol: i === 6 ? '2px solid ' + c.acc : '0 solid transparent' }));
+    return { c, go, days, chips: [{ l:'Treino', v:'5/5' }, { l:'Água', v:'3,0 L' }, { l:'Calorias', v:'2.380' }] };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Ações do hábito</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div style="width:390px; height:844px; position:relative; overflow:hidden; box-sizing:border-box; background:{{c.bg}}; color:{{c.tx}}; font-family:Inter, system-ui, sans-serif; font-size:14px">
+  <div aria-hidden="true" style="padding:24px 20px 0; display:flex; flex-direction:column; gap:10px">
+    <span style="display:block; width:130px; height:26px; border-radius:8px; background:{{c.card2}}"></span>
+    <span style="display:block; height:48px; border-radius:14px; background:{{c.card}}"></span>
+    <span style="display:block; height:70px; border-radius:18px; background:{{c.card}}"></span>
+    <span style="display:block; height:70px; border-radius:18px; background:{{c.card}}"></span>
+    <span style="display:block; height:70px; border-radius:18px; background:{{c.card}}"></span>
+  </div>
+  <div aria-hidden="true" style="position:absolute; left:0; top:0; width:390px; height:844px; background:{{c.scrim}}"></div>
+
+  <section role="dialog" aria-modal="true" aria-labelledby="hm" style="position:absolute; left:0; right:0; bottom:0; background:{{c.sheet}}; border-radius:28px 28px 0 0; padding:10px 20px 24px; box-sizing:border-box; display:flex; flex-direction:column; gap:14px">
+    <span aria-hidden="true" style="align-self:center; width:40px; height:5px; border-radius:3px; background:{{c.line}}"></span>
+    <div style="display:flex; align-items:center; gap:12px">
+      <span style="width:48px; height:48px; border-radius:15px; display:flex; align-items:center; justify-content:center; background:{{c.leitS}}; color:{{c.leit}}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5zM4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path></svg></span>
+      <span style="flex:1; display:flex; flex-direction:column; gap:2px"><span id="hm" style="font-size:17px; font-weight:700">Leitura</span><span style="font-size:12px; color:{{c.mut}}">Quantidade · diário · 21:30</span></span>
+    </div>
+    <div style="display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:8px">
+      <a href="{{go.back}}" style="height:48px; border-radius:14px; background:{{c.acc}}; color:{{c.onAcc}}; display:flex; align-items:center; justify-content:center; gap:8px; text-decoration:none; font-size:14px; font-weight:700"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg>Concluir hoje</a>
+      <a href="{{go.back}}" style="height:48px; border-radius:14px; background:{{c.card2}}; color:{{c.tx}}; display:flex; align-items:center; justify-content:center; gap:8px; text-decoration:none; font-size:14px; font-weight:600"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>Pular hoje</a>
+    </div>
+    <div style="background:{{c.card}}; border:1px solid {{c.line}}; border-radius:20px; padding:0 14px">
+      <sc-for list="{{actions}}" as="a" hint-placeholder-count="7">
+        <a href="{{a.href}}" style="display:flex; align-items:center; gap:14px; min-height:54px; border-top:1px solid {{a.bt}}; text-decoration:none; color:{{a.col}}">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{a.icon}}"></path></svg>
+          <span style="flex:1; display:flex; flex-direction:column; gap:1px"><span style="font-size:15px; font-weight:600">{{a.l}}</span><sc-if value="{{a.hasSub}}" hint-placeholder-val="{{ false }}"><span style="font-size:12px; color:{{c.mut}}">{{a.sub}}</span></sc-if></span>
+        </a>
+      </sc-for>
+    </div>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dark":{"editor":"boolean","default":false},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  theme(d) {
+    return d ? { bg:'#0D0F0E', card:'#1B1F1D', card2:'#232825', line:'#2E3430', tx:'#EDEFEC', mut:'#9BA39E', acc:'#3DD68C', onAcc:'#06140D', bad:'#FF7B6E', sheet:'#141716', scrim:'rgba(0,0,0,.62)', leit:'#B79CFF', leitS:'#B79CFF26' }
+      : { bg:'#F5F6F3', card:'#FFFFFF', card2:'#EEF0EC', line:'#E3E6E1', tx:'#121613', mut:'#5C635E', acc:'#0B7A53', onAcc:'#FFFFFF', bad:'#C2372C', sheet:'#F8F9F7', scrim:'rgba(18,22,19,.45)', leit:'#7C4DE0', leitS:'#7C4DE01A' };
+  }
+  renderVals() {
+    const dark = this.props.dark ?? false;
+    const c = this.theme(dark);
+    const sfx = dark ? 'Dark' : '';
+    const f = (n) => n + sfx + '.dc.html';
+    const go = { back: f('Habits') };
+    const A = [
+      ['Editar','', 'M12 20h9M16.5 3.5a2.1 2.1 0 1 1 3 3L7 19l-4 1 1-4z', f('HabitForm')],
+      ['Duplicar','Cria uma cópia com as mesmas configurações', 'M8 8h12v12H8zM16 8V4H4v12h4', f('HabitForm')],
+      ['Salvar como template','Reutilize em novos hábitos', 'M12 2 2 7l10 5 10-5zM2 17l10 5 10-5M2 12l10 5 10-5', f('Habits')],
+      ['Ver histórico','', 'M3 3v18h18M8 16v-5M13 16V8M18 16v-3', f('HabitDetail')],
+      ['Pausar','Some do dia sem quebrar a sequência', 'M8 5v14M16 5v14', f('Habits')],
+      ['Arquivar','Mantém o histórico e remove da lista', 'M3 4h18v4H3zM5 8v12h14V8M10 12h4', f('Habits')],
+      ['Excluir','', 'M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6', f('ConfirmDelete')]
+    ];
+    const actions = A.map((a, i) => ({ l: a[0], sub: a[1], hasSub: !!a[1], icon: a[2], href: a[3], bt: i === 0 ? 'transparent' : c.line, col: a[0] === 'Excluir' ? c.bad : c.tx }));
+    return { c, go, actions };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Calendário</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div style="width:390px; height:1240px; position:relative; overflow:hidden; box-sizing:border-box; background:{{c.bg}}; color:{{c.tx}}; font-family:Inter, system-ui, sans-serif; font-size:14px">
+
+  <header style="padding:24px 20px 0; display:flex; align-items:center; justify-content:space-between">
+    <h1 style="margin:0; font-family:'Space Grotesk', sans-serif; font-size:28px; font-weight:600; letter-spacing:-0.02em">Calendário</h1>
+    <a href="{{go.settings}}" aria-label="Configurações" style="width:44px; height:44px; box-sizing:border-box; border-radius:14px; display:flex; align-items:center; justify-content:center; background:{{c.card}}; border:1px solid {{c.line}}; color:{{c.tx}}">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ic.gear}}"></path></svg>
+    </a>
+  </header>
+
+  <div role="tablist" aria-label="Visualização" style="margin:18px 20px 0; display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:4px; padding:4px; border-radius:16px; background:{{c.card2}}">
+    <sc-for list="{{tabs}}" as="t" hint-placeholder-count="3">
+      <button type="button" role="tab" aria-selected="{{t.on}}" onClick="{{t.pick}}" style="height:40px; border:0; border-radius:12px; background:{{t.bg}}; color:{{t.col}}; box-shadow:{{t.sh}}; font:inherit; font-size:13px; font-weight:600; cursor:pointer">{{t.label}}</button>
+    </sc-for>
+  </div>
+
+  <div style="margin:18px 20px 0; display:flex; align-items:center; justify-content:space-between">
+    <button type="button" aria-label="Período anterior" style="width:44px; height:44px; border-radius:12px; border:1px solid {{c.line}}; background:{{c.card}}; color:{{c.tx}}; display:flex; align-items:center; justify-content:center; cursor:pointer; padding:0"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg></button>
+    <div style="display:flex; flex-direction:column; align-items:center; gap:2px">
+      <span style="font-size:16px; font-weight:600">{{periodTitle}}</span>
+      <span style="font-size:12px; color:{{c.mut}}">{{periodSub}}</span>
+    </div>
+    <button type="button" aria-label="Próximo período" style="width:44px; height:44px; border-radius:12px; border:1px solid {{c.line}}; background:{{c.card}}; color:{{c.tx}}; display:flex; align-items:center; justify-content:center; cursor:pointer; padding:0"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg></button>
+  </div>
+
+  <sc-if value="{{isMonth}}" hint-placeholder-val="{{ true }}">
+    <section aria-label="Mês" style="margin:14px 20px 0; background:{{c.card}}; border:1px solid {{c.line}}; border-radius:22px; padding:14px 10px">
+      <div style="display:grid; grid-template-columns:repeat(7, minmax(0, 1fr)); margin-bottom:6px">
+        <sc-for list="{{wdays}}" as="w" hint-placeholder-count="7"><span style="text-align:center; font-size:11px; font-weight:600; color:{{c.mut}}">{{w}}</span></sc-for>
+      </div>
+      <div style="display:grid; grid-template-columns:repeat(7, minmax(0, 1fr)); row-gap:6px">
+        <sc-for list="{{cells}}" as="d" hint-placeholder-count="35">
+          <button type="button" onClick="{{d.pick}}" aria-label="{{d.aria}}" aria-pressed="{{d.sel}}" style="height:48px; border:0; background:transparent; padding:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; cursor:pointer; font:inherit">
+            <span style="box-sizing:border-box; width:38px; height:38px; border-radius:50%; display:flex; align-items:center; justify-content:center; background:{{d.bg}}; border:{{d.bd}}; color:{{d.tc}}; outline:{{d.ol}}; outline-offset:2px; font-size:13px; font-weight:600; opacity:{{d.op}}">{{d.n}}</span>
+            <span style="width:4px; height:4px; border-radius:50%; background:{{d.dot}}"></span>
+          </button>
+        </sc-for>
+      </div>
+    </section>
+  </sc-if>
+
+  <sc-if value="{{isWeek}}" hint-placeholder-val="{{ false }}">
+    <section aria-label="Semana" style="margin:14px 20px 0; background:{{c.card}}; border:1px solid {{c.line}}; border-radius:22px; padding:14px 12px">
+      <div style="display:flex; align-items:flex-end; gap:0; margin-bottom:8px">
+        <span style="width:104px; flex:none; font-size:11px; font-weight:600; color:{{c.mut}}">Hábito</span>
+        <sc-for list="{{wkHead}}" as="h" hint-placeholder-count="7">
+          <button type="button" onClick="{{h.pick}}" aria-label="{{h.aria}}" style="flex:1; border:0; background:{{h.bg}}; color:{{h.col}}; border-radius:10px; padding:4px 0; display:flex; flex-direction:column; align-items:center; gap:1px; font:inherit; cursor:pointer; min-height:44px; justify-content:center">
+            <span style="font-size:10px; font-weight:600">{{h.wd}}</span>
+            <span style="font-size:14px; font-weight:700">{{h.n}}</span>
+          </button>
+        </sc-for>
+      </div>
+      <div style="display:flex; flex-direction:column">
+        <sc-for list="{{wkRows}}" as="r" hint-placeholder-count="8">
+          <div style="display:flex; align-items:center; height:46px; border-top:1px solid {{c.line}}">
+            <span style="width:104px; flex:none; display:flex; align-items:center; gap:8px; font-size:12px; font-weight:600; min-width:0">
+              <span style="width:8px; height:8px; border-radius:3px; background:{{r.col}}; flex:none"></span>
+              <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap">{{r.name}}</span>
+            </span>
+            <sc-for list="{{r.cells}}" as="x" hint-placeholder-count="7">
+              <span style="flex:1; display:flex; justify-content:center">
+                <span role="img" aria-label="{{x.label}}" style="box-sizing:border-box; width:24px; height:24px; border-radius:50%; display:flex; align-items:center; justify-content:center; background:{{x.bg}}; border:{{x.bd}}; color:{{x.icc}}">
+                  <sc-if value="{{x.hasIc}}" hint-placeholder-val="{{ false }}"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{x.ic}}"></path></svg></sc-if>
+                </span>
+              </span>
+            </sc-for>
+          </div>
+        </sc-for>
+      </div>
+    </section>
+  </sc-if>
+
+  <sc-if value="{{showLegend}}" hint-placeholder-val="{{ true }}">
+    <div aria-label="Legenda" style="margin:12px 20px 0; display:flex; flex-wrap:wrap; gap:8px 14px">
+      <sc-for list="{{legend}}" as="l" hint-placeholder-count="5">
+        <span style="display:flex; align-items:center; gap:6px; font-size:12px; color:{{c.mut}}">
+          <span style="box-sizing:border-box; width:16px; height:16px; border-radius:50%; display:flex; align-items:center; justify-content:center; background:{{l.bg}}; border:{{l.bd}}; color:{{l.icc}}">
+            <sc-if value="{{l.hasIc}}" hint-placeholder-val="{{ false }}"><svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{l.ic}}"></path></svg></sc-if>
+          </span>{{l.label}}</span>
+      </sc-for>
+    </div>
+  </sc-if>
+
+  <section aria-label="Resumo do dia selecionado" style="margin:18px 20px 0; background:{{c.card}}; border:1px solid {{c.line}}; border-radius:22px; padding:16px">
+    <div style="display:flex; align-items:center; justify-content:space-between; gap:12px">
+      <div style="display:flex; flex-direction:column; gap:2px">
+        <span style="font-size:12px; font-weight:600; color:{{c.mut}}; text-transform:uppercase; letter-spacing:0.06em">{{selKicker}}</span>
+        <h2 style="margin:0; font-size:17px; font-weight:600">{{selTitle}}</h2>
+      </div>
+      <span style="font-size:12px; font-weight:700; padding:6px 10px; border-radius:999px; background:{{selBadge.bg}}; color:{{selBadge.col}}">{{selBadge.label}}</span>
+    </div>
+    <div style="display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:8px; margin-top:14px">
+      <div style="background:{{c.card2}}; border-radius:14px; padding:10px 12px; display:flex; flex-direction:column; gap:2px"><span style="font-size:11px; color:{{c.mut}}">Hábitos</span><span style="font-size:15px; font-weight:700">{{selDone}}/{{selTotal}}</span></div>
+      <div style="background:{{c.card2}}; border-radius:14px; padding:10px 12px; display:flex; flex-direction:column; gap:2px"><span style="font-size:11px; color:{{c.mut}}">Calorias</span><span style="font-size:15px; font-weight:700">{{selKcal}}</span></div>
+      <div style="background:{{c.card2}}; border-radius:14px; padding:10px 12px; display:flex; flex-direction:column; gap:2px"><span style="font-size:11px; color:{{c.mut}}">Água</span><span style="font-size:15px; font-weight:700">{{selWater}}</span></div>
+    </div>
+    <div style="display:flex; flex-direction:column; margin-top:10px">
+      <sc-for list="{{timeline}}" as="t" hint-placeholder-count="8">
+        <div style="display:flex; align-items:center; gap:12px; min-height:54px; border-top:1px solid {{c.line}}">
+          <span style="width:40px; flex:none; font-size:12px; font-weight:600; color:{{c.mut}}; font-variant-numeric:tabular-nums">{{t.time}}</span>
+          <span style="width:34px; height:34px; border-radius:10px; flex:none; display:flex; align-items:center; justify-content:center; background:{{t.ibg}}; color:{{t.icol}}"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{t.icon}}"></path></svg></span>
+          <span style="flex:1; min-width:0; display:flex; flex-direction:column; gap:2px">
+            <span style="font-size:14px; font-weight:600">{{t.title}}</span>
+            <span style="font-size:12px; color:{{c.mut}}">{{t.sub}}</span>
+          </span>
+          <span style="font-size:12px; font-weight:600; color:{{t.scol}}">{{t.status}}</span>
+        </div>
+      </sc-for>
+    </div>
+  </section>
+
+  <div style="position:absolute; left:0; bottom:0; width:390px">
+    <dc-import name="NavBar" active="calendar" dark="{{dark}}" hint-size="390px,88px"></dc-import>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dark":{"editor":"boolean","default":false},"view":{"editor":"enum","options":["month","week","day"],"default":"month"},"$preview":{"width":390,"height":1240}}'>
+class Component extends DCLogic {
+  state = {};
+  theme(d) {
+    return d ? {
+      bg:'#0D0F0E', card:'#161917', card2:'#1F2321', line:'#272C29', tx:'#EDEFEC', mut:'#9BA39E', acc:'#3DD68C', accS:'#3DD68C24', onAcc:'#06140D',
+      warn:'#F2B84B', warnS:'#F2B84B29', bad:'#FF7B6E', badS:'#FF7B6E26', tabSh:'none', tabBg:'#2A2F2C',
+      cat:{treino:'#FF8A5C', alim:'#F2B84B', agua:'#5EA2FF', leit:'#B79CFF', est:'#8B95FF', sono:'#A5B3CF', gen:'#3DD68C'}
+    } : {
+      bg:'#F5F6F3', card:'#FFFFFF', card2:'#EEF0EC', line:'#E3E6E1', tx:'#121613', mut:'#5C635E', acc:'#0B7A53', accS:'#0B7A531A', onAcc:'#FFFFFF',
+      warn:'#A35F00', warnS:'#F5A62333', bad:'#C2372C', badS:'#C2372C1F', tabSh:'0 1px 3px rgba(18,22,19,.1)', tabBg:'#FFFFFF',
+      cat:{treino:'#D9572B', alim:'#B97F00', agua:'#2A72CF', leit:'#7C4DE0', est:'#4652C9', sono:'#56647F', gen:'#0B7A53'}
+    };
+  }
+  icons() {
+    return {
+      gear:'M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
+      check:'M20 6 9 17l-5-5', x:'M18 6 6 18M6 6l12 12',
+      treino:'M6.5 6.5v11M17.5 6.5v11M3 9.5v5M21 9.5v5M6.5 12h11',
+      alim:'M3 2v7c0 1.1.9 2 2 2h2a2 2 0 0 0 2-2V2M6 2v20M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3zm0 0v7',
+      agua:'M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5S12.5 5.5 12 2.5c-.5 3-2 5-4 6.5S5 13 5 15a7 7 0 0 0 7 7z',
+      leit:'M4 4.5A2.5 2.5 0 0 1 6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5zM4 19.5A2.5 2.5 0 0 1 6.5 17H20',
+      est:'M22 10 12 5 2 10l10 5 10-5zM6 12v5c3 2 9 2 12 0v-5',
+      sono:'M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z',
+      gen:'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 18a6 6 0 1 0 0-12 6 6 0 0 0 0 12zM12 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4z'
+    };
+  }
+  renderVals() {
+    const dark = this.props.dark ?? false;
+    const view = this.state.view || this.props.view || 'month';
+    const c = this.theme(dark);
+    const ic = this.icons();
+    const sfx = dark ? 'Dark' : '';
+    const go = { settings: 'Settings' + sfx + '.dc.html' };
+    const defSel = (this.props.view || 'month') === 'week' ? 10 : 30;
+    const sel = this.state.sel || defSel;
+    const H = [
+      { id:'sono', name:'Sono', cat:'sono', t:'06:30', days:[0,1,2,3,4,5,6], sub:'7h05 dormidas' },
+      { id:'med', name:'Meditação', cat:'gen', t:'07:00', days:[0,1,2,3,4,5,6], sub:'10 min' },
+      { id:'est', name:'Estudos · Inglês', cat:'est', t:'08:00', days:[1,2,3,4,5], sub:'45 min' },
+      { id:'crea', name:'Creatina', cat:'gen', t:'13:00', days:[0,1,2,3,4,5,6], sub:'5 g' },
+      { id:'treino', name:'Treino', cat:'treino', t:'18:30', days:[1,3,5], sub:'Upper · Lower · Full' },
+      { id:'alim', name:'Alimentação', cat:'alim', t:'—', days:[0,1,2,3,4,5,6], sub:'Meta 2.400 kcal' },
+      { id:'agua', name:'Hidratação', cat:'agua', t:'—', days:[0,1,2,3,4,5,6], sub:'Meta 3 L' },
+      { id:'leit', name:'Leitura', cat:'leit', t:'21:30', days:[0,1,2,3,4,5,6], sub:'20 páginas' }
+    ];
+    const dayKind = {1:'done',2:'done',3:'part',4:'done',5:'done',6:'part',7:'done',8:'part',9:'miss',10:'part',11:'done',12:'done',13:'done',14:'part',15:'done',16:'done',17:'part'};
+    const today = { sono:'done', med:'done', est:'done', crea:'done', treino:'part', alim:'part', agua:'part', leit:'done' };
+    const wdOf = (d) => (d - 1 + 70) % 7; // Nov 1, 2026 = domingo; d>30 = dezembro
+    const status = (d, hi) => {
+      const h = H[hi];
+      if (h.days.indexOf(wdOf(d)) < 0) return 'none';
+      if (d > 30) return 'pend';
+      if (d === 30) return today[h.id];
+      const k = d >= 18 ? 'done' : dayKind[d];
+      if (k === 'done') return 'done';
+      if (k === 'miss') return 'miss';
+      const sch = H.map((x, i) => i).filter((i) => H[i].days.indexOf(wdOf(d)) >= 0);
+      if (hi === sch[d % sch.length]) return 'part';
+      if (hi === sch[(d + 3) % sch.length]) return 'miss';
+      return 'done';
+    };
+    const agg = (d) => {
+      if (d > 30) return 'pend';
+      const ss = H.map((h, i) => status(d, i)).filter((s) => s !== 'none');
+      if (ss.every((s) => s === 'done')) return 'done';
+      if (ss.every((s) => s === 'miss')) return 'miss';
+      return 'part';
+    };
+    const mark = (s, size) => {
+      const m = {
+        done: { bg:c.acc, bd:'0', icc:c.onAcc, ic:ic.check, hasIc:true, label:'Concluído', col:c.acc },
+        part: { bg:'conic-gradient(' + c.warn + ' 0 50%, ' + c.warnS + ' 0)', bd:'2px solid ' + c.warn, icc:c.warn, ic:'', hasIc:false, label:'Parcial', col:c.warn },
+        pend: { bg:'transparent', bd:'2px solid ' + c.mut, icc:c.mut, ic:'', hasIc:false, label:'Pendente', col:c.mut },
+        miss: { bg:c.badS, bd:'2px solid ' + c.bad, icc:c.bad, ic:ic.x, hasIc:true, label:'Não cumprido', col:c.bad },
+        none: { bg:'transparent', bd:'2px dashed ' + c.line, icc:c.mut, ic:'', hasIc:false, label:'Não programado', col:c.mut }
+      };
+      return m[s];
+    };
+    const WD = ['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'];
+    const WL = ['D','S','T','Q','Q','S','S'];
+    const pick = (d) => () => this.setState({ sel: d });
+    const label = (d) => d > 30 ? (d - 30) + ' dez' : d + ' nov';
+    const cells = [];
+    for (let d = 1; d <= 35; d++) {
+      const s = agg(d);
+      const fut = d > 30;
+      const st = {
+        done: { bg:c.acc, bd:'0', tc:c.onAcc, dot:'transparent' },
+        part: { bg:c.warnS, bd:'2px solid ' + c.warn, tc:c.tx, dot:'transparent' },
+        miss: { bg:c.badS, bd:'2px solid ' + c.bad, tc:c.bad, dot:'transparent' },
+        pend: { bg:'transparent', bd:'2px solid ' + c.line, tc:c.tx, dot:'transparent' }
+      }[s];
+      cells.push(Object.assign({}, st, {
+        n: fut ? d - 30 : d, pick: pick(d), sel: d === sel,
+        ol: d === sel ? '2px solid ' + c.tx : '0 solid transparent',
+        op: fut ? 0.55 : 1, dot: d === 30 ? c.acc : 'transparent',
+        aria: label(d) + ', ' + mark(s).label
+      }));
+    }
+    const wkStart = sel - wdOf(sel);
+    const wkDays = [0,1,2,3,4,5,6].map((i) => wkStart + i);
+    const wkHead = wkDays.map((d) => ({
+      wd: WL[wdOf(d)], n: d > 30 ? d - 30 : d, pick: pick(d), aria: label(d),
+      bg: d === sel ? c.tx : 'transparent', col: d === sel ? c.bg : (d === 30 ? c.acc : c.tx)
+    }));
+    const wkRows = H.map((h, hi) => ({
+      name: h.name, col: c.cat[h.cat],
+      cells: wkDays.map((d) => { const s = status(d, hi); return Object.assign({}, mark(s), { label: h.name + ', ' + label(d) + ': ' + mark(s).label }); })
+    }));
+    const legend = ['done','part','pend','miss','none'].map((s) => mark(s));
+    let seed = sel * 97;
+    const rnd = () => { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; };
+    const kcalN = sel === 30 ? 1480 : sel > 30 ? 0 : Math.round(2000 + rnd() * 550);
+    const waterN = sel === 30 ? 1750 : sel > 30 ? 0 : Math.round(22 + rnd() * 12) * 100;
+    const fmt = (n) => n.toLocaleString('pt-BR');
+    const selS = agg(sel);
+    const scheduled = H.map((h, i) => ({ h, s: status(sel, i) })).filter((x) => x.s !== 'none');
+    const timeline = scheduled.map((x) => {
+      const m = mark(x.s);
+      const col = c.cat[x.h.cat];
+      let sub = x.h.sub;
+      if (x.h.id === 'alim') sub = sel > 30 ? x.h.sub : fmt(kcalN) + ' / 2.400 kcal';
+      if (x.h.id === 'agua') sub = sel > 30 ? x.h.sub : (waterN / 1000).toLocaleString('pt-BR') + ' / 3 L';
+      if (x.h.id === 'treino') sub = ['Full Body','Upper Body','','Lower Body','','Full Body',''][wdOf(sel)] + (x.s === 'part' ? ' · 3/5 exercícios' : '');
+      return { time: x.h.t, title: x.h.name, sub, icon: ic[x.h.cat], icol: col, ibg: col + (dark ? '26' : '1A'), status: m.label, scol: m.col };
+    });
+    const doneN = scheduled.filter((x) => x.s === 'done').length;
+    const badge = { done:{ label:'Metas cumpridas', bg:c.accS, col:c.acc }, part:{ label:'Parcial', bg:c.warnS, col:c.warn }, miss:{ label:'Não cumprido', bg:c.badS, col:c.bad }, pend:{ label:'Programado', bg:c.card2, col:c.mut } }[selS];
+    const selDate = WD[wdOf(sel)] + ', ' + (sel > 30 ? (sel - 30) + ' de dezembro' : sel + ' de novembro');
+    const tabs = [['day','Dia'],['week','Semana'],['month','Mês']].map((t) => ({
+      label: t[1], on: view === t[0], pick: () => this.setState({ view: t[0] }),
+      bg: view === t[0] ? c.tabBg : 'transparent', col: view === t[0] ? c.tx : c.mut, sh: view === t[0] ? c.tabSh : 'none'
+    }));
+    const titles = {
+      month: ['Novembro 2026', '22 de 29 dias com metas cumpridas'],
+      week: [label(wkDays[0]) + ' – ' + label(wkDays[6]), doneN + ' de ' + scheduled.length + ' hábitos no dia selecionado'],
+      day: [selDate, sel === 30 ? 'Hoje' : 'Histórico do dia']
+    };
+    return {
+      c, ic, go, dark, tabs, cells, wkHead, wkRows, legend,
+      wdays: WL,
+      isMonth: view === 'month', isWeek: view === 'week', showLegend: view !== 'day',
+      periodTitle: titles[view][0], periodSub: titles[view][1],
+      selKicker: view === 'day' ? 'Linha do tempo' : (sel === 30 ? 'Hoje' : 'Dia selecionado'),
+      selTitle: selDate, selBadge: badge,
+      selDone: doneN, selTotal: scheduled.length,
+      selKcal: sel > 30 ? '—' : fmt(kcalN) + ' kcal', selWater: sel > 30 ? '—' : (waterN / 1000).toLocaleString('pt-BR') + ' L',
+      timeline
+    };
+  }
+}
+</script>
+</body>
+</html>

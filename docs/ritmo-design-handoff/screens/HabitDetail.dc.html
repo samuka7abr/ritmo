@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Hábito · Leitura</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div style="width:390px; height:1640px; position:relative; overflow:hidden; box-sizing:border-box; background:{{c.bg}}; color:{{c.tx}}; font-family:Inter, system-ui, sans-serif; font-size:14px">
+
+  <header style="padding:16px 12px 0; display:flex; align-items:center; gap:4px">
+    <a href="{{go.habits}}" aria-label="Voltar" style="width:44px; height:44px; display:flex; align-items:center; justify-content:center; color:{{c.tx}}; border-radius:12px"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg></a>
+    <span style="flex:1; font-size:16px; font-weight:600">Detalhes do hábito</span>
+    <a href="{{go.form}}" aria-label="Editar hábito" style="width:44px; height:44px; display:flex; align-items:center; justify-content:center; color:{{c.tx}}; border-radius:12px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 1 1 3 3L7 19l-4 1 1-4z"></path></svg></a>
+    <a href="{{go.menu}}" aria-label="Mais ações" style="width:44px; height:44px; display:flex; align-items:center; justify-content:center; color:{{c.tx}}; border-radius:12px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M12 5h.01M12 12h.01M12 19h.01"></path></svg></a>
+  </header>
+
+  <section style="margin:12px 20px 0; display:flex; gap:16px; align-items:center">
+    <span style="width:60px; height:60px; border-radius:18px; flex:none; display:flex; align-items:center; justify-content:center; background:{{lc.bg}}; color:{{lc.col}}"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ic.leit}}"></path></svg></span>
+    <div style="display:flex; flex-direction:column; gap:4px; min-width:0">
+      <h1 style="margin:0; font-family:'Space Grotesk', sans-serif; font-size:26px; font-weight:600; letter-spacing:-0.02em">Leitura</h1>
+      <span style="font-size:13px; color:{{c.mut}}">Ler 20 páginas antes de dormir</span>
+    </div>
+  </section>
+  <div style="margin:14px 20px 0; display:flex; flex-wrap:wrap; gap:6px">
+    <span style="font-size:12px; font-weight:600; padding:6px 10px; border-radius:10px; background:{{c.card}}; border:1px solid {{c.line}}">Quantidade · páginas</span>
+    <span style="font-size:12px; font-weight:600; padding:6px 10px; border-radius:10px; background:{{c.card}}; border:1px solid {{c.line}}">Diário · 21:30</span>
+    <span style="font-size:12px; font-weight:600; padding:6px 10px; border-radius:10px; background:{{lc.bg}}; color:{{lc.txt}}">Leitura</span>
+  </div>
+
+  <div style="margin:18px 20px 0; display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:10px">
+    <sc-for list="{{stats}}" as="s" hint-placeholder-count="4">
+      <div style="background:{{c.card}}; border:1px solid {{c.line}}; border-radius:18px; padding:14px; display:flex; flex-direction:column; gap:4px">
+        <span style="font-size:12px; color:{{c.mut}}">{{s.l}}</span>
+        <span style="font-family:'Space Grotesk', sans-serif; font-size:24px; font-weight:600; letter-spacing:-0.02em">{{s.v}}</span>
+        <span style="font-size:12px; color:{{s.dc}}; font-weight:600">{{s.d}}</span>
+      </div>
+    </sc-for>
+  </div>
+
+  <section aria-label="Evolução da meta" style="margin:18px 20px 0; background:{{c.card}}; border:1px solid {{c.line}}; border-radius:22px; padding:16px">
+    <div style="display:flex; align-items:baseline; justify-content:space-between">
+      <h2 style="margin:0; font-size:15px; font-weight:600">Páginas por dia</h2>
+      <span style="font-size:12px; color:{{c.mut}}">Últimos 14 dias</span>
+    </div>
+    <div style="position:relative; height:150px; margin-top:16px" role="img" aria-label="Gráfico de barras de páginas lidas por dia, com linhas de meta mínima de 10 e ideal de 20 páginas">
+      <span style="position:absolute; left:0; right:0; top:{{idealTop}}; border-top:1.5px dashed {{lc.col}}"></span>
+      <span style="position:absolute; right:0; top:{{idealLabelTop}}; font-size:10px; font-weight:700; color:{{lc.txt}}; background:{{c.card}}; padding:0 4px">ideal 20</span>
+      <span style="position:absolute; left:0; right:0; top:{{minTop}}; border-top:1.5px dashed {{c.mut}}"></span>
+      <span style="position:absolute; right:0; top:{{minLabelTop}}; font-size:10px; font-weight:700; color:{{c.mut}}; background:{{c.card}}; padding:0 4px">mín. 10</span>
+      <div style="position:absolute; left:0; right:0; bottom:0; height:150px; display:flex; align-items:flex-end; gap:6px">
+        <sc-for list="{{bars}}" as="b" hint-placeholder-count="14"><span style="flex:1; display:block; height:{{b.h}}; border-radius:6px 6px 3px 3px; background:{{b.bg}}"></span></sc-for>
+      </div>
+    </div>
+    <div style="display:flex; gap:6px; margin-top:8px">
+      <sc-for list="{{bars}}" as="b" hint-placeholder-count="14"><span style="flex:1; text-align:center; font-size:10px; color:{{c.mut}}">{{b.d}}</span></sc-for>
+    </div>
+  </section>
+
+  <section aria-label="Novembro" style="margin:18px 20px 0; background:{{c.card}}; border:1px solid {{c.line}}; border-radius:22px; padding:16px">
+    <div style="display:flex; align-items:baseline; justify-content:space-between; margin-bottom:12px">
+      <h2 style="margin:0; font-size:15px; font-weight:600">Novembro</h2>
+      <span style="font-size:12px; color:{{c.mut}}">27 de 30 dias na meta</span>
+    </div>
+    <div style="display:grid; grid-template-columns:repeat(10, minmax(0, 1fr)); gap:6px">
+      <sc-for list="{{month}}" as="m" hint-placeholder-count="30">
+        <span role="img" aria-label="{{m.aria}}" style="height:28px; border-radius:8px; display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:600; background:{{m.bg}}; color:{{m.tc}}">{{m.n}}</span>
+      </sc-for>
+    </div>
+  </section>
+
+  <section aria-label="Histórico de execução" style="margin:18px 20px 0; background:{{c.card}}; border:1px solid {{c.line}}; border-radius:22px; padding:8px 16px">
+    <h2 style="margin:8px 0 4px; font-size:15px; font-weight:600">Histórico</h2>
+    <sc-for list="{{history}}" as="h" hint-placeholder-count="6">
+      <div style="display:flex; align-items:center; gap:12px; min-height:52px; border-top:1px solid {{c.line}}">
+        <span style="flex:1; display:flex; flex-direction:column; gap:2px"><span style="font-size:14px; font-weight:600">{{h.d}}</span><span style="font-size:12px; color:{{c.mut}}">{{h.t}}</span></span>
+        <span style="font-size:14px; font-weight:600; font-variant-numeric:tabular-nums">{{h.v}}</span>
+        <span style="font-size:11px; font-weight:700; padding:4px 8px; border-radius:8px; background:{{h.bg}}; color:{{h.col}}; width:76px; text-align:center">{{h.s}}</span>
+      </div>
+    </sc-for>
+  </section>
+
+  <section aria-label="Configuração" style="margin:18px 20px 0; background:{{c.card}}; border:1px solid {{c.line}}; border-radius:22px; padding:8px 16px">
+    <h2 style="margin:8px 0 4px; font-size:15px; font-weight:600">Configuração</h2>
+    <sc-for list="{{config}}" as="r" hint-placeholder-count="6">
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:46px; border-top:1px solid {{c.line}}">
+        <span style="font-size:13px; color:{{c.mut}}">{{r.k}}</span><span style="font-size:13px; font-weight:600; text-align:right">{{r.v}}</span>
+      </div>
+    </sc-for>
+  </section>
+
+  <div style="margin:18px 20px 0; display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:8px">
+    <sc-for list="{{actions}}" as="a" hint-placeholder-count="4">
+      <a href="{{a.href}}" style="min-height:64px; border-radius:16px; background:{{c.card}}; border:1px solid {{c.line}}; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; text-decoration:none; color:{{c.tx}}; font-size:12px; font-weight:600">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{a.icon}}"></path></svg>{{a.l}}</a>
+    </sc-for>
+  </div>
+  <a href="{{go.del}}" style="margin:10px 20px 0; height:48px; border-radius:14px; display:flex; align-items:center; justify-content:center; gap:8px; text-decoration:none; color:{{c.bad}}; font-size:14px; font-weight:600; border:1px solid {{c.badS}}">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"></path></svg>Excluir hábito</a>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dark":{"editor":"boolean","default":false},"$preview":{"width":390,"height":1640}}'>
+class Component extends DCLogic {
+  theme(d) {
+    return d ? {
+      bg:'#0D0F0E', card:'#161917', card2:'#1F2321', line:'#272C29', tx:'#EDEFEC', mut:'#9BA39E', acc:'#3DD68C', accS:'#3DD68C24', warn:'#F2B84B', warnS:'#F2B84B29', bad:'#FF7B6E', badS:'#FF7B6E40', leit:'#B79CFF', leitT:'#C9B6FF'
+    } : {
+      bg:'#F5F6F3', card:'#FFFFFF', card2:'#EEF0EC', line:'#E3E6E1', tx:'#121613', mut:'#5C635E', acc:'#0B7A53', accS:'#0B7A531A', warn:'#A35F00', warnS:'#F5A62333', bad:'#C2372C', badS:'#C2372C40', leit:'#7C4DE0', leitT:'#6236C4'
+    };
+  }
+  renderVals() {
+    const dark = this.props.dark ?? false;
+    const c = this.theme(dark);
+    const sfx = dark ? 'Dark' : '';
+    const f = (n) => n + sfx + '.dc.html';
+    const go = { habits: f('Habits'), form: f('HabitForm'), menu: f('HabitMenu'), del: f('ConfirmDelete') };
+    const lc = { col: c.leit, txt: c.leitT, bg: c.leit + (dark ? '26' : '1A') };
+    const ic = { leit: 'M4 4.5A2.5 2.5 0 0 1 6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5zM4 19.5A2.5 2.5 0 0 1 6.5 17H20' };
+    const pages = [22,12,25,20,8,21,30,20,24,20,22,24,20,20];
+    const maxV = 32, H = 150;
+    const bars = pages.map((v, i) => ({
+      h: Math.round(v / maxV * H) + 'px', d: 17 + i,
+      bg: v >= 20 ? c.leit : v >= 10 ? c.leit + '66' : c.bad
+    }));
+    const top = (v) => Math.round(H - v / maxV * H) + 'px';
+    const month = [];
+    const miss = { 4: 1, 9: 1, 21: 1 }, part = { 2: 1, 14: 1, 18: 1 };
+    for (let d = 1; d <= 30; d++) {
+      const s = miss[d] ? 'miss' : part[d] ? 'part' : 'done';
+      month.push({
+        n: d, aria: d + ' de novembro: ' + ({ done:'meta ideal', part:'meta mínima', miss:'não cumprido' })[s],
+        bg: s === 'done' ? c.leit : s === 'part' ? c.leit + '55' : c.card2,
+        tc: s === 'done' ? (dark ? '#14101F' : '#FFFFFF') : s === 'part' ? c.tx : c.mut
+      });
+    }
+    const st = (s) => ({ done:{ s:'Ideal', bg:c.accS, col:c.acc }, part:{ s:'Mínima', bg:c.warnS, col:c.warn }, miss:{ s:'Não cumprido', bg:c.badS, col:c.bad } })[s];
+    const history = [
+      ['Hoje, 30 nov','Registrado às 21:48','20 págs','done'],
+      ['Domingo, 29 nov','Registrado às 22:10','20 págs','done'],
+      ['Sábado, 28 nov','Registrado às 21:35','24 págs','done'],
+      ['Sexta, 27 nov','Registrado às 23:02','22 págs','done'],
+      ['Sábado, 21 nov','Registrado às 23:40','8 págs','miss'],
+      ['Quarta, 18 nov','Registrado às 21:30','12 págs','part']
+    ].map((h) => Object.assign({ d: h[0], t: h[1], v: h[2] }, st(h[3])));
+    return {
+      c, go, lc, ic, bars, month, history,
+      idealTop: top(20), idealLabelTop: (H - 20 / maxV * H - 16) + 'px',
+      minTop: top(10), minLabelTop: (H - 10 / maxV * H - 16) + 'px',
+      stats: [
+        { l:'Taxa de conclusão', v:'87%', d:'+5 p.p. vs outubro', dc:c.acc },
+        { l:'Sequência atual', v:'9 dias', d:'Recorde: 41 dias', dc:c.mut },
+        { l:'Total lido', v:'1.240 págs', d:'Desde 12 mar 2026', dc:c.mut },
+        { l:'Média diária', v:'21,4 págs', d:'Acima da meta ideal', dc:c.acc }
+      ],
+      config: [
+        { k:'Frequência', v:'Diária · todos os dias' },
+        { k:'Horário', v:'21:30' },
+        { k:'Lembrete local', v:'21:00 · 30 min antes' },
+        { k:'Meta mínima / ideal', v:'10 / 20 páginas' },
+        { k:'Dependência', v:'Após Estudos · Inglês' },
+        { k:'Período', v:'12 mar 2026 · sem término' }
+      ],
+      actions: [
+        { l:'Editar', href: go.form, icon:'M12 20h9M16.5 3.5a2.1 2.1 0 1 1 3 3L7 19l-4 1 1-4z' },
+        { l:'Duplicar', href: go.form, icon:'M8 8h12v12H8zM16 8V4H4v12h4' },
+        { l:'Pausar', href: go.habits, icon:'M8 5v14M16 5v14' },
+        { l:'Arquivar', href: go.habits, icon:'M3 4h18v4H3zM5 8v12h14V8M10 12h4' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

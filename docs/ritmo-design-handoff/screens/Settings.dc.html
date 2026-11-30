@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Configurações</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div style="width:390px; height:1320px; position:relative; overflow:hidden; box-sizing:border-box; background:{{c.bg}}; color:{{c.tx}}; font-family:Inter, system-ui, sans-serif; font-size:14px">
+
+  <header style="padding:16px 12px 0; display:flex; align-items:center; gap:4px">
+    <a href="{{go.back}}" aria-label="Voltar" style="width:44px; height:44px; display:flex; align-items:center; justify-content:center; color:{{c.tx}}; border-radius:12px"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg></a>
+    <h1 style="margin:0; font-family:'Space Grotesk', sans-serif; font-size:22px; font-weight:600; letter-spacing:-0.01em">Configurações</h1>
+  </header>
+
+  <h2 style="margin:20px 20px 8px; font-size:12px; font-weight:700; color:{{c.mut}}; text-transform:uppercase; letter-spacing:0.08em">Aparência</h2>
+  <div role="radiogroup" aria-label="Tema" style="margin:0 20px; display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:8px">
+    <sc-for list="{{themes}}" as="t" hint-placeholder-count="3">
+      <a href="{{t.href}}" role="radio" aria-checked="{{t.on}}" onClick="{{t.pick}}" style="box-sizing:border-box; padding:10px; border-radius:18px; background:{{c.card}}; border:2px solid {{t.bd}}; text-decoration:none; color:{{c.tx}}; display:flex; flex-direction:column; gap:8px; align-items:center">
+        <span style="display:block; width:100%; height:62px; border-radius:10px; background:{{t.pv1}}; position:relative; overflow:hidden">
+          <span style="position:absolute; left:8px; top:8px; width:40%; height:6px; border-radius:3px; background:{{t.pv3}}"></span>
+          <span style="position:absolute; left:8px; right:8px; top:20px; height:16px; border-radius:5px; background:{{t.pv2}}"></span>
+          <span style="position:absolute; left:8px; right:8px; top:40px; height:16px; border-radius:5px; background:{{t.pv2}}"></span>
+          <span style="position:absolute; right:12px; top:24px; width:8px; height:8px; border-radius:50%; background:{{t.pv4}}"></span>
+        </span>
+        <span style="font-size:13px; font-weight:600">{{t.label}}</span>
+      </a>
+    </sc-for>
+  </div>
+
+  <sc-for list="{{groups}}" as="g" hint-placeholder-count="4">
+    <div>
+      <h2 style="margin:24px 20px 8px; font-size:12px; font-weight:700; color:{{c.mut}}; text-transform:uppercase; letter-spacing:0.08em">{{g.title}}</h2>
+      <div style="margin:0 20px; background:{{c.card}}; border:1px solid {{c.line}}; border-radius:20px; padding:0 16px">
+        <sc-for list="{{g.rows}}" as="r" hint-placeholder-count="4">
+          <div style="display:flex; align-items:center; gap:12px; min-height:58px; border-top:1px solid {{r.bt}}">
+            <span style="flex:1; min-width:0; display:flex; flex-direction:column; gap:2px">
+              <span style="font-size:14px; font-weight:600; color:{{r.tc}}">{{r.l}}</span>
+              <sc-if value="{{r.hasSub}}" hint-placeholder-val="{{ false }}"><span style="font-size:12px; color:{{c.mut}}">{{r.sub}}</span></sc-if>
+            </span>
+            <sc-if value="{{r.isToggle}}" hint-placeholder-val="{{ false }}">
+              <button type="button" role="switch" aria-checked="{{r.on}}" aria-label="{{r.l}}" onClick="{{r.flip}}" style="box-sizing:border-box; width:52px; height:32px; flex:none; border-radius:16px; border:0; padding:3px; background:{{r.trk}}; display:flex; justify-content:{{r.jc}}; cursor:pointer">
+                <span style="display:block; width:26px; height:26px; border-radius:50%; background:{{r.knob}}; box-shadow:0 1px 3px rgba(0,0,0,.2)"></span>
+              </button>
+            </sc-if>
+            <sc-if value="{{r.isSeg}}" hint-placeholder-val="{{ false }}">
+              <span style="display:flex; gap:2px; padding:3px; border-radius:12px; background:{{c.card2}}">
+                <sc-for list="{{r.opts}}" as="o" hint-placeholder-count="2">
+                  <button type="button" aria-pressed="{{o.on}}" onClick="{{o.pick}}" style="min-width:48px; height:34px; padding:0 10px; border:0; border-radius:9px; background:{{o.bg}}; color:{{o.col}}; box-shadow:{{o.sh}}; font:inherit; font-size:12px; font-weight:700; cursor:pointer">{{o.l}}</button>
+                </sc-for>
+              </span>
+            </sc-if>
+            <sc-if value="{{r.isLink}}" hint-placeholder-val="{{ false }}">
+              <span style="display:flex; align-items:center; gap:6px; font-size:13px; color:{{c.mut}}">{{r.val}}<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg></span>
+            </sc-if>
+          </div>
+        </sc-for>
+      </div>
+    </div>
+  </sc-for>
+
+  <h2 style="margin:24px 20px 8px; font-size:12px; font-weight:700; color:{{c.mut}}; text-transform:uppercase; letter-spacing:0.08em">Dados locais</h2>
+  <div style="margin:0 20px; background:{{c.card}}; border:1px solid {{c.line}}; border-radius:20px; padding:16px; display:flex; flex-direction:column; gap:12px">
+    <div style="display:flex; align-items:center; gap:12px">
+      <span style="width:40px; height:40px; border-radius:12px; display:flex; align-items:center; justify-content:center; background:{{c.accS}}; color:{{c.acc}}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 8c4.4 0 8-1.3 8-3s-3.6-3-8-3-8 1.3-8 3 3.6 3 8 3zM4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"></path></svg></span>
+      <span style="flex:1; display:flex; flex-direction:column; gap:2px"><span style="font-size:14px; font-weight:600">4,2 MB neste dispositivo</span><span style="font-size:12px; color:{{c.mut}}">1.284 registros · último backup em 21 nov</span></span>
+    </div>
+    <div style="display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:8px">
+      <button type="button" style="height:44px; border-radius:12px; border:1px solid {{c.line}}; background:{{c.card2}}; color:{{c.tx}}; font:inherit; font-size:13px; font-weight:600; display:flex; align-items:center; justify-content:center; gap:8px; cursor:pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"></path></svg>Exportar backup</button>
+      <button type="button" style="height:44px; border-radius:12px; border:1px solid {{c.line}}; background:{{c.card2}}; color:{{c.tx}}; font:inherit; font-size:13px; font-weight:600; display:flex; align-items:center; justify-content:center; gap:8px; cursor:pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21V9M7 14l5-5 5 5M5 3h14"></path></svg>Importar backup</button>
+    </div>
+    <button type="button" style="height:44px; border-radius:12px; border:1px solid {{c.badS}}; background:transparent; color:{{c.bad}}; font:inherit; font-size:13px; font-weight:600; cursor:pointer">Apagar todos os dados</button>
+  </div>
+
+  <p style="margin:20px 20px 0; text-align:center; font-size:12px; color:{{c.mut}}; line-height:1.5">Ritmo 1.0.0 · 100% offline<br>Seus dados ficam apenas neste aparelho.</p>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dark":{"editor":"boolean","default":false},"$preview":{"width":390,"height":1320}}'>
+class Component extends DCLogic {
+  state = { t: { lemb: true, resumo: true, risco: true, dnd: true, vib: true, som: false, conf: false }, u: { agua: 'ml', energia: 'kcal', peso: 'kg', hora: '24h' }, sys: false };
+  theme(d) {
+    return d ? {
+      bg:'#0D0F0E', card:'#161917', card2:'#1F2321', line:'#272C29', tx:'#EDEFEC', mut:'#9BA39E', acc:'#3DD68C', accS:'#3DD68C24', onAcc:'#06140D', bad:'#FF7B6E', badS:'#FF7B6E40', tabBg:'#2F3431', tabSh:'none', off:'#3A403C', knobOff:'#9BA39E'
+    } : {
+      bg:'#F5F6F3', card:'#FFFFFF', card2:'#EEF0EC', line:'#E3E6E1', tx:'#121613', mut:'#5C635E', acc:'#0B7A53', accS:'#0B7A531A', onAcc:'#FFFFFF', bad:'#C2372C', badS:'#C2372C40', tabBg:'#FFFFFF', tabSh:'0 1px 3px rgba(18,22,19,.1)', off:'#D5D9D3', knobOff:'#FFFFFF'
+    };
+  }
+  renderVals() {
+    const dark = this.props.dark ?? false;
+    const c = this.theme(dark);
+    const sfx = dark ? 'Dark' : '';
+    const go = { back: dark ? 'DashboardDark.dc.html' : 'Main.dc.html' };
+    const st = this.state;
+    const sel = st.sys ? 'sys' : (dark ? 'dark' : 'light');
+    const themes = [
+      { id:'light', label:'Claro', href:'Settings.dc.html', pv1:'#F5F6F3', pv2:'#FFFFFF', pv3:'#121613', pv4:'#0B7A53' },
+      { id:'dark', label:'Escuro', href:'SettingsDark.dc.html', pv1:'#0D0F0E', pv2:'#1F2321', pv3:'#EDEFEC', pv4:'#3DD68C' },
+      { id:'sys', label:'Sistema', href:'#', pv1:'linear-gradient(90deg, #F5F6F3 50%, #0D0F0E 50%)', pv2:'linear-gradient(90deg, #FFFFFF 50%, #1F2321 50%)', pv3:'#7A817C', pv4:'#3DD68C' }
+    ].map((t) => ({ label:t.label, href:t.href, pv1:t.pv1, pv2:t.pv2, pv3:t.pv3, pv4:t.pv4, on: sel === t.id, bd: sel === t.id ? c.acc : c.line,
+      pick: () => this.setState({ sys: t.id === 'sys' }) }));
+    const tog = (id, l, sub) => {
+      const on = !!st.t[id];
+      return { l, sub: sub || '', hasSub: !!sub, isToggle: true, on, trk: on ? c.acc : c.off, knob: on ? c.onAcc : c.knobOff, jc: on ? 'flex-end' : 'flex-start', tc: c.tx,
+        flip: () => this.setState({ t: Object.assign({}, this.state.t, { [id]: !this.state.t[id] }) }) };
+    };
+    const seg = (id, l, opts, sub) => ({ l, sub: sub || '', hasSub: !!sub, isSeg: true, tc: c.tx,
+      opts: opts.map((o) => { const on = st.u[id] === o; return { l: o, on, bg: on ? c.tabBg : 'transparent', col: on ? c.tx : c.mut, sh: on ? c.tabSh : 'none',
+        pick: () => this.setState({ u: Object.assign({}, this.state.u, { [id]: o }) }) }; }) });
+    const link = (l, val, sub) => ({ l, val, sub: sub || '', hasSub: !!sub, isLink: true, tc: c.tx });
+    const groups = [
+      { title:'Notificações locais', rows:[
+        tog('lemb','Lembretes de hábitos','Usa o horário definido em cada hábito'),
+        tog('resumo','Resumo do dia','Todos os dias às 21:00'),
+        tog('risco','Sequência em risco','Avisa às 20:00 se houver pendências'),
+        tog('dnd','Não perturbe','22:00 – 07:00')
+      ]},
+      { title:'Unidades de medida', rows:[
+        seg('agua','Água',['ml','oz']), seg('energia','Energia',['kcal','kJ']), seg('peso','Peso',['kg','lb']), seg('hora','Formato de hora',['24h','12h'])
+      ]},
+      { title:'Preferências gerais', rows:[
+        link('Primeiro dia da semana','Domingo'),
+        link('Tela inicial','Dashboard'),
+        tog('vib','Vibração ao concluir'),
+        tog('som','Sons de conclusão'),
+        tog('conf','Confirmar ao desmarcar','Evita desfazer registros por engano')
+      ]}
+    ].map((g) => ({ title: g.title, rows: g.rows.map((r, i) => Object.assign(r, { bt: i === 0 ? 'transparent' : c.line, isToggle: !!r.isToggle, isSeg: !!r.isSeg, isLink: !!r.isLink })) }));
+    return { c, go, dark, themes, groups };
+  }
+}
+</script>
+</body>
+</html>

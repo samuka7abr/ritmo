@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Navegação inferior</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<nav aria-label="Navegação principal" style="width:390px; height:88px; box-sizing:border-box; background:{{c.card}}; border-top:1px solid {{c.line}}; color:{{c.mut}}; font-family:Inter, system-ui, sans-serif; display:grid; grid-template-columns:repeat(5, minmax(0, 1fr)); align-items:start; padding:8px 6px 0">
+  <sc-for list="{{left}}" as="it" hint-placeholder-count="2">
+    <a href="{{it.href}}" aria-current="{{it.cur}}" style="display:flex; flex-direction:column; align-items:center; gap:4px; min-height:56px; text-decoration:none; color:{{it.col}}">
+      <span style="width:56px; height:32px; border-radius:16px; display:flex; align-items:center; justify-content:center; background:{{it.pill}}">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="{{it.sw}}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{it.icon}}"></path></svg>
+      </span>
+      <span style="font-size:11px; font-weight:{{it.fw}}; letter-spacing:0.01em">{{it.label}}</span>
+    </a>
+  </sc-for>
+  <div style="display:flex; justify-content:center">
+    <a href="{{plusHref}}" aria-label="Criar hábito ou registrar atividade" style="box-sizing:border-box; width:64px; height:64px; margin-top:-30px; border-radius:22px; border:4px solid {{c.bg}}; background:{{c.acc}}; color:{{c.onAcc}}; display:flex; align-items:center; justify-content:center; box-shadow:{{c.fab}}">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>
+    </a>
+  </div>
+  <sc-for list="{{right}}" as="it" hint-placeholder-count="2">
+    <a href="{{it.href}}" aria-current="{{it.cur}}" style="display:flex; flex-direction:column; align-items:center; gap:4px; min-height:56px; text-decoration:none; color:{{it.col}}">
+      <span style="width:56px; height:32px; border-radius:16px; display:flex; align-items:center; justify-content:center; background:{{it.pill}}">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="{{it.sw}}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{it.icon}}"></path></svg>
+      </span>
+      <span style="font-size:11px; font-weight:{{it.fw}}; letter-spacing:0.01em">{{it.label}}</span>
+    </a>
+  </sc-for>
+</nav>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"active":{"editor":"enum","options":["dashboard","calendar","habits","analytics","none"],"default":"dashboard"},"dark":{"editor":"boolean","default":false},"$preview":{"width":390,"height":88}}'>
+class Component extends DCLogic {
+  theme(d) {
+    return d ? {
+      bg:'#0D0F0E', card:'#161917', line:'#272C29', tx:'#EDEFEC', mut:'#9BA39E', acc:'#3DD68C', accS:'#3DD68C24', onAcc:'#06140D', fab:'0 6px 18px rgba(61,214,140,.22)'
+    } : {
+      bg:'#F5F6F3', card:'#FFFFFF', line:'#E3E6E1', tx:'#121613', mut:'#5C635E', acc:'#0B7A53', accS:'#0B7A531A', onAcc:'#FFFFFF', fab:'0 6px 18px rgba(11,122,83,.28)'
+    };
+  }
+  renderVals() {
+    const d = this.props.dark ?? false;
+    const active = this.props.active ?? 'dashboard';
+    const c = this.theme(d);
+    const sfx = d ? 'Dark' : '';
+    const file = (n) => (n === 'Main' && d ? 'Dashboard' : n) + (n === 'Main' && d ? 'Dark' : (n === 'Main' ? '' : sfx)) + '.dc.html';
+    const mk = (id, label, icon, f) => {
+      const on = id === active;
+      return { label, icon, href: file(f), cur: on ? 'page' : undefined, col: on ? c.acc : c.mut, pill: on ? c.accS : 'transparent', fw: on ? 700 : 500, sw: on ? 2.2 : 1.8 };
+    };
+    return {
+      c,
+      plusHref: file('CreateSheet'),
+      left: [
+        mk('dashboard', 'Início', 'M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z', 'Main'),
+        mk('calendar', 'Calendário', 'M8 2v4M16 2v4M3 9h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z', 'Calendar')
+      ],
+      right: [
+        mk('habits', 'Hábitos', 'M3 6l1.5 1.5L7 5M3 12l1.5 1.5L7 11M3 18l1.5 1.5L7 17M11 6h10M11 12h10M11 18h10', 'Habits'),
+        mk('analytics', 'Analytics', 'M3 3v18h18M8 16v-5M13 16V8M18 16v-3', 'Analytics')
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Ritmo · Símbolo</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>body{margin:0}</style>
+</helmet>
+<div style="width:{{size}}px; height:{{size}}px; flex:none">
+  <svg width="{{size}}" height="{{size}}" viewBox="0 0 100 100" role="img" aria-label="Ritmo">
+    <path d="M83.48 44.1A34 34 0 1 1 55.9 16.52" fill="none" stroke="{{ring}}" stroke-width="{{stroke}}" stroke-linecap="round"></path>
+    <circle cx="74.04" cy="25.96" r="{{dotR}}" fill="{{dot}}"></circle>
+  </svg>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"size":{"editor":"int","default":200,"min":12,"max":1200},"ring":{"editor":"color","default":"#121613"},"dot":{"editor":"color","default":"#0B7A53"},"weight":{"editor":"enum","options":["regular","bold"],"default":"regular"},"$preview":{"width":200,"height":200}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const bold = (this.props.weight ?? 'regular') === 'bold';
+    return {
+      size: this.props.size ?? 200,
+      ring: this.props.ring ?? '#121613',
+      dot: this.props.dot ?? '#0B7A53',
+      stroke: bold ? 16 : 14,
+      dotR: bold ? 9 : 8
+    };
+  }
+}
+</script>
+</body>
+</html>

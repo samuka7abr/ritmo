@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Novo hábito</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div style="width:390px; height:2460px; position:relative; overflow:hidden; box-sizing:border-box; background:{{c.bg}}; color:{{c.tx}}; font-family:Inter, system-ui, sans-serif; font-size:14px">
+
+  <header style="padding:16px 12px 8px; display:flex; align-items:center; gap:4px">
+    <a href="{{go.back}}" aria-label="Fechar sem salvar" style="width:44px; height:44px; display:flex; align-items:center; justify-content:center; color:{{c.tx}}; border-radius:12px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg></a>
+    <div style="flex:1; display:flex; flex-direction:column">
+      <h1 style="margin:0; font-size:17px; font-weight:600">Novo hábito</h1>
+      <span style="font-size:12px; color:{{c.mut}}">Tipo: {{catName}}</span>
+    </div>
+    <a href="{{go.done}}" style="height:40px; padding:0 14px; border-radius:12px; display:flex; align-items:center; text-decoration:none; color:{{c.acc}}; font-size:14px; font-weight:700">Salvar</a>
+  </header>
+
+  <section style="margin:8px 20px 0; display:flex; gap:14px; align-items:center">
+    <span style="width:64px; height:64px; border-radius:20px; flex:none; display:flex; align-items:center; justify-content:center; background:{{selCol.bg}}; color:{{selCol.c}}"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{selIcon}}"></path></svg></span>
+    <div style="flex:1; display:flex; flex-direction:column; gap:6px">
+      <label for="nome" style="font-size:12px; font-weight:600; color:{{c.mut}}">Nome</label>
+      <input id="nome" type="text" value="Upper Body" style="height:46px; box-sizing:border-box; padding:0 14px; border-radius:14px; border:1.5px solid {{c.acc}}; background:{{c.card}}; color:{{c.tx}}; font:inherit; font-size:16px; font-weight:600; outline:none">
+    </div>
+  </section>
+  <div style="margin:14px 20px 0; display:flex; flex-direction:column; gap:6px">
+    <label for="desc" style="font-size:12px; font-weight:600; color:{{c.mut}}">Descrição <span style="font-weight:500">(opcional)</span></label>
+    <textarea id="desc" rows="2" style="box-sizing:border-box; padding:12px 14px; border-radius:14px; border:1px solid {{c.line}}; background:{{c.card}}; color:{{c.tx}}; font:inherit; font-size:14px; resize:none; outline:none">Peito, costas e ombros. Descanso de 90 s entre séries.</textarea>
+  </div>
+
+  <h2 style="margin:24px 20px 10px; font-size:12px; font-weight:700; color:{{c.mut}}; text-transform:uppercase; letter-spacing:0.08em">Ícone e cor</h2>
+  <div style="margin:0 20px; background:{{c.card}}; border:1px solid {{c.line}}; border-radius:20px; padding:14px; display:flex; flex-direction:column; gap:14px">
+    <div role="radiogroup" aria-label="Ícone" style="display:grid; grid-template-columns:repeat(6, minmax(0, 1fr)); gap:6px">
+      <sc-for list="{{iconOpts}}" as="o" hint-placeholder-count="6">
+        <button type="button" role="radio" aria-checked="{{o.on}}" aria-label="{{o.l}}" onClick="{{o.pick}}" style="height:44px; border-radius:12px; border:1.5px solid {{o.bd}}; background:{{o.bg}}; color:{{o.col}}; display:flex; align-items:center; justify-content:center; cursor:pointer; padding:0"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{o.icon}}"></path></svg></button>
+      </sc-for>
+    </div>
+    <div role="radiogroup" aria-label="Cor" style="display:flex; justify-content:space-between">
+      <sc-for list="{{colorOpts}}" as="o" hint-placeholder-count="8">
+        <button type="button" role="radio" aria-checked="{{o.on}}" aria-label="{{o.l}}" onClick="{{o.pick}}" style="box-sizing:border-box; width:36px; height:36px; border-radius:50%; border:3px solid {{o.ring}}; background:{{o.c}}; cursor:pointer; padding:0; outline:{{o.ol}}; outline-offset:1px"></button>
+      </sc-for>
+    </div>
+  </div>
+
+  <h2 style="margin:24px 20px 10px; font-size:12px; font-weight:700; color:{{c.mut}}; text-transform:uppercase; letter-spacing:0.08em">Categoria</h2>
+  <div style="margin:0 20px; display:flex; flex-wrap:wrap; gap:8px">
+    <sc-for list="{{cats}}" as="o" hint-placeholder-count="7">
+      <button type="button" aria-pressed="{{o.on}}" onClick="{{o.pick}}" style="height:36px; padding:0 14px; border-radius:18px; border:1px solid {{o.bd}}; background:{{o.bg}}; color:{{o.col}}; font:inherit; font-size:13px; font-weight:600; cursor:pointer">{{o.l}}</button>
+    </sc-for>
+  </div>
+
+  <h2 style="margin:24px 20px 10px; font-size:12px; font-weight:700; color:{{c.mut}}; text-transform:uppercase; letter-spacing:0.08em">Acompanhamento</h2>
+  <div role="radiogroup" aria-label="Mecanismo de acompanhamento" style="margin:0 20px; display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:8px">
+    <sc-for list="{{mechs}}" as="m" hint-placeholder-count="5">
+      <button type="button" role="radio" aria-checked="{{m.on}}" onClick="{{m.pick}}" style="box-sizing:border-box; min-height:64px; padding:12px; border-radius:16px; border:1.5px solid {{m.bd}}; background:{{m.bg}}; color:{{c.tx}}; font:inherit; text-align:left; display:flex; align-items:center; gap:10px; cursor:pointer; grid-column:{{m.span}}">
+        <span style="width:32px; height:32px; border-radius:10px; flex:none; display:flex; align-items:center; justify-content:center; background:{{m.ibg}}; color:{{m.icol}}"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{m.icon}}"></path></svg></span>
+        <span style="display:flex; flex-direction:column; gap:2px"><span style="font-size:13px; font-weight:700">{{m.l}}</span><span style="font-size:11px; color:{{c.mut}}">{{m.d}}</span></span>
+      </button>
+    </sc-for>
+  </div>
+
+  <sc-if value="{{isSub}}" hint-placeholder-val="{{ true }}">
+    <div style="margin:12px 20px 0; background:{{c.card}}; border:1px solid {{c.line}}; border-radius:20px; padding:6px 14px 14px">
+      <div style="display:flex; align-items:center; justify-content:space-between; min-height:44px">
+        <span style="font-size:14px; font-weight:600">Subtarefas · {{subCount}} exercícios</span>
+        <span style="font-size:12px; color:{{c.mut}}">Arraste para ordenar</span>
+      </div>
+      <sc-for list="{{subs}}" as="s" hint-placeholder-count="5">
+        <div style="display:flex; align-items:center; gap:10px; min-height:54px; border-top:1px solid {{c.line}}">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="{{c.mut}}" aria-hidden="true"><path d="M9 5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zm6 0a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zM9 10.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zm6 0a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zM9 16a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zm6 0a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3z"></path></svg>
+          <span style="width:24px; height:24px; border-radius:8px; flex:none; display:flex; align-items:center; justify-content:center; background:{{c.card2}}; font-size:11px; font-weight:700; color:{{c.mut}}">{{s.i}}</span>
+          <span style="flex:1; display:flex; flex-direction:column; gap:1px"><span style="font-size:14px; font-weight:600">{{s.n}}</span><span style="font-size:12px; color:{{c.mut}}">{{s.d}}</span></span>
+          <button type="button" aria-label="Remover {{s.n}}" onClick="{{s.rm}}" style="width:40px; height:40px; border:0; border-radius:10px; background:transparent; color:{{c.mut}}; display:flex; align-items:center; justify-content:center; cursor:pointer; padding:0"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg></button>
+        </div>
+      </sc-for>
+      <button type="button" onClick="{{addSub}}" style="width:100%; height:46px; margin-top:6px; border-radius:14px; border:1.5px dashed {{c.line}}; background:transparent; color:{{c.acc}}; font:inherit; font-size:13px; font-weight:700; display:flex; align-items:center; justify-content:center; gap:6px; cursor:pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>Adicionar exercício</button>
+      <div style="display:flex; align-items:center; gap:12px; margin-top:12px">
+        <span style="flex:1; display:flex; flex-direction:column; gap:2px"><span style="font-size:13px; font-weight:600">Concluir automaticamente</span><span style="font-size:12px; color:{{c.mut}}">Ao marcar todas as subtarefas. A conclusão manual continua disponível.</span></span>
+        <button type="button" role="switch" aria-checked="{{autoOn}}" aria-label="Concluir automaticamente" onClick="{{flipAuto}}" style="box-sizing:border-box; width:52px; height:32px; flex:none; border-radius:16px; border:0; padding:3px; background:{{autoTrk}}; display:flex; justify-content:{{autoJc}}; cursor:pointer"><span style="display:block; width:26px; height:26px; border-radius:50%; background:{{autoKnob}}"></span></button>
+      </div>
+    </div>
+  </sc-if>
+  <sc-if value="{{isQty}}" hint-placeholder-val="{{ false }}">
+    <div style="margin:12px 20px 0; background:{{c.card}}; border:1px solid {{c.line}}; border-radius:20px; padding:14px; display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:10px">
+      <div style="display:flex; flex-direction:column; gap:6px"><label for="alvo" style="font-size:12px; font-weight:600; color:{{c.mut}}">Valor por registro</label><input id="alvo" type="text" value="{{qtyStep}}" style="height:44px; box-sizing:border-box; padding:0 12px; border-radius:12px; border:1px solid {{c.line}}; background:{{c.card2}}; color:{{c.tx}}; font:inherit; font-weight:600; outline:none"></div>
+      <div style="display:flex; flex-direction:column; gap:6px"><label for="un" style="font-size:12px; font-weight:600; color:{{c.mut}}">Unidade</label><input id="un" type="text" value="{{qtyUnit}}" style="height:44px; box-sizing:border-box; padding:0 12px; border-radius:12px; border:1px solid {{c.line}}; background:{{c.card2}}; color:{{c.tx}}; font:inherit; font-weight:600; outline:none"></div>
+    </div>
+  </sc-if>
+
+  <h2 style="margin:24px 20px 10px; font-size:12px; font-weight:700; color:{{c.mut}}; text-transform:uppercase; letter-spacing:0.08em">Metas</h2>
+  <div style="margin:0 20px; display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:10px">
+    <div style="background:{{c.card}}; border:1px solid {{c.line}}; border-radius:18px; padding:14px; display:flex; flex-direction:column; gap:8px">
+      <label for="min" style="font-size:12px; font-weight:600; color:{{c.mut}}">Meta mínima</label>
+      <input id="min" type="text" value="{{goalMin}}" style="height:44px; box-sizing:border-box; padding:0 12px; border-radius:12px; border:1px solid {{c.line}}; background:{{c.card2}}; color:{{c.tx}}; font:inherit; font-size:15px; font-weight:700; outline:none">
+      <span style="font-size:11px; color:{{c.mut}}">Mantém a sequência</span>
+    </div>
+    <div style="background:{{c.card}}; border:1px solid {{c.line}}; border-radius:18px; padding:14px; display:flex; flex-direction:column; gap:8px">
+      <label for="ideal" style="font-size:12px; font-weight:600; color:{{c.mut}}">Meta ideal</label>
+      <input id="ideal" type="text" value="{{goalIdeal}}" style="height:44px; box-sizing:border-box; padding:0 12px; border-radius:12px; border:1px solid {{c.line}}; background:{{c.card2}}; color:{{c.tx}}; font:inherit; font-size:15px; font-weight:700; outline:none">
+      <span style="font-size:11px; color:{{c.mut}}">Conta como dia perfeito</span>
+    </div>
+  </div>
+
+  <h2 style="margin:24px 20px 10px; font-size:12px; font-weight:700; color:{{c.mut}}; text-transform:uppercase; letter-spacing:0.08em">Recorrência</h2>
+  <div style="margin:0 20px; background:{{c.card}}; border:1px solid {{c.line}}; border-radius:20px; padding:14px; display:flex; flex-direction:column; gap:14px">
+    <div role="radiogroup" aria-label="Frequência" style="display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:4px; padding:4px; border-radius:14px; background:{{c.card2}}">
+      <sc-for list="{{freqs}}" as="o" hint-placeholder-count="3">
+        <button type="button" role="radio" aria-checked="{{o.on}}" onClick="{{o.pick}}" style="height:38px; border:0; border-radius:10px; background:{{o.bg}}; color:{{o.col}}; box-shadow:{{o.sh}}; font:inherit; font-size:13px; font-weight:600; cursor:pointer">{{o.l}}</button>
+      </sc-for>
+    </div>
+    <sc-if value="{{showDays}}" hint-placeholder-val="{{ true }}">
+      <div style="display:flex; flex-direction:column; gap:8px">
+        <span style="font-size:12px; font-weight:600; color:{{c.mut}}">Dias da semana</span>
+        <div style="display:flex; justify-content:space-between">
+          <sc-for list="{{days}}" as="d" hint-placeholder-count="7">
+            <button type="button" aria-pressed="{{d.on}}" aria-label="{{d.full}}" onClick="{{d.pick}}" style="box-sizing:border-box; width:42px; height:42px; border-radius:50%; border:1.5px solid {{d.bd}}; background:{{d.bg}}; color:{{d.col}}; font:inherit; font-size:13px; font-weight:700; cursor:pointer; padding:0">{{d.l}}</button>
+          </sc-for>
+        </div>
+      </div>
+    </sc-if>
+    <sc-if value="{{isMonthly}}" hint-placeholder-val="{{ false }}">
+      <div style="display:flex; flex-direction:column; gap:8px">
+        <span style="font-size:12px; font-weight:600; color:{{c.mut}}">Dias do mês</span>
+        <div style="display:flex; gap:6px; flex-wrap:wrap"><span style="padding:8px 12px; border-radius:10px; background:{{c.tx}}; color:{{c.bg}}; font-size:13px; font-weight:700">Dia 1</span><span style="padding:8px 12px; border-radius:10px; background:{{c.tx}}; color:{{c.bg}}; font-size:13px; font-weight:700">Dia 15</span><span style="padding:8px 12px; border-radius:10px; border:1px dashed {{c.line}}; color:{{c.mut}}; font-size:13px; font-weight:600">+ dia</span></div>
+      </div>
+    </sc-if>
+    <div style="display:flex; align-items:center; justify-content:space-between; min-height:44px; border-top:1px solid {{c.line}}; padding-top:8px">
+      <span style="display:flex; align-items:center; gap:10px; font-size:14px; font-weight:600"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="{{c.mut}}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 6v6l4 2"></path></svg>Horário</span>
+      <span style="font-size:14px; font-weight:700; padding:8px 12px; border-radius:10px; background:{{c.card2}}">18:30</span>
+    </div>
+  </div>
+
+  <h2 style="margin:24px 20px 10px; font-size:12px; font-weight:700; color:{{c.mut}}; text-transform:uppercase; letter-spacing:0.08em">Lembretes locais</h2>
+  <div style="margin:0 20px; background:{{c.card}}; border:1px solid {{c.line}}; border-radius:20px; padding:4px 14px 12px">
+    <sc-for list="{{reminders}}" as="r" hint-placeholder-count="2">
+      <div style="display:flex; align-items:center; gap:12px; min-height:56px; border-bottom:1px solid {{c.line}}">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="{{c.mut}}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0"></path></svg>
+        <span style="flex:1; display:flex; flex-direction:column; gap:1px"><span style="font-size:14px; font-weight:600">{{r.t}}</span><span style="font-size:12px; color:{{c.mut}}">{{r.d}}</span></span>
+        <button type="button" role="switch" aria-checked="{{r.on}}" aria-label="Lembrete {{r.t}}" onClick="{{r.flip}}" style="box-sizing:border-box; width:52px; height:32px; flex:none; border-radius:16px; border:0; padding:3px; background:{{r.trk}}; display:flex; justify-content:{{r.jc}}; cursor:pointer"><span style="display:block; width:26px; height:26px; border-radius:50%; background:{{r.knob}}"></span></button>
+      </div>
+    </sc-for>
+    <button type="button" style="width:100%; height:44px; margin-top:8px; border:0; background:transparent; color:{{c.acc}}; font:inherit; font-size:13px; font-weight:700; display:flex; align-items:center; gap:6px; cursor:pointer; padding:0"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>Adicionar lembrete</button>
+  </div>
+
+  <h2 style="margin:24px 20px 10px; font-size:12px; font-weight:700; color:{{c.mut}}; text-transform:uppercase; letter-spacing:0.08em">Período</h2>
+  <div style="margin:0 20px; display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:10px">
+    <div style="display:flex; flex-direction:column; gap:6px"><label for="ini" style="font-size:12px; font-weight:600; color:{{c.mut}}">Início</label><input id="ini" type="text" value="30/11/2026" style="height:46px; box-sizing:border-box; padding:0 12px; border-radius:14px; border:1px solid {{c.line}}; background:{{c.card}}; color:{{c.tx}}; font:inherit; font-weight:600; outline:none"></div>
+    <div style="display:flex; flex-direction:column; gap:6px"><label for="fim" style="font-size:12px; font-weight:600; color:{{c.mut}}">Término <span style="font-weight:500">(opcional)</span></label><input id="fim" type="text" placeholder="Sem data" style="height:46px; box-sizing:border-box; padding:0 12px; border-radius:14px; border:1px solid {{c.line}}; background:{{c.card}}; color:{{c.tx}}; font:inherit; font-weight:600; outline:none"></div>
+  </div>
+
+  <h2 style="margin:24px 20px 10px; font-size:12px; font-weight:700; color:{{c.mut}}; text-transform:uppercase; letter-spacing:0.08em">Dependências</h2>
+  <div style="margin:0 20px; background:{{c.card}}; border:1px solid {{c.line}}; border-radius:20px; padding:14px; display:flex; flex-direction:column; gap:10px">
+    <span style="font-size:13px; color:{{c.mut}}; line-height:1.45">Este hábito só fica disponível depois que os hábitos abaixo forem concluídos no dia.</span>
+    <div style="display:flex; align-items:center; gap:10px; padding:10px 12px; border-radius:14px; background:{{c.card2}}">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="{{c.mut}}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"></path></svg>
+      <span style="flex:1; display:flex; flex-direction:column; gap:1px"><span style="font-size:14px; font-weight:600">Creatina</span><span style="font-size:12px; color:{{c.mut}}">Genérico · diário · 13:00</span></span>
+      <button type="button" aria-label="Remover dependência Creatina" style="width:40px; height:40px; border:0; border-radius:10px; background:transparent; color:{{c.mut}}; display:flex; align-items:center; justify-content:center; cursor:pointer; padding:0"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg></button>
+    </div>
+    <button type="button" style="height:44px; border:0; background:transparent; color:{{c.acc}}; font:inherit; font-size:13px; font-weight:700; display:flex; align-items:center; gap:6px; cursor:pointer; padding:0"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>Adicionar dependência</button>
+  </div>
+
+  <div style="position:absolute; left:0; right:0; bottom:0; padding:12px 20px 24px; background:{{c.bg}}; border-top:1px solid {{c.line}}; display:flex; gap:10px">
+    <a href="{{go.habits}}" style="flex:1; height:52px; border-radius:16px; border:1px solid {{c.line}}; display:flex; align-items:center; justify-content:center; gap:8px; text-decoration:none; color:{{c.tx}}; font-size:14px; font-weight:600">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 7l10 5 10-5zM2 17l10 5 10-5M2 12l10 5 10-5"></path></svg>Salvar template</a>
+    <a href="{{go.done}}" style="flex:1.4; height:52px; border-radius:16px; background:{{c.acc}}; display:flex; align-items:center; justify-content:center; text-decoration:none; color:{{c.onAcc}}; font-size:15px; font-weight:700">Criar hábito</a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dark":{"editor":"boolean","default":false},"$preview":{"width":390,"height":2460}}'>
+class Component extends DCLogic {
+  state = { icon: 0, color: 0, cat: 'treino', mech: 'sub', freq: 'sem', days: [false, true, false, false, false, false, false], auto: true, rem: [true, false],
+    subs: [['Supino reto','4 × 10 · 60 kg'],['Supino inclinado','3 × 12 · 22 kg'],['Remada curvada','4 × 10 · 50 kg'],['Desenvolvimento','3 × 12 · 18 kg'],['Rosca direta','3 × 12 · 14 kg']] };
+  theme(d) {
+    return d ? {
+      bg:'#0D0F0E', card:'#161917', card2:'#1F2321', line:'#2A2F2C', tx:'#EDEFEC', mut:'#9BA39E', acc:'#3DD68C', accS:'#3DD68C1F', onAcc:'#06140D', tabBg:'#2F3431', tabSh:'none', off:'#3A403C', knobOff:'#9BA39E',
+      sw:['#FF8A5C','#F2B84B','#3DD68C','#5EA2FF','#8B95FF','#B79CFF','#FF7BB0','#A5B3CF']
+    } : {
+      bg:'#F5F6F3', card:'#FFFFFF', card2:'#EEF0EC', line:'#E3E6E1', tx:'#121613', mut:'#5C635E', acc:'#0B7A53', accS:'#0B7A5314', onAcc:'#FFFFFF', tabBg:'#FFFFFF', tabSh:'0 1px 3px rgba(18,22,19,.1)', off:'#D5D9D3', knobOff:'#FFFFFF',
+      sw:['#D9572B','#B97F00','#0B7A53','#2A72CF','#4652C9','#7C4DE0','#C2407A','#56647F']
+    };
+  }
+  renderVals() {
+    const dark = this.props.dark ?? false;
+    const c = this.theme(dark);
+    const sfx = dark ? 'Dark' : '';
+    const f = (n) => n + sfx + '.dc.html';
+    const go = { back: f('CreateSheet'), done: f('Habits'), habits: f('Habits') };
+    const st = this.state;
+    const set = (o) => () => this.setState(o);
+    const icons = [
+      ['Halter','M6.5 6.5v11M17.5 6.5v11M3 9.5v5M21 9.5v5M6.5 12h11'],
+      ['Chama','M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3 0 1.5 1.25 2.5 2.5 2.5z'],
+      ['Coração','M19 14c1.5-1.5 3-3.2 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.8 0-3 .5-4.5 2-1.5-1.5-2.7-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4 3 5.5l7 7z'],
+      ['Alvo','M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 18a6 6 0 1 0 0-12 6 6 0 0 0 0 12zM12 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4z'],
+      ['Raio','M13 2 3 14h9l-1 8 10-12h-9z'],
+      ['Cronômetro','M10 2h4M12 14l3-3M12 22a8 8 0 1 0 0-16 8 8 0 0 0 0 16z']
+    ];
+    const sc = c.sw[st.color];
+    const selCol = { c: sc, bg: sc + (dark ? '26' : '1A') };
+    const iconOpts = icons.map((x, i) => ({ l: x[0], icon: x[1], on: st.icon === i, pick: set({ icon: i }),
+      bd: st.icon === i ? sc : c.line, bg: st.icon === i ? selCol.bg : c.card2, col: st.icon === i ? sc : c.mut }));
+    const cn = ['Laranja','Âmbar','Verde','Azul','Índigo','Roxo','Rosa','Ardósia'];
+    const colorOpts = c.sw.map((x, i) => ({ c: x, l: cn[i], on: st.color === i, pick: set({ color: i }), ring: st.color === i ? c.card : x, ol: st.color === i ? '2px solid ' + x : '0 solid transparent' }));
+    const catL = { gen:'Genérico', treino:'Treino', alim:'Alimentação', agua:'Hidratação', leit:'Leitura', est:'Estudos', sono:'Sono' };
+    const cats = Object.keys(catL).map((k) => ({ l: catL[k], on: st.cat === k, pick: set({ cat: k }), bg: st.cat === k ? c.tx : c.card, col: st.cat === k ? c.bg : c.tx, bd: st.cat === k ? c.tx : c.line }));
+    const M = [
+      ['check','Checkbox','Feito ou não feito','M4 4h16v16H4zM8 12l3 3 5-6'],
+      ['sub','Subtarefas','Lista de etapas','M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01'],
+      ['count','Contador','Toques: +1, +1…','M4 9h16M4 15h16M10 3 8 21M16 3l-2 18'],
+      ['dur','Duração','Minutos ou horas','M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 6v6l4 2'],
+      ['qty','Quantidade','Valor com unidade','M3 3v18h18M7 14l4-4 4 4 5-6']
+    ];
+    const mechs = M.map((m, i) => { const on = st.mech === m[0]; return { l: m[1], d: m[2], icon: m[3], on, pick: set({ mech: m[0] }), span: i === 4 ? 'span 2' : 'auto',
+      bd: on ? sc : c.line, bg: on ? selCol.bg : c.card, ibg: on ? sc : c.card2, icol: on ? (dark ? '#0D0F0E' : '#FFFFFF') : c.mut }; });
+    const subs = st.subs.map((s, i) => ({ i: i + 1, n: s[0], d: s[1], rm: () => this.setState({ subs: this.state.subs.filter((x, j) => j !== i) }) }));
+    const qty = { count: ['1','vez'], dur: ['45','min'], qty: ['20','páginas'] }[st.mech] || ['',''];
+    const goals = { sub: [Math.max(1, subs.length - 1) + ' de ' + subs.length, subs.length + ' de ' + subs.length], check: ['Concluído','Concluído'], count: ['3 vezes','5 vezes'], dur: ['30 min','45 min'], qty: ['10 páginas','20 páginas'] }[st.mech];
+    const freqs = [['dia','Diária'],['sem','Semanal'],['mes','Mensal']].map((x) => ({ l: x[1], on: st.freq === x[0], pick: set({ freq: x[0] }),
+      bg: st.freq === x[0] ? c.tabBg : 'transparent', col: st.freq === x[0] ? c.tx : c.mut, sh: st.freq === x[0] ? c.tabSh : 'none' }));
+    const DL = ['D','S','T','Q','Q','S','S'], DF = ['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'];
+    const days = DL.map((l, i) => { const on = st.freq === 'dia' ? true : st.days[i]; return { l, full: DF[i], on,
+      pick: () => { const a = this.state.days.slice(); a[i] = !a[i]; this.setState({ days: a, freq: this.state.freq === 'dia' ? 'sem' : this.state.freq }); },
+      bg: on ? sc : 'transparent', col: on ? (dark ? '#0D0F0E' : '#FFFFFF') : c.tx, bd: on ? sc : c.line }; });
+    const R = [['18:00','30 min antes · segunda'],['21:00','Se ainda estiver pendente']];
+    const reminders = R.map((r, i) => { const on = st.rem[i]; return { t: r[0], d: r[1], on, trk: on ? c.acc : c.off, knob: on ? c.onAcc : c.knobOff, jc: on ? 'flex-end' : 'flex-start',
+      flip: () => { const a = this.state.rem.slice(); a[i] = !a[i]; this.setState({ rem: a }); } }; });
+    return {
+      c, go, dark, selCol, selIcon: icons[st.icon][1], iconOpts, colorOpts, cats, mechs, subs, freqs, days, reminders,
+      catName: catL[st.cat], subCount: subs.length,
+      isSub: st.mech === 'sub', isQty: ['count','dur','qty'].indexOf(st.mech) >= 0,
+      qtyStep: qty[0], qtyUnit: qty[1], goalMin: goals[0], goalIdeal: goals[1],
+      showDays: st.freq !== 'mes', isMonthly: st.freq === 'mes',
+      autoOn: st.auto, autoTrk: st.auto ? c.acc : c.off, autoKnob: st.auto ? c.onAcc : c.knobOff, autoJc: st.auto ? 'flex-end' : 'flex-start',
+      flipAuto: () => this.setState({ auto: !this.state.auto }),
+      addSub: () => this.setState({ subs: this.state.subs.concat([['Novo exercício','Toque para definir séries']]) })
+    };
+  }
+}
+</script>
+</body>
+</html>

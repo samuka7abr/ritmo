@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Ritmo · Logo</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div style="width:1440px; height:1080px; box-sizing:border-box; padding:64px; background:#FFFFFF; color:#121613; font-family:Inter, system-ui, sans-serif; display:flex; flex-direction:column; gap:36px">
+
+  <header style="display:flex; align-items:flex-end; justify-content:space-between; gap:48px">
+    <div style="display:flex; flex-direction:column; gap:8px">
+      <span style="font-size:12px; font-weight:700; color:#5C635E; text-transform:uppercase; letter-spacing:0.1em">Marca · Logo</span>
+      <h1 style="margin:0; font-family:'Space Grotesk', sans-serif; font-size:48px; font-weight:600; letter-spacing:-0.03em">Ritmo</h1>
+    </div>
+    <p style="margin:0; max-width:520px; font-size:15px; line-height:1.55; color:#5C635E">Um anel de progresso quase fechado e um ponto na abertura: o dia de hoje completando a sequência. A mesma forma dos anéis do app, reduzida ao essencial.</p>
+  </header>
+
+  <div style="display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:24px">
+    <sc-for list="{{lockups}}" as="l" hint-placeholder-count="3">
+      <figure style="margin:0; display:flex; flex-direction:column; gap:12px">
+        <div style="height:280px; border-radius:28px; background:{{l.bg}}; border:{{l.bd}}; display:flex; align-items:center; justify-content:center; gap:22px">
+          <dc-import name="LogoMark" size="{{ 92 }}" ring="{{l.ring}}" dot="{{l.dot}}" hint-size="92px,92px"></dc-import>
+          <span style="font-family:'Space Grotesk', sans-serif; font-size:76px; font-weight:600; letter-spacing:-0.045em; line-height:1; color:{{l.tx}}; margin-top:-8px">ritmo</span>
+        </div>
+        <figcaption style="display:flex; justify-content:space-between; font-size:13px"><span style="font-weight:600">{{l.name}}</span><span style="color:#5C635E; font-family:ui-monospace, monospace; font-size:12px">{{l.hex}}</span></figcaption>
+      </figure>
+    </sc-for>
+  </div>
+
+  <div style="display:grid; grid-template-columns:minmax(0, 1.5fr) minmax(0, 1fr); gap:24px; flex:1">
+    <section style="border-radius:28px; background:#F5F6F3; padding:32px; display:flex; gap:36px; align-items:center">
+      <div style="position:relative; width:300px; height:300px; flex:none">
+        <div aria-hidden="true" style="position:absolute; left:0; top:0; width:300px; height:300px; box-sizing:border-box; border:1px solid #C5CBC3; background-color:#FFFFFF; background-image:linear-gradient(#DADFD8 1px, transparent 1px), linear-gradient(90deg, #DADFD8 1px, transparent 1px); background-size:30px 30px; background-position:-1px -1px"></div>
+        <div style="position:absolute; left:0; top:0">
+          <dc-import name="LogoMark" size="{{ 300 }}" ring="#121613" dot="#0B7A53" hint-size="300px,300px"></dc-import>
+        </div>
+        <svg width="300" height="300" viewBox="0 0 300 300" style="position:absolute; left:0; top:0" aria-hidden="true">
+          <circle cx="150" cy="150" r="102" fill="none" stroke="#D9572B" stroke-width="1.2" stroke-dasharray="4 4"></circle>
+          <line x1="150" y1="150" x2="271" y2="129" stroke="#D9572B" stroke-width="1.2"></line>
+          <line x1="150" y1="150" x2="171" y2="29" stroke="#D9572B" stroke-width="1.2"></line>
+          <line x1="150" y1="150" x2="237" y2="63" stroke="#2A72CF" stroke-width="1.2" stroke-dasharray="3 3"></line>
+          <circle cx="150" cy="150" r="3" fill="#D9572B"></circle>
+          <text x="186" y="118" font-family="Inter, sans-serif" font-size="12" font-weight="700" fill="#B5461F">70°</text>
+          <text x="40" y="160" font-family="Inter, sans-serif" font-size="12" font-weight="700" fill="#B5461F">r 34</text>
+          <text x="244" y="58" font-family="Inter, sans-serif" font-size="12" font-weight="700" fill="#1F5FB0">45°</text>
+        </svg>
+      </div>
+      <div style="display:flex; flex-direction:column; gap:14px">
+        <h2 style="margin:0; font-size:17px; font-weight:700">Construção</h2>
+        <sc-for list="{{specs}}" as="s" hint-placeholder-count="5">
+          <div style="display:flex; flex-direction:column; gap:2px; padding-bottom:12px; border-bottom:1px solid #E3E6E1">
+            <span style="font-size:12px; font-weight:700; color:#5C635E; text-transform:uppercase; letter-spacing:0.06em">{{s.k}}</span>
+            <span style="font-size:14px; line-height:1.45">{{s.v}}</span>
+          </div>
+        </sc-for>
+      </div>
+    </section>
+
+    <div style="display:flex; flex-direction:column; gap:24px">
+      <section style="border-radius:28px; background:#F5F6F3; padding:28px; display:flex; flex-direction:column; gap:16px">
+        <h2 style="margin:0; font-size:17px; font-weight:700">Monocromática e só texto</h2>
+        <div style="display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:12px">
+          <div style="height:110px; border-radius:18px; background:#FFFFFF; border:1px solid #E3E6E1; display:flex; align-items:center; justify-content:center"><dc-import name="LogoMark" size="{{ 64 }}" ring="#121613" dot="#121613" hint-size="64px,64px"></dc-import></div>
+          <div style="height:110px; border-radius:18px; background:#121613; display:flex; align-items:center; justify-content:center"><dc-import name="LogoMark" size="{{ 64 }}" ring="#FFFFFF" dot="#FFFFFF" hint-size="64px,64px"></dc-import></div>
+          <div style="height:110px; border-radius:18px; background:#FFFFFF; border:1px solid #E3E6E1; display:flex; align-items:center; justify-content:center"><span style="font-family:'Space Grotesk', sans-serif; font-size:40px; font-weight:600; letter-spacing:-0.045em; line-height:1; margin-top:-4px">ritmo</span></div>
+        </div>
+      </section>
+      <section style="border-radius:28px; background:#F5F6F3; padding:28px; display:flex; flex-direction:column; gap:16px; flex:1">
+        <h2 style="margin:0; font-size:17px; font-weight:700">Área de proteção e tamanho mínimo</h2>
+        <div style="display:flex; align-items:center; gap:28px">
+          <div style="position:relative; padding:18px; border:1.5px dashed #2A72CF; border-radius:6px; display:flex; align-items:center; gap:11px; background:#FFFFFF">
+            <dc-import name="LogoMark" size="{{ 46 }}" ring="#121613" dot="#0B7A53" hint-size="46px,46px"></dc-import>
+            <span style="font-family:'Space Grotesk', sans-serif; font-size:38px; font-weight:600; letter-spacing:-0.045em; line-height:1; margin-top:-4px">ritmo</span>
+            <span style="position:absolute; left:0; top:-20px; font-size:11px; font-weight:700; color:#1F5FB0">x = Ø do ponto × 2</span>
+          </div>
+          <div style="display:flex; align-items:flex-end; gap:18px">
+            <sc-for list="{{mins}}" as="m" hint-placeholder-count="3">
+              <span style="display:flex; flex-direction:column; align-items:center; gap:8px">
+                <dc-import name="LogoMark" size="{{m.s}}" ring="#121613" dot="#0B7A53" weight="{{m.w}}" hint-size="{{m.hs}}"></dc-import>
+                <span style="font-size:11px; color:#5C635E">{{m.l}}</span>
+              </span>
+            </sc-for>
+          </div>
+        </div>
+        <span style="font-size:13px; line-height:1.5; color:#5C635E">Abaixo de 32 px, use a versão de traço reforçado. O logo completo não deve ficar menor que 96 px de largura.</span>
+      </section>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1080}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {
+      lockups: [
+        { name:'Principal · fundo claro', hex:'#121613 · #0B7A53', bg:'#F5F6F3', bd:'1px solid #E3E6E1', ring:'#121613', dot:'#0B7A53', tx:'#121613' },
+        { name:'Fundo escuro', hex:'#EDEFEC · #3DD68C', bg:'#0D0F0E', bd:'0', ring:'#EDEFEC', dot:'#3DD68C', tx:'#EDEFEC' },
+        { name:'Fundo da marca', hex:'#FFFFFF · #A8EBC8', bg:'#0B7A53', bd:'0', ring:'#FFFFFF', dot:'#A8EBC8', tx:'#FFFFFF' }
+      ],
+      grid: [30, 60, 90, 120, 150, 180, 210, 240, 270],
+      specs: [
+        { k:'Grade', v:'100 × 100 unidades, centro em 50 · 50' },
+        { k:'Anel', v:'Raio 34, traço 14, pontas arredondadas' },
+        { k:'Abertura', v:'70°, centrada a 45° no canto superior direito' },
+        { k:'Ponto', v:'Ø 16, no centro da abertura, sobre o raio do anel' },
+        { k:'Texto', v:'“ritmo” em Space Grotesk SemiBold, minúsculas, espaçamento −4,5%' }
+      ],
+      mins: [
+        { s:32, w:'regular', hs:'32px,32px', l:'32 px' },
+        { s:24, w:'bold', hs:'24px,24px', l:'24 px · bold' },
+        { s:16, w:'bold', hs:'16px,16px', l:'16 px · bold' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

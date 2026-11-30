@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Hidratação</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div style="width:390px; height:1520px; position:relative; overflow:hidden; box-sizing:border-box; background:{{c.bg}}; color:{{c.tx}}; font-family:Inter, system-ui, sans-serif; font-size:14px">
+
+  <header style="padding:16px 12px 0; display:flex; align-items:center; gap:4px">
+    <a href="{{go.back}}" aria-label="Voltar" style="width:44px; height:44px; display:flex; align-items:center; justify-content:center; color:{{c.tx}}; border-radius:12px"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg></a>
+    <h1 style="flex:1; margin:0; font-family:'Space Grotesk', sans-serif; font-size:22px; font-weight:600">Hidratação</h1>
+    <button type="button" style="height:40px; padding:0 12px; border-radius:12px; border:1px solid {{c.line}}; background:{{c.card}}; color:{{c.tx}}; font:inherit; font-size:13px; font-weight:600; display:flex; align-items:center; gap:6px; cursor:pointer"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 1 1 3 3L7 19l-4 1 1-4z"></path></svg>Meta 3 L</button>
+  </header>
+
+  <section aria-label="Progresso de hoje" style="margin:14px 20px 0; background:{{c.card}}; border:1px solid {{c.line}}; border-radius:24px; padding:20px; box-shadow:{{c.shadow}}; display:flex; gap:20px; align-items:stretch">
+    <div role="img" aria-label="{{vesselAria}}" style="position:relative; width:120px; height:220px; flex:none; border-radius:28px 28px 36px 36px; border:3px solid {{c.aguaL}}; box-sizing:border-box; overflow:hidden; background:{{c.card2}}">
+      <span style="position:absolute; left:0; right:0; bottom:0; height:{{fillH}}; background:{{c.agua}}; opacity:0.9"></span>
+      <span style="position:absolute; left:0; right:0; bottom:{{fillH}}; height:10px; margin-bottom:-5px; border-radius:50%; background:{{c.aguaL}}"></span>
+      <span style="position:absolute; left:10px; right:10px; top:25%; border-top:1px dashed {{c.mark}}"></span>
+      <span style="position:absolute; left:10px; right:10px; top:50%; border-top:1px dashed {{c.mark}}"></span>
+      <span style="position:absolute; left:10px; right:10px; top:75%; border-top:1px dashed {{c.mark}}"></span>
+    </div>
+    <div style="flex:1; display:flex; flex-direction:column; justify-content:space-between; gap:12px">
+      <div style="display:flex; flex-direction:column; gap:2px">
+        <span style="font-size:12px; color:{{c.mut}}">Consumido</span>
+        <span style="font-family:'Space Grotesk', sans-serif; font-size:32px; font-weight:600; letter-spacing:-0.02em">{{totalL}}</span>
+        <span style="font-size:13px; color:{{c.mut}}">de 3.000 ml · <b style="color:{{c.aguaT}}">{{pct}}%</b></span>
+      </div>
+      <div style="display:flex; flex-direction:column; gap:2px">
+        <span style="font-size:12px; color:{{c.mut}}">Restante</span>
+        <span style="font-size:18px; font-weight:700">{{leftL}}</span>
+      </div>
+      <div style="display:flex; align-items:center; gap:8px; padding:10px; border-radius:12px; background:{{c.card2}}; font-size:12px">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="{{c.mut}}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0"></path></svg>
+        <span>Próximo lembrete <b>17:00</b></span>
+      </div>
+    </div>
+  </section>
+
+  <section aria-label="Adição rápida" style="margin:14px 20px 0">
+    <div style="display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:8px">
+      <sc-for list="{{quick}}" as="q" hint-placeholder-count="4">
+        <button type="button" onClick="{{q.add}}" aria-label="Adicionar {{q.l}}" style="height:76px; border-radius:18px; border:0; background:{{c.aguaS}}; color:{{c.aguaT}}; font:inherit; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; cursor:pointer">
+          <svg width="{{q.s}}" height="{{q.s}}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5S12.5 5.5 12 2.5c-.5 3-2 5-4 6.5S5 13 5 15a7 7 0 0 0 7 7z"></path></svg>
+          <span style="font-size:14px; font-weight:700">+{{q.l}}</span>
+        </button>
+      </sc-for>
+    </div>
+    <div style="margin-top:8px; display:flex; gap:8px">
+      <label style="flex:1; height:50px; box-sizing:border-box; display:flex; align-items:center; gap:6px; padding:0 14px; border-radius:16px; background:{{c.card}}; border:1px solid {{c.line}}">
+        <span style="position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0)">Quantidade personalizada em ml</span>
+        <input type="text" inputmode="numeric" placeholder="Outra quantidade" value="{{custom}}" onChange="{{onCustom}}" style="flex:1; min-width:0; border:0; outline:none; background:transparent; color:{{c.tx}}; font:inherit; font-size:15px; font-weight:600">
+        <span style="font-size:13px; color:{{c.mut}}">ml</span>
+      </label>
+      <button type="button" onClick="{{addCustom}}" style="height:50px; padding:0 18px; border-radius:16px; border:0; background:{{c.acc}}; color:{{c.onAcc}}; font:inherit; font-size:14px; font-weight:700; cursor:pointer">Adicionar</button>
+    </div>
+  </section>
+
+  <sc-if value="{{hasLast}}" hint-placeholder-val="{{ true }}">
+    <div role="status" style="margin:12px 20px 0; height:52px; box-sizing:border-box; padding:0 8px 0 16px; border-radius:16px; background:{{c.snack}}; color:{{c.snackT}}; display:flex; align-items:center; gap:10px">
+      <span style="flex:1; font-size:14px; font-weight:500">{{lastMsg}}</span>
+      <button type="button" onClick="{{undoLast}}" style="height:40px; padding:0 12px; border:0; border-radius:10px; background:transparent; color:{{c.snackA}}; font:inherit; font-size:14px; font-weight:700; cursor:pointer; display:flex; align-items:center; gap:6px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11"></path></svg>Desfazer</button>
+    </div>
+  </sc-if>
+
+  <section aria-label="Registros de hoje" style="margin:16px 20px 0; background:{{c.card}}; border:1px solid {{c.line}}; border-radius:22px; padding:6px 16px">
+    <div style="display:flex; align-items:baseline; justify-content:space-between; margin:8px 0 4px">
+      <h2 style="margin:0; font-size:15px; font-weight:600">Registros de hoje</h2>
+      <span style="font-size:12px; color:{{c.mut}}">{{entryCount}} registros</span>
+    </div>
+    <sc-for list="{{entries}}" as="e" hint-placeholder-count="5">
+      <div style="display:flex; align-items:center; gap:12px; min-height:52px; border-top:1px solid {{c.line}}">
+        <span style="width:30px; height:30px; border-radius:10px; display:flex; align-items:center; justify-content:center; background:{{c.aguaS}}; color:{{c.aguaT}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5S12.5 5.5 12 2.5c-.5 3-2 5-4 6.5S5 13 5 15a7 7 0 0 0 7 7z"></path></svg></span>
+        <span style="flex:1; display:flex; flex-direction:column; gap:1px"><span style="font-size:14px; font-weight:600">{{e.v}}</span><span style="font-size:12px; color:{{c.mut}}">{{e.t}}</span></span>
+        <button type="button" onClick="{{e.rm}}" aria-label="Desfazer registro de {{e.v}} às {{e.t}}" style="width:40px; height:40px; border:0; border-radius:10px; background:transparent; color:{{c.mut}}; display:flex; align-items:center; justify-content:center; cursor:pointer; padding:0"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11"></path></svg></button>
+      </div>
+    </sc-for>
+  </section>
+
+  <section aria-label="Evolução" style="margin:16px 20px 0; background:{{c.card}}; border:1px solid {{c.line}}; border-radius:22px; padding:16px">
+    <div style="display:flex; align-items:center; justify-content:space-between">
+      <h2 style="margin:0; font-size:15px; font-weight:600">Evolução</h2>
+      <div role="tablist" aria-label="Período" style="display:flex; gap:2px; padding:3px; border-radius:12px; background:{{c.card2}}">
+        <sc-for list="{{ptabs}}" as="t" hint-placeholder-count="2"><button type="button" role="tab" aria-selected="{{t.on}}" onClick="{{t.pick}}" style="height:34px; padding:0 12px; border:0; border-radius:9px; background:{{t.bg}}; color:{{t.col}}; box-shadow:{{t.sh}}; font:inherit; font-size:12px; font-weight:700; cursor:pointer">{{t.l}}</button></sc-for>
+      </div>
+    </div>
+    <div style="display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:10px; margin-top:14px">
+      <div style="display:flex; flex-direction:column; gap:2px"><span style="font-size:12px; color:{{c.mut}}">Média diária</span><span style="font-size:20px; font-weight:700">{{ev.avg}}</span></div>
+      <div style="display:flex; flex-direction:column; gap:2px"><span style="font-size:12px; color:{{c.mut}}">Meta cumprida</span><span style="font-size:20px; font-weight:700">{{ev.hit}}</span></div>
+    </div>
+    <div style="position:relative; height:120px; margin-top:14px" role="img" aria-label="Barras de consumo diário de água com linha de meta em 3 litros">
+      <span style="position:absolute; left:0; right:0; top:{{goalTop}}; border-top:1.5px dashed {{c.agua}}"></span>
+      <div style="position:absolute; left:0; right:0; bottom:0; height:120px; display:flex; align-items:flex-end; gap:{{ev.gap}}">
+        <sc-for list="{{ev.bars}}" as="b" hint-placeholder-count="7"><span style="flex:1; display:block; box-sizing:border-box; height:{{b.h}}; border-radius:{{ev.r}}; background:{{b.bg}}; border:{{b.bd}}"></span></sc-for>
+      </div>
+    </div>
+    <div style="display:flex; justify-content:space-between; gap:{{ev.gap}}; margin-top:8px"><sc-for list="{{ev.labels}}" as="l" hint-placeholder-count="7"><span style="flex:1; text-align:center; font-size:11px; font-weight:600; color:{{c.mut}}">{{l}}</span></sc-for></div>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dark":{"editor":"boolean","default":false},"$preview":{"width":390,"height":1520}}'>
+class Component extends DCLogic {
+  state = { entries: [['07:30',500],['09:45',250],['12:40',500],['15:10',250],['16:20',250]], last: 250, custom: '', period: 'sem' };
+  theme(d) {
+    return d ? {
+      bg:'#0D0F0E', card:'#161917', card2:'#1F2321', line:'#272C29', tx:'#EDEFEC', mut:'#9BA39E', acc:'#3DD68C', onAcc:'#06140D', shadow:'none', tabBg:'#2F3431', tabSh:'none',
+      agua:'#4D93F5', aguaL:'#7DB2FF', aguaS:'#5EA2FF24', aguaT:'#9CC5FF', mark:'rgba(255,255,255,.18)', snack:'#EDEFEC', snackT:'#121613', snackA:'#0B7A53'
+    } : {
+      bg:'#F5F6F3', card:'#FFFFFF', card2:'#EEF0EC', line:'#E3E6E1', tx:'#121613', mut:'#5C635E', acc:'#0B7A53', onAcc:'#FFFFFF', shadow:'0 1px 2px rgba(18,22,19,.04), 0 8px 24px rgba(18,22,19,.05)', tabBg:'#FFFFFF', tabSh:'0 1px 3px rgba(18,22,19,.1)',
+      agua:'#2A72CF', aguaL:'#7FAEEB', aguaS:'#2A72CF17', aguaT:'#1F5FB0', mark:'rgba(18,22,19,.14)', snack:'#1C211E', snackT:'#EDEFEC', snackA:'#3DD68C'
+    };
+  }
+  renderVals() {
+    const dark = this.props.dark ?? false;
+    const c = this.theme(dark);
+    const go = { back: dark ? 'DashboardDark.dc.html' : 'Main.dc.html' };
+    const st = this.state;
+    const fmt = (n) => n.toLocaleString('pt-BR');
+    const total = st.entries.reduce((a, e) => a + e[1], 0);
+    const pct = Math.round(total / 3000 * 100);
+    const now = () => { const n = st.entries.length; return ['16:45','16:52','17:05','17:20','17:41','18:02','18:30'][Math.min(6, Math.max(0, n - 5))]; };
+    const add = (v) => () => { if (!v) return; this.setState({ entries: this.state.entries.concat([[now(), v]]), last: v, custom: '' }); };
+    const ml = (v) => v >= 1000 ? (v / 1000).toLocaleString('pt-BR') + ' L' : fmt(v) + ' ml';
+    const quick = [[100,16],[250,18],[500,21],[1000,24]].map((q) => ({ l: ml(q[0]), s: q[1], add: add(q[0]) }));
+    const entries = st.entries.map((e, i) => ({ t: e[0], v: ml(e[1]), rm: () => this.setState({ entries: this.state.entries.filter((x, j) => j !== i), last: null }) })).reverse();
+    const period = st.period;
+    const H = 120, mx = 3600;
+    let ev;
+    if (period === 'sem') {
+      const W = [['T',2800],['Q',3100],['Q',3250],['S',2600],['S',3000],['D',2400],['S',total]];
+      ev = { avg:'2,6 L', hit:'3 de 7 dias', gap:'10px', r:'8px 8px 4px 4px', labels: W.map((w) => w[0]),
+        bars: W.map((w, i) => ({ h: Math.max(4, Math.round(Math.min(w[1], mx) / mx * H)) + 'px', bg: i === 6 ? c.agua + '55' : (w[1] >= 3000 ? c.agua : c.agua + '88'), bd: i === 6 ? '2px dashed ' + c.agua : '0' })) };
+    } else {
+      let s = 9; const rnd = () => { s = (s * 9301 + 49297) % 233280; return s / 233280; };
+      const bars = []; for (let i = 0; i < 30; i++) { const v = i === 29 ? total : Math.round(20 + rnd() * 15) * 100; bars.push({ h: Math.round(Math.min(v, mx) / mx * H) + 'px', bg: v >= 3000 ? c.agua : c.agua + '88', bd: '0' }); }
+      ev = { avg:'2,6 L', hit:'19 de 30 dias', gap:'3px', r:'3px', labels:['1','','','','','','','','','','','','','','15','','','','','','','','','','','','','','','30'], bars };
+    }
+    const ptabs = [['sem','Semana'],['mes','Mês']].map((t) => ({ l: t[1], on: period === t[0], pick: () => this.setState({ period: t[0] }),
+      bg: period === t[0] ? c.tabBg : 'transparent', col: period === t[0] ? c.tx : c.mut, sh: period === t[0] ? c.tabSh : 'none' }));
+    return {
+      c, go, quick, entries, ev, ptabs,
+      entryCount: st.entries.length,
+      totalL: fmt(total) + ' ml', leftL: total >= 3000 ? 'Meta atingida' : fmt(3000 - total) + ' ml', pct,
+      fillH: Math.min(100, pct) + '%',
+      vesselAria: 'Copo com ' + pct + '% da meta diária de água',
+      custom: st.custom,
+      onCustom: (e) => this.setState({ custom: e.target.value.replace(/[^0-9]/g, '') }),
+      addCustom: () => { const v = parseInt(this.state.custom, 10); if (v > 0) add(v)(); },
+      hasLast: !!st.last, lastMsg: st.last ? '+' + ml(st.last) + ' adicionado' : '',
+      undoLast: () => this.setState({ entries: this.state.entries.slice(0, -1), last: null }),
+      goalTop: Math.round(H - 3000 / mx * H) + 'px'
+    };
+  }
+}
+</script>
+</body>
+</html>

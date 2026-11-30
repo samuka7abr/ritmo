@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Nova refeição</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div style="width:390px; height:1000px; position:relative; overflow:hidden; box-sizing:border-box; background:{{c.bg}}; color:{{c.tx}}; font-family:Inter, system-ui, sans-serif; font-size:14px">
+  <div aria-hidden="true" style="padding:24px 20px 0; display:flex; flex-direction:column; gap:14px">
+    <span style="display:block; width:160px; height:22px; border-radius:8px; background:{{c.card2}}"></span>
+    <span style="display:block; height:160px; border-radius:24px; background:{{c.card}}"></span>
+  </div>
+  <div aria-hidden="true" style="position:absolute; left:0; top:0; width:390px; height:1000px; background:{{c.scrim}}"></div>
+
+  <section role="dialog" aria-modal="true" aria-labelledby="mt" style="position:absolute; left:0; right:0; bottom:0; top:64px; background:{{c.sheet}}; border-radius:28px 28px 0 0; padding:10px 20px 24px; box-sizing:border-box; display:flex; flex-direction:column; gap:16px">
+    <span aria-hidden="true" style="align-self:center; width:40px; height:5px; border-radius:3px; background:{{c.line}}"></span>
+    <div style="display:flex; align-items:center; justify-content:space-between">
+      <h1 id="mt" style="margin:0; font-family:'Space Grotesk', sans-serif; font-size:22px; font-weight:600">Nova refeição</h1>
+      <a href="{{go.back}}" aria-label="Fechar" style="width:44px; height:44px; border-radius:50%; background:{{c.card2}}; display:flex; align-items:center; justify-content:center; color:{{c.tx}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg></a>
+    </div>
+
+    <div style="display:flex; flex-direction:column; gap:8px">
+      <span style="font-size:12px; font-weight:600; color:{{c.mut}}">Usar refeição salva</span>
+      <div style="display:flex; gap:8px; overflow-x:auto">
+        <sc-for list="{{saved}}" as="s" hint-placeholder-count="3">
+          <button type="button" onClick="{{s.pick}}" aria-pressed="{{s.on}}" style="flex:none; height:38px; padding:0 12px; border-radius:12px; border:1px solid {{s.bd}}; background:{{s.bg}}; color:{{c.tx}}; font:inherit; font-size:13px; font-weight:600; cursor:pointer; display:flex; align-items:center; gap:6px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path></svg>{{s.n}}</button>
+        </sc-for>
+      </div>
+    </div>
+
+    <div style="display:grid; grid-template-columns:minmax(0, 2fr) minmax(0, 1fr); gap:10px">
+      <div style="display:flex; flex-direction:column; gap:6px"><label for="mn" style="font-size:12px; font-weight:600; color:{{c.mut}}">Nome</label><input id="mn" type="text" value="Jantar" style="height:48px; box-sizing:border-box; padding:0 14px; border-radius:14px; border:1.5px solid {{c.acc}}; background:{{c.card}}; color:{{c.tx}}; font:inherit; font-size:15px; font-weight:600; outline:none"></div>
+      <div style="display:flex; flex-direction:column; gap:6px"><label for="mh" style="font-size:12px; font-weight:600; color:{{c.mut}}">Horário</label><input id="mh" type="text" value="20:00" style="height:48px; box-sizing:border-box; padding:0 14px; border-radius:14px; border:1px solid {{c.line}}; background:{{c.card}}; color:{{c.tx}}; font:inherit; font-size:15px; font-weight:600; outline:none"></div>
+    </div>
+
+    <div style="display:flex; flex-direction:column; gap:10px">
+      <div style="display:flex; align-items:baseline; justify-content:space-between">
+        <span style="font-size:14px; font-weight:700">Nutrientes</span>
+        <span style="font-size:12px; color:{{c.mut}}">Todos opcionais</span>
+      </div>
+      <div style="display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:8px">
+        <sc-for list="{{fields}}" as="f" hint-placeholder-count="5">
+          <div style="box-sizing:border-box; padding:10px 12px; border-radius:14px; background:{{c.card}}; border:1px solid {{f.bd}}; display:flex; flex-direction:column; gap:4px; grid-column:{{f.span}}">
+            <label for="{{f.id}}" style="display:flex; align-items:center; gap:6px; font-size:12px; font-weight:600; color:{{c.mut}}"><span style="width:8px; height:8px; border-radius:2px; background:{{f.col}}"></span>{{f.l}}</label>
+            <span style="display:flex; align-items:baseline; gap:4px"><input id="{{f.id}}" type="text" inputmode="decimal" value="{{f.v}}" placeholder="Não informado" style="flex:1; min-width:0; border:0; outline:none; background:transparent; color:{{c.tx}}; font:inherit; font-size:17px; font-weight:700; padding:0"><span style="font-size:12px; color:{{c.mut}}">{{f.u}}</span></span>
+          </div>
+        </sc-for>
+      </div>
+      <button type="button" onClick="{{addField}}" style="align-self:flex-start; height:40px; padding:0 4px; border:0; background:transparent; color:{{c.acc}}; font:inherit; font-size:13px; font-weight:700; display:flex; align-items:center; gap:6px; cursor:pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>Outro nutriente (sódio, açúcar…)</button>
+      <div style="display:flex; gap:10px; padding:12px; border-radius:14px; background:{{c.card2}}">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="{{c.mut}}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex:none; margin-top:1px" aria-hidden="true"><path d="M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 16v-4M12 8h.01"></path></svg>
+        <span style="font-size:12px; line-height:1.45; color:{{c.mut}}">Campos vazios não contam como zero e ficam fora dos totais do dia.</span>
+      </div>
+    </div>
+
+    <div style="display:flex; flex-direction:column; gap:6px; padding:14px; border-radius:16px; background:{{c.card}}; border:1px solid {{c.line}}">
+      <span style="display:flex; justify-content:space-between; font-size:13px"><span style="color:{{c.mut}}">Depois de adicionar</span><b>2.090 / 2.400 kcal</b></span>
+      <span style="display:block; height:8px; border-radius:6px; background:{{c.card2}}; overflow:hidden; position:relative"><span style="position:absolute; left:0; top:0; height:8px; width:87%; border-radius:6px; background:{{c.alim}}; opacity:0.45"></span><span style="position:absolute; left:0; top:0; height:8px; width:62%; border-radius:6px; background:{{c.alim}}"></span></span>
+    </div>
+
+    <button type="button" role="checkbox" aria-checked="{{saveOn}}" onClick="{{flipSave}}" style="display:flex; align-items:center; gap:12px; min-height:44px; border:0; background:transparent; padding:0; color:{{c.tx}}; font:inherit; font-size:14px; font-weight:600; cursor:pointer; text-align:left">
+      <span style="box-sizing:border-box; width:24px; height:24px; border-radius:7px; border:2px solid {{saveBd}}; background:{{saveBg}}; color:{{c.onAcc}}; display:flex; align-items:center; justify-content:center"><sc-if value="{{saveOn}}" hint-placeholder-val="{{ true }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg></sc-if></span>
+      Salvar como refeição reutilizável</button>
+
+    <div style="display:flex; gap:10px; margin-top:auto">
+      <a href="{{go.back}}" style="flex:1; height:52px; border-radius:16px; border:1px solid {{c.line}}; display:flex; align-items:center; justify-content:center; text-decoration:none; color:{{c.tx}}; font-size:15px; font-weight:600">Cancelar</a>
+      <a href="{{go.back}}" style="flex:1.6; height:52px; border-radius:16px; background:{{c.acc}}; display:flex; align-items:center; justify-content:center; text-decoration:none; color:{{c.onAcc}}; font-size:15px; font-weight:700">Adicionar refeição</a>
+    </div>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dark":{"editor":"boolean","default":false},"$preview":{"width":390,"height":1000}}'>
+class Component extends DCLogic {
+  state = { save: true, extra: false, saved: -1 };
+  theme(d) {
+    return d ? {
+      bg:'#0D0F0E', card:'#1B1F1D', card2:'#232825', line:'#2E3430', tx:'#EDEFEC', mut:'#9BA39E', acc:'#3DD68C', onAcc:'#06140D', sheet:'#141716', scrim:'rgba(0,0,0,.62)', alim:'#F2B84B',
+      mac:{P:'#8B95FF', C:'#F2B84B', G:'#FF8A5C', F:'#3DD68C', K:'#EDEFEC', X:'#A5B3CF'}
+    } : {
+      bg:'#F5F6F3', card:'#FFFFFF', card2:'#EEF0EC', line:'#E3E6E1', tx:'#121613', mut:'#5C635E', acc:'#0B7A53', onAcc:'#FFFFFF', sheet:'#F8F9F7', scrim:'rgba(18,22,19,.45)', alim:'#B97F00',
+      mac:{P:'#4652C9', C:'#B97F00', G:'#D9572B', F:'#0B7A53', K:'#121613', X:'#56647F'}
+    };
+  }
+  renderVals() {
+    const dark = this.props.dark ?? false;
+    const c = this.theme(dark);
+    const sfx = dark ? 'Dark' : '';
+    const go = { back: 'Nutrition' + sfx + '.dc.html' };
+    const st = this.state;
+    const F = [
+      ['kcal','Calorias','610','kcal','K'],
+      ['p','Proteínas','45','g','P'],
+      ['cb','Carboidratos','52','g','C'],
+      ['g','Gorduras','22','g','G'],
+      ['fb','Fibras','','g','F']
+    ];
+    if (st.extra) F.push(['na','Sódio','780','mg','X']);
+    const fields = F.map((f, i) => ({ id: f[0], l: f[1], v: f[2], u: f[3], col: c.mac[f[4]], bd: f[2] ? c.line : c.line, span: i === 0 ? 'span 2' : 'auto' }));
+    const saved = ['Café padrão','Pós-treino','Marmita frango','Sopa de legumes'].map((n, i) => ({ n, on: st.saved === i, pick: () => this.setState({ saved: i }), bd: st.saved === i ? c.acc : c.line, bg: st.saved === i ? c.acc + '1F' : c.card }));
+    return {
+      c, go, fields, saved,
+      saveOn: st.save, saveBg: st.save ? c.acc : 'transparent', saveBd: st.save ? c.acc : c.mut,
+      flipSave: () => this.setState({ save: !this.state.save }),
+      addField: () => this.setState({ extra: true })
+    };
+  }
+}
+</script>
+</body>
+</html>
