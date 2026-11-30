@@ -2,7 +2,7 @@
 
 Regras de fonte, escala de texto, uso de ícones SVG e uso da marca (símbolo, lockups, ícone do app).
 
-Fonte: [DESIGN.md §2.2, §8](../ritmo-design-handoff/DESIGN.md), [tokens.json (font, type)](../ritmo-design-handoff/tokens/tokens.json), [README do handoff](../ritmo-design-handoff/README.md), [assets/icons/](../ritmo-design-handoff/assets/icons/), [assets/logo/](../ritmo-design-handoff/assets/logo/)
+Fonte: [DESIGN.md §2.2, §8](../ritmo-design-handoff/DESIGN.md), [tokens.json (font, type)](../ritmo-design-handoff/tokens/tokens.json), [README do handoff](../ritmo-design-handoff/README.md), [assets/icons/](../ritmo-design-handoff/assets/icons/), [assets/logo/](../ritmo-design-handoff/assets/logo/), [decisoes.md](../decisoes.md) (D10, D11, D13)
 
 ## Fontes
 
@@ -11,11 +11,11 @@ Fonte: [DESIGN.md §2.2, §8](../ritmo-design-handoff/DESIGN.md), [tokens.json (
 - Ambas OFL (Google Fonts). Embutir os `.ttf` no app. Nunca usar fonte do sistema.
 - Todo `Text` deve declarar a família por token. O esqueleto só faz isso nos botões; ver [componentes.md](componentes.md).
 
-### Embutir as fontes (pendência)
+### Embutir as fontes
 
-Os `.ttf` **não estão no repositório**. Baixar Inter e Space Grotesk do Google Fonts e colocar em `assets/fonts/` do projeto. Importar no `.slint` raiz (ex.: `import "../assets/fonts/Inter-Variable.ttf";`, como sugere o cabeçalho de `theme.slint`).
+Os arquivos já estão no repositório, em `assets/fonts/` na raiz (decisão D13, ver [../decisoes.md](../decisoes.md)): `Inter-Variable.ttf` e `SpaceGrotesk-Variable.ttf`, com as licenças OFL ao lado (`Inter-OFL.txt`, `SpaceGrotesk-OFL.txt`). Não há o que baixar. Importar no `.slint` raiz (ex.: `import "../assets/fonts/Inter-Variable.ttf";`, como sugere o cabeçalho de `theme.slint`, com os `.slint` em `ui/`).
 
-Pesos usados: Inter 400, 600, 700 (mais 500 no rótulo inativo da navegação) e Space Grotesk 600. Antes de fixar fonte variável, testar no Slint do projeto se os pesos 400, 600 e 700 renderizam diferentes. Se a fonte variável ignorar o eixo de peso, embutir arquivos estáticos por peso. Este ponto não está verificado.
+Pesos usados: Inter 400, 600, 700 (mais 500 no rótulo inativo da navegação) e Space Grotesk 600. Testar no spike do passo 2.0 ([fluxo de trabalho](../convencoes/fluxo-de-trabalho.md)) se os pesos 400, 600 e 700 renderizam diferentes na fonte variável. Se o Slint não distinguir os pesos, trocar por arquivos estáticos por peso (decisão D13). Este ponto não está verificado.
 
 ## Escala
 
@@ -34,14 +34,15 @@ Pesos usados: Inter 400, 600, 700 (mais 500 no rótulo inativo da navegação) e
 | `label-caps` | Inter | 12/700 | +8%, caixa alta | Rótulos como "Recorrência" |
 | `micro` | Inter | 11/600 | 0 | Rótulo da navegação, selos mínimos |
 
-- Tracking em `tokens.json` está em em: multiplicar pelo tamanho da fonte para obter px.
-- Números em listas e horários devem usar algarismos tabulares quando a plataforma permitir. Não se conhece propriedade do Slint para isso; tratar como indisponível até verificar. Mitigação: alinhar à direita ou usar largura fixa nas colunas numéricas.
+- Tracking: aplicar com `letter-spacing` do `Text` (decisão D10). Em `tokens.json` ele está em em: multiplicar pelo tamanho da fonte para obter px (ex.: −2% em 28 px = −0,56 px).
+- Números que mudam (contadores, horários em lista) usam algarismos tabulares. O Slint não expõe `font-features`, então use caixas de largura fixa para esses números, com o texto alinhado dentro da caixa (decisão D10).
 - Caixa alta de `label-caps` deve vir no texto (Rust ou literal). Não assumir transformação automática no `Text` do Slint.
 - Texto secundário sempre em `text-muted`.
 
 ## Ícones
 
-- 45 SVGs de traço em `assets/icons/`, viewBox 24×24, `stroke="#000000"`, traço 2, pontas e junções arredondadas, sem preenchimento.
+- 45 SVGs de traço no handoff (`docs/ritmo-design-handoff/assets/icons/`, somente leitura), viewBox 24×24, `stroke="#000000"`, traço 2, pontas e junções arredondadas, sem preenchimento.
+- Os ícones do app vivem em `assets/icons/` na raiz do repositório. Copie do handoff para lá quando um ícone for usado (decisão D13). `lock.svg` já existe lá (decisão D11), no mesmo padrão dos demais.
 - Cor sempre por `colorize` com token. Nunca editar o SVG para trocar cor.
 
 ```slint
@@ -63,6 +64,7 @@ Image { source: @image-url("../assets/icons/check.svg"); colorize: Theme.on-acce
 | Navegação | `home`, `calendar`, `habits`, `analytics`, `plus`, `settings`, `chevron-left`, `chevron-right`, `chevron-down`, `more-vertical`, `x` |
 | Ações | `check`, `edit`, `copy`, `trash`, `archive`, `pause`, `skip`, `undo`, `download`, `upload`, `search`, `filter`, `link`, `grip` |
 | Informação | `bell`, `bookmark`, `clock`, `database`, `flame`, `info`, `template`, `trophy` |
+| Só no projeto | `lock` (hábito bloqueado, decisão D11), em `assets/icons/lock.svg` |
 
 Categorias e mecanismos têm ícone próprio; não reaproveitar um no lugar do outro.
 
@@ -115,4 +117,4 @@ Vale o DESIGN.md.
 2. **Escala fora do DESIGN.md:** o esqueleto e as telas usam 13/600 (Chip, Segmented, DayCell), 12/600 (botão +250 ml) e 14/700 (ação do Snackbar), combinações que não existem na escala. Em aberto: formalizar um token de controle 13/600 ou normalizar para a escala. Até a decisão, usar 13/600 só nesses três componentes.
 3. **Rótulo da navegação:** `NavBar.dc.html` e `components.slint` usam 11/500 (inativo) e 11/700 (ativo); o DESIGN.md define `micro` 11/600. Em aberto.
 4. **Espessura de traço dos ícones:** os SVGs têm traço 2 fixo. As telas de referência desenham com 1,9 (ícones de categoria), 2,2/1,8 (navegação ativa/inativa), 2,4 (FAB) e 2,6–3 (check e ×). O DESIGN.md não especifica. Usar os SVGs como estão; `colorize` não muda espessura.
-5. **Cadeado ausente:** o hábito bloqueado exige ícone de cadeado (DESIGN.md §5.1 e §6.5), mas não há `lock.svg` em `assets/icons/`. Em aberto: criar seguindo a convenção de ícones.
+5. **Cor do cadeado:** o ícone existe (`assets/icons/lock.svg`, decisão D11), mas a cor no hábito bloqueado não está definida. Usar `text-muted` até decisão ([estados-visuais.md](estados-visuais.md)).

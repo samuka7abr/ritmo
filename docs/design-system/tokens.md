@@ -2,7 +2,7 @@
 
 Como localizar, nomear e usar os tokens de cor, tipografia, espaço, raio, tamanho e sombra, e como o Rust controla o tema.
 
-Fonte: [DESIGN.md §2](../ritmo-design-handoff/DESIGN.md), [tokens/tokens.json](../ritmo-design-handoff/tokens/tokens.json), [slint/theme.slint](../ritmo-design-handoff/slint/theme.slint)
+Fonte: [DESIGN.md §2](../ritmo-design-handoff/DESIGN.md), [tokens/tokens.json](../ritmo-design-handoff/tokens/tokens.json), [slint/theme.slint](../ritmo-design-handoff/slint/theme.slint), [decisoes.md](../decisoes.md) (D10, D12, D13)
 
 ## Onde estão
 
@@ -45,6 +45,7 @@ Rectangle { background: Theme.surface; border-color: Theme.line; border-radius: 
 | `bg` | Fundo das telas. Também a cor do recorte de 4 px do FAB. |
 | `surface` | Cards e linhas de hábito. |
 | `surface-2` | Trilhas de barra e anel de progresso, tiles, fundo do controle segmentado. |
+| `segmented-active` | Item ativo do controle segmentado. Light: `surface`. Dark: `#2A2F2C`. Token novo (decisão D12, ver [../decisoes.md](../decisoes.md)): adicionar a `tokens.json` e a `Theme` antes de usar. |
 | `sheet` | Só bottom sheets. |
 | `line` | Bordas de 1 px e divisórias. Borda tracejada de "não programado". Borda de checkbox vazio. |
 | `scrim` | Fundo atrás de sheets e diálogos. |
@@ -57,7 +58,7 @@ Rectangle { background: Theme.surface; border-color: Theme.line; border-radius: 
 |---|---|
 | `accent` | Único acento. Progresso, ação primária, concluído, item ativo da navegação, hoje. |
 | `on-accent` | Obrigatório para texto e ícone sobre `accent`. |
-| `accent-soft` | Pílula atrás do ícone ativo da navegação (56×32). |
+| `accent-soft` | Pílula atrás do ícone ativo da navegação (56×32). Fundo da tela "Dia completo" (decisão D12, ver [../decisoes.md](../decisoes.md)). |
 | `accent-text` | Existe em `tokens.json` e `theme.slint`, mas o DESIGN.md não define onde usar. Em aberto: não usar até haver decisão. |
 | `partial`, `partial-soft` | Só o estado parcial. |
 | `missed`, `missed-soft`, `on-missed` | Não cumprido e ações destrutivas (Excluir, Apagar tudo). `on-missed` é o texto sobre `missed` cheio. |
@@ -70,6 +71,7 @@ Sete categorias: genérico, treino, alimentação, hidratação, leitura, estudo
 
 - Uso permitido: ícone da categoria (com fundo `category-soft`), barra de progresso do hábito, gráficos e legendas deles.
 - Exceções previstas no design: checkbox de subtarefa concluída (cor da categoria + check, DESIGN.md §3) e o ponto de 8 px do chip de categoria.
+- Bloco de adição rápida de água (tela Hidratação): fundo na cor da categoria hidratação com alpha (10% no Light, 15% no Dark, o mesmo de `category-soft(water)`) e texto na cor cheia `category-color(water)`. Sem hex próprio (decisão D12, ver [../decisoes.md](../decisoes.md)).
 - Proibido: botão, link, fundo de card, texto corrido, qualquer coisa que compita com o acento.
 - Genérico usa a mesma cor do `accent`. Isso é intencional.
 
@@ -79,7 +81,7 @@ Sete categorias: genérico, treino, alimentação, hidratação, leitura, estudo
 
 ### Heatmap
 
-`Theme.heatmap[0..4]`: cinco níveis. Índice 0 = sem registro ou 0%; 4 = 100%. Dias futuros: transparente com borda tracejada em `line`. Hoje: com contorno. Células de 15 px (dashboard) ou 10 px (anual), gap 3/2, raio 4/3.
+`Theme.heatmap[0..4]`: cinco níveis. Índice 0 = sem registro ou 0%; 4 = 100%. Dias futuros: transparente com borda tracejada em `line` (`Path` com `stroke-dash-array`, decisão D10, ver [estados-visuais.md](estados-visuais.md)). Hoje: com contorno. Células de 15 px (dashboard) ou 10 px (anual), gap 3/2, raio 4/3.
 
 ### Outros tokens de `tokens.json`
 
@@ -88,7 +90,7 @@ Sete categorias: genérico, treino, alimentação, hidratação, leitura, estudo
 
 ### Tipografia
 
-`font-display` (Space Grotesk) e `font-body` (Inter) existem em `Theme`. A escala completa está em `tokens.json` (`type`) e em [tipografia-e-icones.md](tipografia-e-icones.md). Nunca usar fonte do sistema.
+`font-display` (Space Grotesk) e `font-body` (Inter) existem em `Theme`. A escala completa está em `tokens.json` (`type`) e em [tipografia-e-icones.md](tipografia-e-icones.md). Nunca usar fonte do sistema. Os arquivos já estão em `assets/fonts/` (`Inter-Variable.ttf` e `SpaceGrotesk-Variable.ttf`, decisão D13).
 
 ### Espaço
 
@@ -126,8 +128,8 @@ O chip de filtro (altura 36) usa raio 18, que é metade da altura, não um token
 | Token | px | Uso |
 |---|---|---|
 | `touch-min` | 44 | Menor alvo de toque permitido |
-| `button-height` | 52 | Botão principal e secundário |
-| `input-height` | 48 | Campo de texto (DESIGN.md diz 46–48) |
+| `button-height` | 52 | Botão principal e secundário (prevalece sobre os `.dc.html`, decisão D12) |
+| `input-height` | 48 | Campo de texto (DESIGN.md diz 46–48; vale 48, decisão D12) |
 | `nav-height` | 88 | Barra de navegação, sem contar insets |
 | `fab` | 64 | Botão central (+), sobe 30 acima da barra |
 | `check` | 44 | Círculo de conclusão |
@@ -146,10 +148,8 @@ O chip de filtro (altura 36) usa raio 18, que é metade da altura, não um token
 
 Vale o DESIGN.md.
 
-1. **Tokens de `tokens.json` ausentes em `Theme`:** `shadow-card`, todo `motion`, todo `type`, `space-xxs`, `radius-pill`, `size.fab`, `size.check`, `size.category-icon`, `size.button-height`, `size.input-height`, `habit-color-picker`, `brand`. Adicionar a `Theme` antes de usar em tela.
-2. **Cor fora dos tokens:** o item ativo do segmentado no Dark é `#2A2F2C` (citado no DESIGN.md §3 e fixo em `components.slint`), mas não existe em `tokens.json` nem em `Theme`. Falta um token (por exemplo, para o item ativo do segmentado). Em aberto: nome do token.
-3. **Bloco de adição rápida de água** (`Components.dc.html`) usa texto `#1F5FB0` (Light) e `#9CC5FF` (Dark) e fundo com alpha 0x17/0x24 sobre a cor da categoria. Nada disso está em `tokens.json`; o fundo de categoria padrão é 0x1A/0x26. Em aberto: criar tokens ou usar `category-color(water)` e `category-soft(water)`. Não copiar os hex.
-4. **Sombra fora do card hero:** DESIGN.md §2.3 limita sombra ao card hero no claro. `components.slint` e `NavBar.dc.html` dão ao FAB um brilho na cor do acento nos dois temas (alpha 0.28 no Light e 0.22 no Dark em `NavBar.dc.html`; `components.slint` usa 0.28 sempre), e o item ativo do segmentado tem sombra leve no Light. Pela regra, o FAB e o segmentado não têm sombra. Em aberto: se o brilho do FAB for desejado, o DESIGN.md precisa ser atualizado primeiro.
-5. **Raio 12** é usado em `CategoryIcon` e no item ativo do `Segmented` (esqueleto e telas), mas não está na escala de raios do DESIGN.md (10, 14, 16, 18, 22, 24, 28). Os raios 9 (checkbox de subtarefa) e 4/3 (heatmap) vêm do DESIGN.md §3. Em aberto: formalizar o 12 como token.
-6. **Altura de input:** DESIGN.md "46–48", `tokens.json` 48, `Components.dc.html` 44. Usar 48.
-7. **Espaço e raio extras em `tokens.json`:** `xxs` = 2 e `pill` = 999 não aparecem no DESIGN.md. Usar só se uma tela precisar.
+1. **Tokens de `tokens.json` ausentes em `Theme`:** `shadow-card`, todo `motion`, todo `type`, `space-xxs`, `radius-pill`, `size.fab`, `size.check`, `size.category-icon`, `size.button-height`, `size.input-height`, `habit-color-picker`, `brand`, e o novo `segmented-active` (decisão D12). Adicionar a `tokens.json` e a `Theme` antes de usar em tela.
+2. **Sombra fora do card hero:** DESIGN.md §2.3 limita sombra ao card hero no claro. `components.slint` e `NavBar.dc.html` dão ao FAB um brilho na cor do acento nos dois temas (alpha 0.28 no Light e 0.22 no Dark em `NavBar.dc.html`; `components.slint` usa 0.28 sempre), e o item ativo do segmentado tem sombra leve no Light. Pela regra, o FAB e o segmentado não têm sombra. Em aberto: se o brilho do FAB for desejado, o DESIGN.md precisa ser atualizado primeiro.
+3. **Raio 12** é usado em `CategoryIcon` e no item ativo do `Segmented` (esqueleto e telas), mas não está na escala de raios do DESIGN.md (10, 14, 16, 18, 22, 24, 28). Os raios 9 (checkbox de subtarefa) e 4/3 (heatmap) vêm do DESIGN.md §3. Em aberto: formalizar o 12 como token.
+4. **Cartões do "Dia completo":** o `.dc.html` usa um tom esverdeado próprio no fundo e nos cartões. A decisão D12 define só o fundo (`accent-soft`). Em aberto: qual token usar nos cartões.
+5. **Espaço e raio extras em `tokens.json`:** `xxs` = 2 e `pill` = 999 não aparecem no DESIGN.md. Usar só se uma tela precisar.

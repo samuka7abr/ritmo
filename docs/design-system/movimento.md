@@ -31,10 +31,10 @@ Fonte: [DESIGN.md §2.4](../ritmo-design-handoff/DESIGN.md), [tokens.json (motio
 
 O DESIGN.md pede respeitar "remover animações" do sistema, se o Slint expuser.
 
-- Primeiro verificar se a versão do Slint do projeto expõe essa preferência. Não verificado.
+- Primeiro verificar se o Slint 1.19.1 (decisão D9, ver [../decisoes.md](../decisoes.md)) expõe essa preferência. Não verificado.
 - Se não expuser, o Rust lê a configuração do Android por JNI (por exemplo, a escala de duração de animação do sistema) e publica um booleano em `Theme`. Proposta, ainda não existe em `Theme`.
 - Com a preferência ativa, todas as durações da tabela viram 0 e o sheet aparece sem deslizar. O estado final não muda; só o caminho até ele.
-- Confirmar que o Slint aceita `duration` dependente de propriedade dentro de `animate`. Se não aceitar, centralizar as animações num componente base que desligue a animação por inteiro.
+- Confirmar no spike do passo 2.0 ([componentes.md](componentes.md)) que o Slint aceita `duration` dependente de propriedade dentro de `animate`. Se não aceitar, centralizar as animações num componente base que desligue a animação por inteiro.
 
 ## Divergências
 
