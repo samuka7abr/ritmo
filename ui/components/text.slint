@@ -1,0 +1,16 @@
+// Ritmo · texto com estilo da escala tipográfica.
+//
+// Todo texto de componente passa por `Label`: a família vem do token (nunca a
+// fonte do sistema), com tamanho, peso e tracking (`letter-spacing`) da escala.
+
+import { Theme } from "../theme.slint";
+import { TextStyle } from "../types.slint";
+
+export component Label inherits Text {
+    in property <TextStyle> text-style: Theme.type-body;
+    color: Theme.text;
+    font-family: root.text-style.family;
+    font-size: root.text-style.size;
+    font-weight: root.text-style.weight;
+    letter-spacing: root.text-style.tracking;
+}

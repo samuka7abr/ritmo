@@ -20,9 +20,11 @@ O visual pode ser menor que 44 desde que a área tocável tenha pelo menos 44×4
 | Ação do `Snackbar` | 100×52 | Ok |
 | Botões principal e secundário | altura 52 | Ok |
 | Subtarefa | checkbox 28, linha inteira tocável | Ok, desde que a linha tenha ≥ 44 de altura |
-| `Chip` de filtro | altura 36 | Ampliar a área para 44 de altura |
-| Botão inline "+250 ml" | 76×36 | Ampliar a área para 44 de altura |
-| `Toggle` | 52×32 | Ampliar a área para 44 de altura |
+| `Chip` de filtro | altura 36 | Área de 44 de altura implementada (`TouchArea` maior que o visual) |
+| Botão inline "+250 ml" | 76×36 | Área de 44 de altura implementada |
+| `Toggle` | 52×32 | Área de 44 de altura implementada |
+| `SubtaskCheckbox` | 28 | Área 44×44 implementada (a linha inteira deve ser tocável na tela) |
+| Item do `Segmented` | 40 | Área cobre os 48 de altura do trilho |
 | Círculos de dia da semana (formulário) | 42 | Ampliar a área para 44 |
 | Marcador da semana | 24 | Não é alvo; o toque é no cabeçalho do dia |
 | Heatmap | 10 ou 15 | Não interativo |
@@ -60,18 +62,18 @@ Respeitar a configuração do sistema de remover animações. Detalhes e fallbac
 
 ## Leitor de tela
 
-- Todo controle só com ícone (`IconButton`, `Fab`, voltar, menu de ações, editar, configurações) precisa de rótulo acessível. Em `components.slint` o `Fab` já tem; o `IconButton` tem uma colisão de nome em `accessible-label` (ponto 1 de [componentes.md](componentes.md)).
+- Todo controle só com ícone (`IconButton`, `Fab`, voltar, menu de ações, editar, configurações) precisa de rótulo acessível. O `Fab` tem rótulo padrão; o voltar/fechar do `ScreenHeader` também. O `IconButton` usa o `accessible-label` embutido do Slint: a tela deve preenchê-lo.
 - Padrão de rótulo das telas de referência: células de calendário como "<data>, <estado>" (ex.: "30 nov, Parcial"); anéis com o percentual; toggles com "ligado/desligado".
-- Papéis usados no esqueleto: `button`, `checkbox`, `switch`, `tab`. Conferir no spike do passo 2.0 ([componentes.md](componentes.md)), com Slint 1.19.1, se todos existem.
+- Papéis usados: `button`, `checkbox`, `switch`, `tab`, `tab-list`, `progress-indicator`, `groupbox`. Todos existem e compilam no Slint 1.19.1 (spike, [componentes.md](componentes.md)), junto com `accessible-checkable`, `accessible-checked`, `accessible-enabled`, `accessible-item-selected` e `accessible-action-default`.
 - Não verificado: se o backend Android do Slint repassa essas propriedades ao TalkBack. Tratar como risco até testar em aparelho.
 
 ## Insets e áreas seguras
 
 - Respeitar a barra de status no topo e a barra de gestos embaixo (DESIGN.md §8).
-- A barra de navegação tem 88 px e fica **acima** da área de gestos: altura total = 88 + inset inferior. O esqueleto não soma o inset.
+- A barra de navegação tem 88 px e fica **acima** da área de gestos: altura total = 88 + inset inferior. O `NavBar` soma `bottom-inset`; a tela o liga a `Window.safe-area-insets.bottom`. `BottomSheet` também tem `bottom-inset`.
 - Bottom sheets e snackbars também não podem ficar sob a barra de gestos: somar o inset inferior ao padding.
 - Telas empilhadas sem barra inferior: o conteúdo rola até o limite da área de gestos, sem ficar escondido sob ela.
-- Fonte dos insets: versões recentes do Slint expõem insets de área segura na janela (verificar nome e disponibilidade na 1.19.1); se ela não expõe, o Rust lê os insets do Android por JNI e os publica em `Theme` ou numa global própria.
+- Fonte dos insets: o Slint 1.19.1 expõe `Window.safe-area-insets` (`out`, com `top`, `bottom`...). Não verificado que o backend Android o preenche; se não preencher, o Rust lê os insets do Android por JNI e os publica em `Theme` ou numa global própria.
 - O botão/gesto voltar do Android fecha sheet, depois diálogo, depois tela empilhada, nessa ordem.
 
 ## Não especificado no DESIGN.md

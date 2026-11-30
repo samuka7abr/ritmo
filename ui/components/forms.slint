@@ -1,0 +1,77 @@
+// Ritmo · formulários: TextField.
+
+import { Theme } from "../theme.slint";
+import { Label } from "text.slint";
+
+// Campo de texto de 48 de altura, raio 14, borda `line`; foco em `accent` e erro
+// em `missed`, ambos com borda de 2 px (o erro também vem em texto, nunca só cor).
+// PROVISÓRIO (onda 1): `text` é in-out porque o TextInput guarda o que o usuário
+// digita; o Rust lê por `edited(text)`/`accepted(text)` e pode reescrever `text`.
+export component TextField inherits Rectangle {
+    in-out property <string> text;
+    in property <string> label;
+    in property <string> placeholder;
+    // Mensagem de erro. Vazia = sem erro.
+    in property <string> error;
+    in property <InputType> input-type: InputType.text;
+    in property <bool> enabled: true;
+    callback edited(string);
+    callback accepted(string);
+
+    VerticalLayout {
+        spacing: Theme.space-xs;
+        if root.label != "": Label {
+            text: root.label;
+            text-style: Theme.type-caption;
+            color: Theme.text-muted;
+        }
+        Rectangle {
+            height: Theme.input-height;
+            border-radius: Theme.radius-input;
+            background: Theme.surface;
+            border-width: (input.has-focus || root.error != "") ? Theme.border-strong : Theme.border-thin;
+            border-color: root.error != "" ? Theme.missed : input.has-focus ? Theme.accent : Theme.line;
+
+            if input.text == "": Label {
+                x: Theme.space-m;
+                width: parent.width - 2 * Theme.space-m;
+                height: parent.height;
+                text: root.placeholder;
+                text-style: Theme.type-body;
+                color: Theme.text-muted;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+            input := TextInput {
+                x: Theme.space-m;
+                width: parent.width - 2 * Theme.space-m;
+                height: parent.height;
+                text <=> root.text;
+                enabled: root.enabled;
+                input-type: root.input-type;
+                font-family: Theme.type-card-title.family;
+                font-size: Theme.type-card-title.size;
+                font-weight: Theme.type-card-title.weight;
+                color: root.enabled ? Theme.text : Theme.text-muted;
+                selection-background-color: Theme.accent-soft;
+                selection-foreground-color: Theme.text;
+                vertical-alignment: center;
+                single-line: true;
+                accessible-label: root.label;
+                accessible-placeholder-text: root.placeholder;
+                edited => {
+                    root.edited(self.text);
+                }
+                accepted => {
+                    root.accepted(self.text);
+                }
+            }
+        }
+        if root.error != "": Label {
+            text: root.error;
+            text-style: Theme.type-caption;
+            color: Theme.missed;
+            wrap: word-wrap;
+        }
+    }
+}

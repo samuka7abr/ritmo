@@ -1,0 +1,189 @@
+// Ritmo · navegação: NavBar (5 slots, FAB elevado) e ScreenHeader.
+
+import { Theme } from "../theme.slint";
+import { Tab, HeaderLeading } from "../types.slint";
+import { Icons } from "../icons.slint";
+import { Label } from "text.slint";
+import { Icon } from "glyphs.slint";
+import { Fab, IconButton } from "buttons.slint";
+
+// Um slot da barra: pílula `accent-soft` 56×32 atrás do ícone ativo + rótulo 11 px.
+// Ativo em `accent`, inativo em `text-muted`. Rótulo 700 ativo / 500 inativo
+// (PROVISÓRIO, onda 1: DESIGN.md diz micro 11/600; peso extra reforça o estado).
+component NavItem inherits Rectangle {
+    in property <string> label;
+    in property <image> icon;
+    in property <bool> active;
+    callback clicked();
+
+    accessible-role: tab;
+    accessible-label: root.label;
+    accessible-item-selectable: true;
+    accessible-item-selected: root.active;
+    accessible-action-default => {
+        root.clicked();
+    }
+
+    TouchArea {
+        clicked => {
+            root.clicked();
+        }
+    }
+    VerticalLayout {
+        padding-top: Theme.space-s;
+        spacing: Theme.space-xs;
+        alignment: start;
+        HorizontalLayout {
+            alignment: center;
+            Rectangle {
+                width: Theme.nav-pill-width;
+                height: Theme.nav-pill-height;
+                border-radius: self.height / 2;
+                background: root.active ? Theme.accent-soft : transparent;
+                Icon {
+                    source: root.icon;
+                    tint: root.active ? Theme.accent : Theme.text-muted;
+                    size: Theme.icon-l;
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                }
+            }
+        }
+        Label {
+            text: root.label;
+            text-style: Theme.type-micro;
+            font-weight: root.active ? Theme.weight-bold : Theme.weight-medium;
+            color: root.active ? Theme.accent : Theme.text-muted;
+            horizontal-alignment: center;
+        }
+    }
+}
+
+// Barra inferior: Início | Calendário | (+) | Hábitos | Analytics, 5 colunas iguais.
+// Altura 88 + `bottom-inset` (inset da barra de gestos, vem do Rust ou de
+// Window.safe-area-insets.bottom). O FAB sobe 30 px acima da barra: não use `clip`
+// nos ancestrais. `active` é do Rust; o toque só emite navigate/create.
+export component NavBar inherits Rectangle {
+    in property <Tab> active: Tab.dashboard;
+    in property <length> bottom-inset: 0px;
+    callback navigate(Tab);
+    callback create();
+
+    property <length> edge: Theme.space-xs;
+    property <length> slot: (root.width - 2 * root.edge) / 5;
+
+    height: Theme.nav-height + root.bottom-inset;
+    background: Theme.surface;
+    accessible-role: tab-list;
+
+    Rectangle {
+        y: 0px;
+        height: Theme.border-thin;
+        background: Theme.line;
+    }
+    NavItem {
+        x: root.edge;
+        width: root.slot;
+        height: Theme.nav-height;
+        label: "Início";
+        icon: Icons.home;
+        active: root.active == Tab.dashboard;
+        clicked => {
+            root.navigate(Tab.dashboard);
+        }
+    }
+    NavItem {
+        x: root.edge + root.slot;
+        width: root.slot;
+        height: Theme.nav-height;
+        label: "Calendário";
+        icon: Icons.calendar;
+        active: root.active == Tab.calendar;
+        clicked => {
+            root.navigate(Tab.calendar);
+        }
+    }
+    Fab {
+        x: root.edge + 2 * root.slot + (root.slot - self.width) / 2;
+        y: -Theme.fab-lift;
+        clicked => {
+            root.create();
+        }
+    }
+    NavItem {
+        x: root.edge + 3 * root.slot;
+        width: root.slot;
+        height: Theme.nav-height;
+        label: "Hábitos";
+        icon: Icons.habits;
+        active: root.active == Tab.habits;
+        clicked => {
+            root.navigate(Tab.habits);
+        }
+    }
+    NavItem {
+        x: root.edge + 4 * root.slot;
+        width: root.slot;
+        height: Theme.nav-height;
+        label: "Analytics";
+        icon: Icons.analytics;
+        active: root.active == Tab.analytics;
+        clicked => {
+            root.navigate(Tab.analytics);
+        }
+    }
+}
+
+// Cabeçalho de tela: voltar/fechar à esquerda (opcional), título (+ linha superior
+// opcional, ex.: a data no Dashboard) e ações à direita (@children, normalmente
+// IconButton). `large`: título 28 de aba principal; senão 22 de tela empilhada.
+// A margem lateral (page-x) fica por conta da tela.
+export component ScreenHeader inherits Rectangle {
+    in property <string> title;
+    in property <string> overline;
+    in property <HeaderLeading> leading: HeaderLeading.none;
+    in property <bool> large: true;
+    callback back();
+    callback close();
+
+    HorizontalLayout {
+        spacing: Theme.space-xs;
+        if root.leading != HeaderLeading.none: VerticalLayout {
+            alignment: center;
+            IconButton {
+                bordered: false;
+                icon: root.leading == HeaderLeading.back ? Icons.chevron-left : Icons.x;
+                accessible-label: root.leading == HeaderLeading.back ? "Voltar" : "Fechar";
+                clicked => {
+                    if (root.leading == HeaderLeading.back) {
+                        root.back();
+                    } else {
+                        root.close();
+                    }
+                }
+            }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            spacing: Theme.space-xs;
+            if root.overline != "": Label {
+                text: root.overline;
+                text-style: Theme.type-caption;
+                font-weight: Theme.weight-medium;
+                color: Theme.text-muted;
+                overflow: elide;
+            }
+            Label {
+                text: root.title;
+                text-style: root.large ? Theme.type-screen-title : Theme.type-sheet-title;
+                overflow: elide;
+            }
+        }
+        HorizontalLayout {
+            spacing: Theme.space-s;
+            alignment: end;
+            @children
+        }
+    }
+}

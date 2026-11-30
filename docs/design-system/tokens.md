@@ -9,15 +9,17 @@ Fonte: [DESIGN.md §2](../ritmo-design-handoff/DESIGN.md), [tokens/tokens.json](
 | Arquivo | Papel |
 |---|---|
 | `tokens/tokens.json` | Fonte dos valores (Light e Dark). Não replicar os valores em docs nem em código. |
-| `slint/theme.slint` | `export global Theme` com os tokens como propriedades, mais os enums `Category` e `DayStatus`. É o único jeito de uma tela ler um token. |
+| `ui/theme.slint` | `export global Theme` com os tokens como propriedades. É o único jeito de uma tela ler um token. Parte de `slint/theme.slint` do handoff (somente leitura). |
+| `ui/types.slint` | Enums (`Category`, `DayStatus`, `Tab`...) e structs (`TextStyle`...) usados por `Theme` e pelos componentes. |
 | `DESIGN.md §2` | Resumo e regras de uso. Em conflito, vale o DESIGN.md. |
 
-`Theme` deve continuar espelhando `tokens.json`. Conferência feita para este guia: todas as cores de `theme.slint` coincidem com `tokens.json` (Light, Dark, categorias, macros, heatmap). As diferenças são de tokens ausentes, não de valores (ver "Divergências").
+`Theme` espelha `tokens.json` (cores Light e Dark, categorias, macros, heatmap, tipografia, espaço, raios, tamanhos e movimento) e acrescenta os tokens das decisões D12 e da onda 1. Como `docs/ritmo-design-handoff/` é somente leitura, os tokens novos existem só em `ui/theme.slint` (ver "Divergências").
 
 ## Como usar
 
 ```slint
-import { Theme, Category, DayStatus } from "theme.slint";
+import { Theme } from "theme.slint";
+import { Category, DayStatus } from "types.slint";
 
 Rectangle { background: Theme.surface; border-color: Theme.line; border-radius: Theme.radius-card; }
 ```
@@ -26,11 +28,12 @@ Rectangle { background: Theme.surface; border-color: Theme.line; border-radius: 
 - No Rust, o Slint expõe os nomes em snake_case: `ui.global::<Theme>().set_dark(true)`.
 - Cor de categoria: `Theme.category-color(c)` (ícone, barra, gráfico) e `Theme.category-soft(c)` (fundo do quadrado do ícone: a cor com alpha 10% no Light e 15% no Dark).
 - Cor de estado do dia: `Theme.status-color(s)`. Pendente e não programado caem em `text-muted`.
-- Nunca escrever `#RRGGBB`, nome de fonte, `px` de espaço/raio ou `ms` de animação direto numa tela. O `components.slint` atual faz isso em vários pontos; ao validá-lo, mover tudo para `Theme`.
+- Nunca escrever `#RRGGBB`, nome de fonte, `px` de espaço/raio ou `ms` de animação direto numa tela. Os componentes de `ui/components/` seguem isso; restam só os literais que o compilador exige (curva de `animate`, padrão de `stroke-dash-array`), listados em [componentes.md](componentes.md).
 
 ## Como o Rust controla o tema
 
 - `Theme.dark` é `in-out property <bool>`. Só o Rust escreve nela. Nenhuma tela ou componente altera `Theme.dark` nem decide cor por `Theme.dark`.
+- `Theme.reduce-motion` (`in-out`, bool) também é escrita só pelo Rust e zera todas as durações `Theme.motion-*` ([movimento.md](movimento.md)).
 - A fonte é `setting.theme`, com valores `light`, `dark` e `system` (padrão `system`, ver `sql/schema.sql`).
 - `light` e `dark`: o Rust chama `set_dark(false/true)` ao iniciar e quando o usuário muda a opção em Configurações.
 - `system`: o Rust lê o modo do Android e chama `set_dark` com o resultado, reagindo a mudanças enquanto o app está aberto. O Slint expõe o esquema de cores do sistema em versões recentes; se a versão do projeto não expõe, ler `Configuration.uiMode` via JNI.
@@ -45,7 +48,7 @@ Rectangle { background: Theme.surface; border-color: Theme.line; border-radius: 
 | `bg` | Fundo das telas. Também a cor do recorte de 4 px do FAB. |
 | `surface` | Cards e linhas de hábito. |
 | `surface-2` | Trilhas de barra e anel de progresso, tiles, fundo do controle segmentado. |
-| `segmented-active` | Item ativo do controle segmentado. Light: `surface`. Dark: `#2A2F2C`. Token novo (decisão D12, ver [../decisoes.md](../decisoes.md)): adicionar a `tokens.json` e a `Theme` antes de usar. |
+| `segmented-active` | Item ativo do controle segmentado. Light: `surface`. Dark: `#2A2F2C`. Token novo (decisão D12, ver [../decisoes.md](../decisoes.md)), já em `Theme`; falta em `tokens.json` (somente leitura). |
 | `sheet` | Só bottom sheets. |
 | `line` | Bordas de 1 px e divisórias. Borda tracejada de "não programado". Borda de checkbox vazio. |
 | `scrim` | Fundo atrás de sheets e diálogos. |
@@ -61,6 +64,7 @@ Rectangle { background: Theme.surface; border-color: Theme.line; border-radius: 
 | `accent-soft` | Pílula atrás do ícone ativo da navegação (56×32). Fundo da tela "Dia completo" (decisão D12, ver [../decisoes.md](../decisoes.md)). |
 | `accent-text` | Existe em `tokens.json` e `theme.slint`, mas o DESIGN.md não define onde usar. Em aberto: não usar até haver decisão. |
 | `partial`, `partial-soft` | Só o estado parcial. |
+| `partial-half` | **PROVISÓRIO (onda 1):** `partial` a 50%. Metade cheia do `DayCell` com número ([estados-visuais.md](estados-visuais.md)). |
 | `missed`, `missed-soft`, `on-missed` | Não cumprido e ações destrutivas (Excluir, Apagar tudo). `on-missed` é o texto sobre `missed` cheio. |
 | `toggle-off`, `toggle-knob-off` | Toggle desligado. Ligado usa `accent` e `on-accent`. |
 | `snackbar`, `snackbar-text`, `snackbar-action` | Snackbar com cores invertidas ao tema. |
@@ -90,7 +94,7 @@ Sete categorias: genérico, treino, alimentação, hidratação, leitura, estudo
 
 ### Tipografia
 
-`font-display` (Space Grotesk) e `font-body` (Inter) existem em `Theme`. A escala completa está em `tokens.json` (`type`) e em [tipografia-e-icones.md](tipografia-e-icones.md). Nunca usar fonte do sistema. Os arquivos já estão em `assets/fonts/` (`Inter-Variable.ttf` e `SpaceGrotesk-Variable.ttf`, decisão D13).
+`font-display` (Space Grotesk) e `font-body` (Inter) existem em `Theme`. A escala completa está em `tokens.json` (`type`) e em [tipografia-e-icones.md](tipografia-e-icones.md). Em `Theme` cada estilo é um `TextStyle` (`Theme.type-screen-title`, `Theme.type-body`...) com família, tamanho, peso e tracking em px; os componentes o aplicam pelo `Label`. Nunca usar fonte do sistema. Os arquivos estão em `assets/fonts/` (`Inter-Variable.ttf` e `SpaceGrotesk-Variable.ttf`, decisão D13) e são importados por `ui/theme.slint`.
 
 ### Espaço
 
@@ -106,7 +110,7 @@ Grade de 4. Margem lateral padrão `page-x` = 20 (referência de 390 px de largu
 | `xxl` | 24 | Sem regra própria no DESIGN.md; ajuste dentro da grade de 4 |
 | `section` | 28 | Entre seções |
 
-`tokens.json` ainda tem `xxs` = 2, que não está em `Theme` nem no DESIGN.md.
+`xxs` = 2 (`space-xxs`) está em `Theme` e em `tokens.json`, mas não no DESIGN.md.
 
 ### Raios
 
@@ -119,7 +123,9 @@ Grade de 4. Margem lateral padrão `page-x` = 20 (referência de 390 px de largu
 | `card` | 22 | Card, FAB |
 | `hero` | 24 | Card hero (resumo do dia) |
 | `sheet` | 28 | Topo do bottom sheet |
-| `pill` | 999 | Só em `tokens.json` |
+| `pill` | 999 | `radius-pill`, sem uso |
+| `item` | 12 | **PROVISÓRIO (onda 1):** quadrado de ícone de categoria e item do segmentado (fora da escala do DESIGN.md) |
+| `subtask` | 9 | Checkbox de subtarefa (DESIGN.md §3) |
 
 O chip de filtro (altura 36) usa raio 18, que é metade da altura, não um token.
 
@@ -135,21 +141,21 @@ O chip de filtro (altura 36) usa raio 18, que é metade da altura, não um token
 | `check` | 44 | Círculo de conclusão |
 | `category-icon` | 40 | Quadrado do ícone de categoria |
 
-`touch-min` e `nav-height` existem em `Theme`; os demais só em `tokens.json`.
+Todos existem em `Theme`, mais os tamanhos dos componentes (toggle, chip, segmentado, snackbar, anéis 120/84/40 com traço 11/8/3, barras 4/6/8, heatmap 15/10, ícones 12/16/20/22/26, bordas 1/2 px) e as opacidades `opacity-outside-month` (0,55) e `opacity-pressed` (0,7, PROVISÓRIO).
 
 ### Sombra
 
 - Só no tema claro e só no card hero (resumo do dia do Dashboard). No escuro, o card hero usa a borda `line` e nenhuma sombra.
-- Valor em `tokens.json` (`shadow-card`, `none` no Dark). `Theme` não tem esse token.
-- No Slint, `drop-shadow-*` aceita uma sombra só; o valor de `tokens.json` tem duas camadas. Aproximar e validar visualmente contra `screens/Main.dc.html`.
+- Valor em `tokens.json` (`shadow-card`, `none` no Dark). Em `Theme`: `shadow-card-color` (transparente no Dark), `shadow-card-blur` (24) e `shadow-card-offset-y` (8), usados só pelo `HeroCard`.
+- No Slint, `drop-shadow-*` aceita uma sombra só; o valor de `tokens.json` tem duas camadas. Foi aproximado pela camada ampla (alpha 5%). Comparação visual contra `screens/Main.dc.html` pendente ([componentes.md](componentes.md)).
 - Nenhum outro componente tem sombra (ver Divergências).
 
 ## Divergências
 
 Vale o DESIGN.md.
 
-1. **Tokens de `tokens.json` ausentes em `Theme`:** `shadow-card`, todo `motion`, todo `type`, `space-xxs`, `radius-pill`, `size.fab`, `size.check`, `size.category-icon`, `size.button-height`, `size.input-height`, `habit-color-picker`, `brand`, e o novo `segmented-active` (decisão D12). Adicionar a `tokens.json` e a `Theme` antes de usar em tela.
+1. **Tokens só em `Theme`, ausentes de `tokens.json`:** `segmented-active` (D12), `partial-half`, `radius-item`, `radius-subtask`, `type-control`, `type-action`, `weight-*`, `motion-control`, `reduce-motion`, `opacity-*`, os tamanhos de componentes e `shadow-card-color/blur/offset-y` (decompõe o `shadow-card`). O handoff é somente leitura, então `tokens.json` não foi editado. Todos os tokens de `tokens.json` já estão em `Theme` (inclusive `habit-color-picker` como `habit-colors` e `brand` como `brand-*`).
 2. **Sombra fora do card hero:** DESIGN.md §2.3 limita sombra ao card hero no claro. `components.slint` e `NavBar.dc.html` dão ao FAB um brilho na cor do acento nos dois temas (alpha 0.28 no Light e 0.22 no Dark em `NavBar.dc.html`; `components.slint` usa 0.28 sempre), e o item ativo do segmentado tem sombra leve no Light. Pela regra, o FAB e o segmentado não têm sombra. Em aberto: se o brilho do FAB for desejado, o DESIGN.md precisa ser atualizado primeiro.
-3. **Raio 12** é usado em `CategoryIcon` e no item ativo do `Segmented` (esqueleto e telas), mas não está na escala de raios do DESIGN.md (10, 14, 16, 18, 22, 24, 28). Os raios 9 (checkbox de subtarefa) e 4/3 (heatmap) vêm do DESIGN.md §3. Em aberto: formalizar o 12 como token.
+3. **Raio 12** é usado em `CategoryIcon` e no item ativo do `Segmented` (esqueleto e telas), mas não está na escala de raios do DESIGN.md (10, 14, 16, 18, 22, 24, 28). Os raios 9 (checkbox de subtarefa) e 4/3 (heatmap) vêm do DESIGN.md §3. **PROVISÓRIO (onda 1):** `radius-item` = 12. Em aberto: formalizar.
 4. **Cartões do "Dia completo":** o `.dc.html` usa um tom esverdeado próprio no fundo e nos cartões. A decisão D12 define só o fundo (`accent-soft`). Em aberto: qual token usar nos cartões.
 5. **Espaço e raio extras em `tokens.json`:** `xxs` = 2 e `pill` = 999 não aparecem no DESIGN.md. Usar só se uma tela precisar.

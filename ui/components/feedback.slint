@@ -1,0 +1,240 @@
+// Ritmo · feedback: Snackbar, BottomSheet, ConfirmDialog.
+//
+// Visibilidade e temporização são do Rust (`open`, timer do snackbar). O botão
+// voltar do Android fecha sheet, depois diálogo, depois tela: também no Rust.
+
+import { Theme } from "../theme.slint";
+import { Icons } from "../icons.slint";
+import { Label } from "text.slint";
+import { Icon } from "glyphs.slint";
+import { PrimaryButton, SecondaryButton, TextButton } from "buttons.slint";
+
+// Altura 52, raio 16, cores invertidas ao tema, ação "Desfazer" (área ≥ 44 de largura).
+// Sem temporizador nem posição: o Rust mostra/esconde e a tela posiciona (acima da
+// NavBar/inset). `action` vazio esconde a ação.
+export component Snackbar inherits Rectangle {
+    in property <string> message;
+    in property <string> action: "Desfazer";
+    callback action-clicked();
+
+    height: Theme.snackbar-height;
+    border-radius: Theme.radius-button;
+    background: Theme.snackbar;
+    accessible-role: AccessibleRole.text;
+    accessible-label: root.message;
+
+    HorizontalLayout {
+        padding-left: Theme.space-l;
+        padding-right: Theme.space-s;
+        spacing: Theme.space-s;
+        Label {
+            horizontal-stretch: 1;
+            text: root.message;
+            text-style: Theme.type-body;
+            color: Theme.snackbar-text;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        if root.action != "": Rectangle {
+            min-width: Theme.touch-min;
+            accessible-role: button;
+            accessible-label: root.action;
+            accessible-action-default => {
+                root.action-clicked();
+            }
+
+            TouchArea {
+                clicked => {
+                    root.action-clicked();
+                }
+            }
+            HorizontalLayout {
+                padding-left: Theme.space-m;
+                padding-right: Theme.space-m;
+                alignment: center;
+                Label {
+                    text: root.action;
+                    text-style: Theme.type-action;
+                    color: Theme.snackbar-action;
+                    vertical-alignment: center;
+                }
+            }
+        }
+    }
+}
+
+// Scrim + painel `sheet` com raio 28 no topo e alça 40×5. Ocupa o pai (ponha por
+// cima da tela). `open` é do Rust. Entrada 280 ms cubic-bezier(.2,.8,.2,1) e fade
+// do scrim; sem animação com reduce-motion. Só o scrim fecha (`dismissed`); tocar
+// dentro do painel não fecha. `bottom-inset` soma o inset da barra de gestos.
+// PROVISÓRIO (onda 1): altura do painel fixa em `sheet-height` (padrão 600).
+export component BottomSheet inherits Rectangle {
+    in property <bool> open;
+    in property <length> sheet-height: 600px;
+    in property <length> bottom-inset: 0px;
+    callback dismissed();
+
+    // 0 = fechado, 1 = aberto. O estado final não muda com reduce-motion, só o caminho.
+    property <float> t: root.open ? 1 : 0;
+    animate t { duration: Theme.motion-sheet; easing: cubic-bezier(0.2, 0.8, 0.2, 1); }
+
+    visible: root.open || root.t > 0.001;
+
+    Rectangle {
+        background: Theme.scrim;
+        opacity: root.t;
+        TouchArea {
+            clicked => {
+                root.dismissed();
+            }
+        }
+    }
+    Rectangle {
+        height: root.sheet-height + root.bottom-inset;
+        y: parent.height - self.height * root.t;
+        background: Theme.sheet;
+        border-top-left-radius: Theme.radius-sheet;
+        border-top-right-radius: Theme.radius-sheet;
+        accessible-role: groupbox;
+
+        // Absorve o toque para não fechar ao tocar dentro.
+        TouchArea { }
+        Rectangle {
+            y: Theme.space-s;
+            x: (parent.width - self.width) / 2;
+            width: Theme.sheet-handle-width;
+            height: Theme.sheet-handle-height;
+            border-radius: self.height / 2;
+            background: Theme.line;
+        }
+        VerticalLayout {
+            alignment: start;
+            spacing: Theme.space-m;
+            padding: Theme.space-xl;
+            padding-top: Theme.space-section + Theme.space-xs;
+            padding-bottom: Theme.space-xl + root.bottom-inset;
+            @children
+        }
+    }
+}
+
+// Diálogo de confirmação centralizado (ex.: Excluir hábito). Ícone, título, texto,
+// dica opcional e até 3 ações: confirmar (destrutivo por padrão), alternativa
+// (opcional, ex.: Arquivar) e cancelar. Tocar o scrim cancela (PROVISÓRIO, onda 1).
+// Sem animação: o movimento.md não lista o diálogo.
+export component ConfirmDialog inherits Rectangle {
+    in property <bool> open;
+    in property <string> title;
+    in property <string> message;
+    // Caixa de dica (ex.: "Prefere arquivar? ..."). Vazia esconde.
+    in property <string> hint;
+    in property <string> confirm-text;
+    in property <string> alternate-text;
+    in property <string> cancel-text: "Cancelar";
+    in property <image> icon: Icons.trash;
+    in property <bool> destructive: true;
+    callback confirmed();
+    callback alternated();
+    callback cancelled();
+
+    visible: root.open;
+
+    Rectangle {
+        background: Theme.scrim;
+        TouchArea {
+            clicked => {
+                root.cancelled();
+            }
+        }
+    }
+    VerticalLayout {
+        alignment: center;
+        padding-left: Theme.space-xxl;
+        padding-right: Theme.space-xxl;
+        Rectangle {
+            background: Theme.sheet;
+            border-radius: Theme.radius-sheet;
+            accessible-role: groupbox;
+            accessible-label: root.title;
+
+            // Absorve o toque para não cancelar ao tocar dentro.
+            TouchArea { }
+            VerticalLayout {
+                padding: Theme.space-xxl;
+                spacing: Theme.space-m;
+                HorizontalLayout {
+                    alignment: start;
+                    Rectangle {
+                        width: Theme.dialog-icon;
+                        height: Theme.dialog-icon;
+                        border-radius: Theme.radius-button;
+                        background: root.destructive ? Theme.missed-soft : Theme.accent-soft;
+                        Icon {
+                            source: root.icon;
+                            tint: root.destructive ? Theme.missed : Theme.accent;
+                            size: Theme.icon-l;
+                            x: (parent.width - self.width) / 2;
+                            y: (parent.height - self.height) / 2;
+                        }
+                    }
+                }
+                Label {
+                    text: root.title;
+                    text-style: Theme.type-sheet-title;
+                    wrap: word-wrap;
+                }
+                Label {
+                    text: root.message;
+                    text-style: Theme.type-body;
+                    color: Theme.text-muted;
+                    wrap: word-wrap;
+                }
+                if root.hint != "": Rectangle {
+                    background: Theme.surface-2;
+                    border-radius: Theme.radius-input;
+                    HorizontalLayout {
+                        padding: Theme.space-m;
+                        spacing: Theme.space-s;
+                        Icon {
+                            source: Icons.archive;
+                            tint: Theme.text-muted;
+                            size: Theme.icon-s;
+                            y: 0px;
+                        }
+                        Label {
+                            horizontal-stretch: 1;
+                            text: root.hint;
+                            text-style: Theme.type-control;
+                            font-weight: Theme.weight-regular;
+                            wrap: word-wrap;
+                        }
+                    }
+                }
+                VerticalLayout {
+                    spacing: Theme.space-s;
+                    padding-top: Theme.space-xs;
+                    PrimaryButton {
+                        text: root.confirm-text;
+                        destructive: root.destructive;
+                        clicked => {
+                            root.confirmed();
+                        }
+                    }
+                    if root.alternate-text != "": SecondaryButton {
+                        text: root.alternate-text;
+                        clicked => {
+                            root.alternated();
+                        }
+                    }
+                    TextButton {
+                        text: root.cancel-text;
+                        muted: true;
+                        clicked => {
+                            root.cancelled();
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

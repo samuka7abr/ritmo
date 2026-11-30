@@ -1,0 +1,35 @@
+// Ritmo · ícones: imagem tingida e quadrado de ícone de categoria.
+
+import { Theme } from "../theme.slint";
+import { Category } from "../types.slint";
+import { Icons } from "../icons.slint";
+
+// SVG de traço (#000) pintado por `colorize` com um token. Decorativo para leitor
+// de tela: quem o usa dentro de um controle põe `accessible-label` no controle.
+export component Icon inherits Image {
+    in property <color> tint: Theme.text;
+    in property <length> size: Theme.icon-m;
+    width: root.size;
+    height: root.size;
+    colorize: root.tint;
+    accessible-role: none;
+}
+
+// Quadrado 40, raio 12, fundo `category-soft`, ícone 20 na cor da categoria.
+// Para outro tamanho (ex.: 60 no detalhe do hábito) defina width e height.
+export component CategoryIcon inherits Rectangle {
+    in property <Category> category;
+    // Padrão: ícone da categoria. O hábito pode ter ícone próprio (Icons.by-name).
+    in property <image> icon: Icons.category(root.category);
+    width: Theme.category-icon;
+    height: Theme.category-icon;
+    border-radius: Theme.radius-item;
+    background: Theme.category-soft(root.category);
+    Icon {
+        source: root.icon;
+        tint: Theme.category-color(root.category);
+        size: min(root.width, root.height) / 2;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+    }
+}

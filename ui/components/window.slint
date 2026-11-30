@@ -1,0 +1,11 @@
+// Ritmo · janela base. Fixa a fonte padrão (nunca a do sistema) e o fundo `bg`.
+// O .slint raiz (app.slint, gallery.slint) herda daqui.
+
+import { Theme } from "../theme.slint";
+
+export component RitmoWindow inherits Window {
+    default-font-family: Theme.font-body;
+    default-font-size: Theme.type-body.size;
+    default-font-weight: Theme.weight-regular;
+    background: Theme.bg;
+}

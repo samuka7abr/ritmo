@@ -1,0 +1,245 @@
+// Ritmo · seleção: CheckCircle, SubtaskCheckbox, Toggle, Chip, Segmented.
+//
+// Estado com dono único no Rust: todas as propriedades de estado são `in`.
+// O toque só emite o callback com o valor pedido; quem muda o estado é o Rust
+// (que pode recusar, ex.: hábito bloqueado) devolvendo a propriedade.
+
+import { Theme } from "../theme.slint";
+import { Category } from "../types.slint";
+import { Icons } from "../icons.slint";
+import { Label } from "text.slint";
+import { Icon } from "glyphs.slint";
+
+// Círculo de conclusão 44. Vazio: borda 2 px `line`. Feito: accent + check on-accent.
+// `locked` (dependência não concluída): cadeado, sem toque. Toque = conclusão manual.
+export component CheckCircle inherits Rectangle {
+    in property <bool> checked;
+    in property <bool> locked: false;
+    // Valor pedido (o inverso de `checked`).
+    callback toggled(bool);
+
+    width: Theme.check;
+    height: Theme.check;
+    border-radius: self.width / 2;
+    background: root.checked ? Theme.accent : transparent;
+    border-width: root.checked ? 0px : Theme.border-strong;
+    border-color: Theme.line;
+    animate background { duration: Theme.motion-control; easing: ease-out; }
+    accessible-role: checkbox;
+    accessible-checkable: true;
+    accessible-checked: root.checked;
+    accessible-enabled: !root.locked;
+    accessible-action-default => {
+        if (!root.locked) {
+            root.toggled(!root.checked);
+        }
+    }
+
+    TouchArea {
+        enabled: !root.locked;
+        clicked => {
+            root.toggled(!root.checked);
+        }
+    }
+    Icon {
+        source: Icons.check;
+        tint: Theme.on-accent;
+        size: Theme.icon-m;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        opacity: root.checked ? 1 : 0;
+        animate opacity { duration: Theme.motion-control; easing: ease-out; }
+    }
+    if root.locked: Icon {
+        source: Icons.lock;
+        tint: Theme.text-muted;
+        size: Theme.icon-m;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+    }
+}
+
+// Checkbox de subtarefa: quadrado 28, raio 9. Feito: cor da categoria + check.
+// A área tocável é 44×44 centrada; a linha inteira da subtarefa deve ser tocável
+// (use um TouchArea na linha e este componente só como visual, se preferir).
+export component SubtaskCheckbox inherits Rectangle {
+    in property <bool> checked;
+    in property <Category> category;
+    callback toggled(bool);
+
+    width: Theme.subtask-check;
+    height: Theme.subtask-check;
+    border-radius: Theme.radius-subtask;
+    background: root.checked ? Theme.category-color(root.category) : transparent;
+    border-width: root.checked ? 0px : Theme.border-strong;
+    border-color: Theme.line;
+    animate background { duration: Theme.motion-control; easing: ease-out; }
+    accessible-role: checkbox;
+    accessible-checkable: true;
+    accessible-checked: root.checked;
+    accessible-action-default => {
+        root.toggled(!root.checked);
+    }
+
+    TouchArea {
+        width: max(parent.width, Theme.touch-min);
+        height: max(parent.height, Theme.touch-min);
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        clicked => {
+            root.toggled(!root.checked);
+        }
+    }
+    Icon {
+        source: Icons.check;
+        tint: Theme.on-accent;
+        size: Theme.icon-s;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        opacity: root.checked ? 1 : 0;
+        animate opacity { duration: Theme.motion-control; easing: ease-out; }
+    }
+}
+
+// Interruptor 52×32, knob 26. Área tocável 52×44.
+export component Toggle inherits Rectangle {
+    in property <bool> on;
+    // Valor pedido (o inverso de `on`).
+    callback toggled(bool);
+
+    width: Theme.toggle-width;
+    height: Theme.toggle-height;
+    border-radius: self.height / 2;
+    background: root.on ? Theme.accent : Theme.toggle-off;
+    animate background { duration: Theme.motion-control; easing: ease-out; }
+    accessible-role: switch;
+    accessible-checkable: true;
+    accessible-checked: root.on;
+    accessible-action-default => {
+        root.toggled(!root.on);
+    }
+
+    TouchArea {
+        width: max(parent.width, Theme.touch-min);
+        height: max(parent.height, Theme.touch-min);
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        clicked => {
+            root.toggled(!root.on);
+        }
+    }
+    Rectangle {
+        width: Theme.toggle-knob;
+        height: Theme.toggle-knob;
+        y: (parent.height - self.height) / 2;
+        x: root.on ? parent.width - self.width - Theme.toggle-inset : Theme.toggle-inset;
+        border-radius: self.height / 2;
+        background: root.on ? Theme.on-accent : Theme.toggle-knob-off;
+        animate x { duration: Theme.motion-control; easing: ease-out; }
+        animate background { duration: Theme.motion-control; easing: ease-out; }
+    }
+}
+
+// Chip de filtro: altura 36, raio 18. Selecionado: fundo `text`, texto `bg`.
+// Ponto de 8 px na cor da categoria é opcional (`has-dot`). Área tocável com 44 de altura.
+export component Chip inherits Rectangle {
+    in property <string> text;
+    in property <bool> selected;
+    in property <bool> has-dot: false;
+    in property <Category> category;
+    callback clicked();
+
+    height: Theme.chip-height;
+    border-radius: self.height / 2;
+    background: root.selected ? Theme.text : Theme.surface;
+    border-width: root.selected ? 0px : Theme.border-thin;
+    border-color: Theme.line;
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-checkable: true;
+    accessible-checked: root.selected;
+    accessible-action-default => {
+        root.clicked();
+    }
+
+    TouchArea {
+        width: max(parent.width, Theme.touch-min);
+        height: max(parent.height, Theme.touch-min);
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        clicked => {
+            root.clicked();
+        }
+    }
+    HorizontalLayout {
+        padding-left: Theme.space-l;
+        padding-right: Theme.space-l;
+        spacing: Theme.space-s;
+        alignment: center;
+        if root.has-dot: VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: Theme.dot;
+                height: Theme.dot;
+                border-radius: self.height / 2;
+                background: Theme.category-color(root.category);
+            }
+        }
+        Label {
+            text: root.text;
+            text-style: Theme.type-control;
+            color: root.selected ? Theme.bg : Theme.text;
+            vertical-alignment: center;
+        }
+    }
+}
+
+// Controle segmentado (Dia/Semana/Mês, Ativos/Pausados/Arquivados...).
+// Trilho `surface-2`, raio 16, padding 4, altura 48. Item ativo `segmented-active`
+// (D12), sem sombra. A área tocável de cada item cobre os 48 de altura.
+export component Segmented inherits Rectangle {
+    in property <[string]> options;
+    in property <int> current: 0;
+    callback selected(int);
+
+    height: Theme.segmented-height;
+    border-radius: Theme.radius-button;
+    background: Theme.surface-2;
+    accessible-role: tab-list;
+
+    HorizontalLayout {
+        padding: Theme.space-xs;
+        spacing: Theme.space-xs;
+        for option[i] in root.options: Rectangle {
+            horizontal-stretch: 1;
+            border-radius: Theme.radius-item;
+            background: i == root.current ? Theme.segmented-active : transparent;
+            animate background { duration: Theme.motion-control; easing: ease-out; }
+            accessible-role: tab;
+            accessible-label: option;
+            accessible-item-selectable: true;
+            accessible-item-selected: i == root.current;
+            accessible-action-default => {
+                root.selected(i);
+            }
+
+            TouchArea {
+                y: -Theme.space-xs;
+                height: parent.height + 2 * Theme.space-xs;
+                clicked => {
+                    root.selected(i);
+                }
+            }
+            Label {
+                width: parent.width;
+                height: parent.height;
+                text: option;
+                text-style: Theme.type-control;
+                color: i == root.current ? Theme.text : Theme.text-muted;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+        }
+    }
+}

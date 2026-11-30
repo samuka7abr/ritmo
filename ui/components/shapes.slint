@@ -1,0 +1,34 @@
+// Ritmo · formas auxiliares.
+
+import { Theme } from "../theme.slint";
+
+// Borda tracejada de retângulo arredondado (ou círculo, se radius = metade do lado).
+// Usada por "não programado"/dia neutro (DayCell, StatusMarker) e dias futuros do
+// heatmap. Decisão D10: `Path` com `stroke-dash-array` (existe no Slint 1.19.1).
+// O Slint 1.19.1 só aceita literais de comprimento em `stroke-dash-array` (sem
+// token nem expressão), então o padrão 4 px traço / 3 px vão fica escrito aqui.
+export component DashedBorder inherits Rectangle {
+    in property <length> radius;
+    in property <length> thickness: Theme.border-strong;
+    in property <color> tint: Theme.line;
+
+    // Geometria do traço central, em px (1 unidade de viewbox = 1 px).
+    property <float> w: root.width / 1px;
+    property <float> h: root.height / 1px;
+    property <float> t: root.thickness / 1px;
+    property <float> x0: t / 2;
+    property <float> x1: w - t / 2;
+    property <float> y1: h - t / 2;
+    property <float> r: max(root.radius / 1px - t / 2, 0.01);
+
+    Path {
+        width: parent.width;
+        height: parent.height;
+        viewbox-width: root.w;
+        viewbox-height: root.h;
+        commands: "M \{root.x0 + root.r} \{root.x0} L \{root.x1 - root.r} \{root.x0} A \{root.r} \{root.r} 0 0 1 \{root.x1} \{root.x0 + root.r} L \{root.x1} \{root.y1 - root.r} A \{root.r} \{root.r} 0 0 1 \{root.x1 - root.r} \{root.y1} L \{root.x0 + root.r} \{root.y1} A \{root.r} \{root.r} 0 0 1 \{root.x0} \{root.y1 - root.r} L \{root.x0} \{root.x0 + root.r} A \{root.r} \{root.r} 0 0 1 \{root.x0 + root.r} \{root.x0} Z";
+        stroke: root.tint;
+        stroke-width: root.thickness;
+        stroke-dash-array: [4px, 3px];
+    }
+}

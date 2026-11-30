@@ -1,0 +1,187 @@
+// Ritmo · botões: PrimaryButton, SecondaryButton, TextButton, IconButton, Fab.
+//
+// Só exibem e emitem `clicked()`. Botão que age no Rust fica por conta de quem usa.
+
+import { Theme } from "../theme.slint";
+import { Icons } from "../icons.slint";
+import { Label } from "text.slint";
+import { Icon } from "glyphs.slint";
+
+// accent, texto on-accent 15/700, altura 52, raio 16. No toque escurece ~12% em 120 ms.
+// `destructive`: fundo `missed` + texto `on-missed` (Excluir definitivamente).
+export component PrimaryButton inherits Rectangle {
+    in property <string> text;
+    in property <bool> enabled: true;
+    in property <bool> destructive: false;
+    callback clicked();
+
+    height: Theme.button-height;
+    border-radius: Theme.radius-button;
+    background: !root.enabled ? Theme.surface-2
+        : root.destructive ? (touch.pressed ? Theme.missed.darker(0.12) : Theme.missed)
+        : (touch.pressed ? Theme.accent.darker(0.12) : Theme.accent);
+    animate background { duration: Theme.motion-fast; easing: ease-out; }
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-enabled: root.enabled;
+    accessible-action-default => {
+        if (root.enabled) {
+            root.clicked();
+        }
+    }
+
+    touch := TouchArea {
+        enabled: root.enabled;
+        clicked => {
+            root.clicked();
+        }
+    }
+    Label {
+        x: Theme.space-l;
+        width: parent.width - 2 * Theme.space-l;
+        height: parent.height;
+        text: root.text;
+        text-style: Theme.type-button;
+        color: !root.enabled ? Theme.text-muted : root.destructive ? Theme.on-missed : Theme.on-accent;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+}
+
+// Borda `line`, transparente, texto 15/600. `destructive`: borda e texto em `missed`.
+export component SecondaryButton inherits Rectangle {
+    in property <string> text;
+    in property <bool> destructive: false;
+    callback clicked();
+
+    height: Theme.button-height;
+    border-radius: Theme.radius-button;
+    border-width: Theme.border-thin;
+    border-color: root.destructive ? Theme.missed : Theme.line;
+    background: touch.pressed ? Theme.surface-2 : transparent;
+    animate background { duration: Theme.motion-fast; easing: ease-out; }
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-action-default => {
+        root.clicked();
+    }
+
+    touch := TouchArea {
+        clicked => {
+            root.clicked();
+        }
+    }
+    Label {
+        x: Theme.space-l;
+        width: parent.width - 2 * Theme.space-l;
+        height: parent.height;
+        text: root.text;
+        text-style: Theme.type-card-title;
+        color: root.destructive ? Theme.missed : Theme.text;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+}
+
+// Botão só de texto ("+ Adicionar", "Cancelar"). Altura mínima 44.
+// PROVISÓRIO (onda 1): não estava no catálogo; `muted` usa text-muted em vez de accent.
+export component TextButton inherits Rectangle {
+    in property <string> text;
+    in property <bool> muted: false;
+    callback clicked();
+
+    min-height: Theme.touch-min;
+    min-width: Theme.touch-min;
+    border-radius: Theme.radius-button;
+    background: touch.pressed ? Theme.surface-2 : transparent;
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-action-default => {
+        root.clicked();
+    }
+
+    touch := TouchArea {
+        clicked => {
+            root.clicked();
+        }
+    }
+    HorizontalLayout {
+        padding-left: Theme.space-m;
+        padding-right: Theme.space-m;
+        alignment: center;
+        Label {
+            text: root.text;
+            text-style: Theme.type-action;
+            color: root.muted ? Theme.text-muted : Theme.accent;
+            vertical-alignment: center;
+        }
+    }
+}
+
+// 44×44, raio 14, surface + borda. Preencha `accessible-label` ao usar (só ícone).
+// `bordered: false` é o botão voltar/fechar do cabeçalho, sem fundo nem borda.
+export component IconButton inherits Rectangle {
+    in property <image> icon;
+    in property <color> tint: Theme.text;
+    in property <bool> bordered: true;
+    callback clicked();
+
+    width: Theme.touch-min;
+    height: Theme.touch-min;
+    border-radius: Theme.radius-input;
+    background: touch.pressed ? Theme.surface-2 : (root.bordered ? Theme.surface : transparent);
+    border-width: root.bordered ? Theme.border-thin : 0px;
+    border-color: Theme.line;
+    animate background { duration: Theme.motion-fast; easing: ease-out; }
+    accessible-role: button;
+    accessible-action-default => {
+        root.clicked();
+    }
+
+    touch := TouchArea {
+        clicked => {
+            root.clicked();
+        }
+    }
+    Icon {
+        source: root.icon;
+        tint: root.tint;
+        size: Theme.icon-m;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+    }
+}
+
+// Botão central (+) da navegação: 64×64, raio 22, accent, borda 4 px na cor `bg`
+// (o recorte). Sem sombra/brilho (tokens.md, Divergências 2).
+export component Fab inherits Rectangle {
+    callback clicked();
+
+    width: Theme.fab;
+    height: Theme.fab;
+    border-radius: Theme.radius-card;
+    border-width: Theme.fab-border;
+    border-color: Theme.bg;
+    background: touch.pressed ? Theme.accent.darker(0.12) : Theme.accent;
+    animate background { duration: Theme.motion-fast; easing: ease-out; }
+    accessible-role: button;
+    accessible-label: "Criar hábito ou registrar atividade";
+    accessible-action-default => {
+        root.clicked();
+    }
+
+    touch := TouchArea {
+        clicked => {
+            root.clicked();
+        }
+    }
+    Icon {
+        source: Icons.plus;
+        tint: Theme.on-accent;
+        size: Theme.icon-fab;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+    }
+}

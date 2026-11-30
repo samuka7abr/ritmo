@@ -10,7 +10,7 @@ Fonte: [DESIGN.md §3 (Estados do calendário), §5.1, §6.2, §6.3, §6.5](../r
 2. **Um visual por estado, em todo lugar:** célula do mês, marcador da semana, legenda, detalhe do hábito, selos. Nenhuma tela cria variação própria de cor ou forma.
 3. **A UI não calcula estado.** Ela recebe o `DayStatus` já calculado pelo domínio (regras em DESIGN.md §6.2 e §6.3, com as decisões D2 e D8 de [../decisoes.md](../decisoes.md)) e só desenha.
 4. Todo estado tem nome textual acessível (ver [acessibilidade.md](acessibilidade.md)).
-5. **Tracejado** (não programado, dia neutro, dias futuros do heatmap): `Path` com `stroke-dash-array`. Se a propriedade não existir no Slint 1.19.1, usar SVG de anel tracejado com `colorize` (decisão D10). Validar no spike do passo 2.0 ([componentes.md](componentes.md)).
+5. **Tracejado** (não programado, dia neutro, dias futuros do heatmap): `Path` com `stroke-dash-array` (decisão D10). **Confirmado no spike:** a propriedade existe no Slint 1.19.1 e renderiza; só aceita literais (`[4px, 3px]`). Está em `DashedBorder` ([componentes.md](componentes.md)); o SVG de anel tracejado não foi necessário.
 
 ## Os cinco estados
 
@@ -29,6 +29,10 @@ Detalhes da referência (`Components.dc.html`, função `mark`):
 - O meio preenchimento do parcial é um conic-gradient: começa no topo, sentido horário, metade em `partial` e o resto em `partial-soft`.
 - Os ícones são `check.svg` e `x.svg`, em traço grosso, dentro do marcador.
 - Marcador na legenda: 26 px. Marcador da visão Semana: 24 px.
+
+Implementação: `StatusMarker` (`ui/components/habits.slint`) desenha os cinco estados em qualquer tamanho (legenda 26, semana 24, mês 38); o `DayCell` o usa com o número do dia.
+
+**Célula com número (Mês), PROVISÓRIO (onda 1):** o número substitui o ícone (check, ×) e a forma do círculo continua. Para o número seguir legível sobre a metade cheia do parcial, essa metade usa `partial-half` (`partial` a 50%) em vez de `partial` cheio, e o número usa `text` (`on-accent` no concluído, `text-muted` no não programado). Sem número (legenda, visão Semana) a metade é `partial` cheio, como no design. O número em `text` no não cumprido também evita o contraste baixo de `missed` sobre `missed-soft` ([acessibilidade.md](acessibilidade.md)).
 
 ### Estado do hábito por dia (decisão D2)
 
@@ -76,7 +80,7 @@ No Mês, o número do dia ocupa o círculo e substitui o ícone (check, ×). A f
 Não é um valor de `DayStatus`. Vale para a linha de hábito (`HabitRow`) quando há dependência não concluída no dia (DESIGN.md §5.1, §6.5).
 
 - Ícone de cadeado no lugar do check: `assets/icons/lock.svg` (24×24, traço 2, pontas arredondadas; decisão D11), tingido por `colorize`.
-- Check desabilitado: o toque não conclui.
+- Check desabilitado: o toque não conclui. Implementado em `CheckCircle`/`HabitRow` (`locked`).
 - Subtítulo "Depois de <hábito>".
 - Não muda o cálculo de "não cumprido".
 - O DESIGN.md diz que este estado não está desenhado. Cor do cadeado não definida: usar `text-muted` até decisão.
@@ -96,6 +100,6 @@ O check vazio usa borda `line` e o estado pendente do calendário usa `text-mute
 
 Vale o DESIGN.md.
 
-1. **Célula do mês em `Calendar.dc.html` e `DayCell` do esqueleto:** mostram só o número, com parcial = `partial-soft` cheio + borda (mesma forma do não cumprido, só muda a cor) e pendente com borda `line`. O DESIGN.md exige parcial meio preenchido e pendente com borda `text-muted`. Seguir o DESIGN.md. O `DayCell` também não desenha "não programado" tracejado (nem o dia neutro).
+1. **Célula do mês em `Calendar.dc.html` e `DayCell` do esqueleto:** mostram só o número, com parcial = `partial-soft` cheio + borda (mesma forma do não cumprido, só muda a cor) e pendente com borda `line`. O DESIGN.md exige parcial meio preenchido e pendente com borda `text-muted`. Seguido o DESIGN.md: o `DayCell` de `ui/` desenha os cinco estados, inclusive o tracejado (e o dia neutro).
 2. **"Pulado"** (§6.2) sai do cálculo do dia como não programado, mas o DESIGN.md não define visual próprio. Em aberto: até decisão, tratar como não programado no calendário.
 3. **`Theme.status-color`:** devolve `text-muted` para pendente e não programado. A borda tracejada de não programado é `line` e o ícone/texto é `text-muted`; não usar `status-color` para a borda.

@@ -10,7 +10,7 @@ Fonte: [DESIGN.md §1–§3](../ritmo-design-handoff/DESIGN.md), [README do hand
 |---|---|
 | [tokens.md](tokens.md) | Onde ficam os tokens, nomes, como o Rust controla `Theme.dark`, regra de uso de cada família |
 | [tipografia-e-icones.md](tipografia-e-icones.md) | Fontes, escala, ícones SVG, marca e logo |
-| [componentes.md](componentes.md) | Catálogo de componentes, nome em `components.slint`, pontos a verificar no esqueleto |
+| [componentes.md](componentes.md) | Catálogo e API real dos componentes de `ui/`, resultado do spike do Slint 1.19.1, pendências e decisões provisórias |
 | [estados-visuais.md](estados-visuais.md) | Os 5 estados do calendário/hábito, o dia neutro e o bloqueado |
 | [movimento.md](movimento.md) | Durações, easings e redução de animação |
 | [acessibilidade.md](acessibilidade.md) | Toque mínimo, contraste, estado sem depender de cor, insets |
@@ -32,14 +32,14 @@ Onde uma decisão muda o DESIGN.md, os arquivos desta pasta citam "(decisão Dn,
 
 | Assunto | Onde |
 |---|---|
-| Tokens de `tokens.json` ausentes em `theme.slint`, incluindo o novo `segmented-active`; sombra do FAB; raio 12 fora da escala; sombra fora do card hero; cartões do "Dia completo" | [tokens.md](tokens.md) |
+| Tokens que existem só em `Theme` (handoff é somente leitura), como `segmented-active`; sombra do FAB; raio 12 fora da escala; sombra fora do card hero; cartões do "Dia completo" | [tokens.md](tokens.md) |
 | Escala tipográfica (13/600, 14/700, 12/600), peso do rótulo da navegação, espessura de traço dos ícones, cor do cadeado | [tipografia-e-icones.md](tipografia-e-icones.md) |
-| `components.slint` com literais e sem `font-family`; altura do segmentado; pontos do spike do passo 2.0 | [componentes.md](componentes.md) |
+| Altura do segmentado; pendências do spike (Android, comparação com os `.dc.html`); decisões provisórias da onda 1 | [componentes.md](componentes.md) |
 | Célula do mês sem meio preenchimento e com borda de pendente errada, "pulado" sem visual, cor do cadeado | [estados-visuais.md](estados-visuais.md) |
 | Token `default` 200 ms sem uso, 150–180 ms sem token | [movimento.md](movimento.md) |
 | Alvos abaixo de 44 (chip, +250 ml, toggle, círculos de dia 42) | [acessibilidade.md](acessibilidade.md) |
 
 ## Pendências fora do design
 
-- `components.slint` é esqueleto não compilado. O spike do passo 2.0 do [fluxo de trabalho](../convencoes/fluxo-de-trabalho.md) compila e corrige o arquivo com Slint 1.19.1 (decisão D10, ver [../decisoes.md](../decisoes.md); detalhes em [componentes.md](componentes.md)).
+- O spike do passo 2.0 do [fluxo de trabalho](../convencoes/fluxo-de-trabalho.md) foi feito: `ui/theme.slint` e `ui/components/` compilam com Slint 1.19.1 e têm galeria (`cargo run -p ritmo-ui --example gallery`). Resultado e pendências (Android, comparação com os `.dc.html`) em [componentes.md](componentes.md). O `components.slint` do handoff continua sendo só o esqueleto original.
 - Imagens de referência das telas (`screens/png/`) não foram exportadas.

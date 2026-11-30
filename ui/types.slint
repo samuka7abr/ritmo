@@ -1,0 +1,48 @@
+// Ritmo · tipos compartilhados (enums e structs). Só dados, sem lógica.
+//
+// Enums de estado vêm calculados do Rust (domínio); a UI só desenha.
+// Para o Rust enxergar estes tipos, o .slint raiz (app.slint / gallery.slint)
+// precisa reexportá-los: `export { Category, DayStatus, Tab } from "types.slint";`
+
+export enum Category { generic, workout, food, water, reading, study, sleep }
+
+// Estado visual do dia/hábito (docs/design-system/estados-visuais.md).
+export enum DayStatus { done, partial, pending, missed, unscheduled }
+
+// Abas da navegação inferior (o FAB central não é uma aba).
+export enum Tab { dashboard, calendar, habits, analytics }
+
+// Tom do selo (Badge).
+export enum BadgeTone { neutral, accent, partial, missed }
+
+// Ação à esquerda do cabeçalho de tela.
+export enum HeaderLeading { none, back, close }
+
+// Anel de progresso: 120/84/40 px com traço 11/8/3 (DESIGN.md §3).
+export enum RingSize { large, medium, small }
+
+// Célula do heatmap: nível 0..4, dia futuro ou dia neutro (sem hábito programado, D8).
+export enum HeatKind { level, future, neutral }
+
+// Estilo de texto da escala tipográfica (tokens.json `type`).
+export struct TextStyle {
+    family: string,
+    size: length,
+    weight: int,
+    // letter-spacing já em px (em × tamanho da fonte).
+    tracking: length,
+}
+
+// Uma célula do Heatmap. `level` só vale para HeatKind.level.
+export struct HeatCell {
+    kind: HeatKind,
+    level: int,
+    today: bool,
+}
+
+// Botão de adição rápida de água. `ml` é a quantidade canônica (ml);
+// `label` já vem formatado pelo Rust na unidade escolhida (ml/oz).
+export struct QuickAmount {
+    label: string,
+    ml: int,
+}
