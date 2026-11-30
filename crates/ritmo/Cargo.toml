@@ -1,0 +1,15 @@
+[package]
+name = "ritmo"
+description = "Composição: android_main e main de desktop."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+ritmo-domain = { workspace = true }
+ritmo-app = { workspace = true }
+ritmo-storage = { workspace = true }
+ritmo-android = { workspace = true }
+ritmo-ui = { workspace = true }

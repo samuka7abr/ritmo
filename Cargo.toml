@@ -1,0 +1,29 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/ritmo-domain",
+    "crates/ritmo-app",
+    "crates/ritmo-storage",
+    "crates/ritmo-android",
+    "crates/ritmo-ui",
+    "crates/ritmo",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+license = "UNLICENSED"
+publish = false
+
+[workspace.dependencies]
+ritmo-domain = { path = "crates/ritmo-domain" }
+ritmo-app = { path = "crates/ritmo-app" }
+ritmo-storage = { path = "crates/ritmo-storage" }
+ritmo-android = { path = "crates/ritmo-android" }
+ritmo-ui = { path = "crates/ritmo-ui" }
+
+chrono = { version = "0.4", default-features = false, features = ["std", "clock"] }
+thiserror = "2"
+slint = { version = "=1.19.1" }
+slint-build = { version = "=1.19.1" }
