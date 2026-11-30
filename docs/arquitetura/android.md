@@ -6,10 +6,19 @@ Fonte: [DESIGN.md §8](../ritmo-design-handoff/DESIGN.md), com §2.4, §4, §6.9
 
 O que é "a decidir" aqui depende de escolhas ainda abertas em [stack](stack.md).
 
+## Projeto Android
+
+Decisão D9 (ver [decisoes](../decisoes.md)):
+
+- **`minSdk` 26** (Android 8). Todo aparelho suportado tem ícone adaptativo e canais de notificação.
+- **Build.** `cargo-ndk` compila a biblioteca Rust (`cdylib` com `android_main`, Slint com `backend-android-activity-06`). O projeto Gradle em `android/` empacota o APK com as `.so` geradas e o código Kotlin ([estrutura](estrutura-do-projeto.md)).
+- **Activity.** `NativeActivity` ou uma subclasse dela. A escolha entre as duas está pendente ([stack](stack.md)).
+- **Módulo Kotlin.** Dentro do projeto Gradle: alarmes (`AlarmManager`), receptores (`BroadcastReceiver`, `BOOT_COMPLETED`) e notificações. O Rust o chama pelo crate `jni`.
+
 ## Tema do sistema
 
 - `Theme.dark` é definido pelo Rust a partir de `setting.theme` (`light`, `dark` ou `system`).
-- Com `system`, ler o modo do Android e reagir a mudanças enquanto o app estiver aberto. Se a versão escolhida do Slint expuser o esquema de cores do sistema, usar isso; senão, ler `Configuration.uiMode` por JNI.
+- Com `system`, ler o modo do Android e reagir a mudanças enquanto o app estiver aberto. Se o Slint 1.19.1 expuser o esquema de cores do sistema, usar isso; senão, ler `Configuration.uiMode` por JNI.
 - O app pode estar em um tema diferente do sistema (usuário escolheu Escuro com o sistema Claro). A cor dos ícones da barra de status e da barra de gestos deve acompanhar o tema do app, não o do sistema, para não ficar ilegível. Aplicar por JNI.
 - Light e Dark têm o mesmo layout; só trocam os tokens ([principios](../produto/principios.md)).
 
@@ -19,7 +28,7 @@ O que é "a decidir" aqui depende de escolhas ainda abertas em [stack](stack.md)
 - A barra de navegação inferior (88 px) fica acima da área de gestos. O FAB sobe 30 px acima da barra.
 - Telas empilhadas (sem barra inferior), sheets e diálogos também respeitam o inset inferior: botões fixos no rodapé (formulário, sheet de refeição) nunca ficam sob a barra de gestos.
 - A partir do Android 15 o sistema impõe desenho de borda a borda para apps com `targetSdk` 35 ou superior. Tratar insets não é opcional.
-- Se o Slint da versão escolhida não expuser os insets, obtê-los por JNI (`WindowInsets`) e entregá-los ao `.slint` por propriedades.
+- Se o Slint 1.19.1 não expuser os insets, obtê-los por JNI (`WindowInsets`) e entregá-los ao `.slint` por propriedades.
 
 ## Botão voltar
 
@@ -27,11 +36,11 @@ O botão e o gesto de voltar fecham, nesta ordem: sheet, diálogo, tela empilhad
 
 - O Rust mantém a pilha de navegação (abas, telas empilhadas, sheet e diálogo abertos) como única fonte da verdade. O evento de voltar remove o topo da pilha.
 - Se a pilha tiver algo a fechar, o app consome o evento. Se estiver em uma aba principal sem nada aberto, o comportamento não está definido no handoff. A decidir; o padrão do Android é entregar o evento ao sistema.
-- A decidir: como o Slint e `android-activity` da versão escolhida entregam o evento de voltar. Verificar se chega ao Rust; se não, tratar na Activity por JNI.
+- A decidir: como o Slint 1.19.1 (`backend-android-activity-06`) entrega o evento de voltar. Verificar se chega ao Rust; se não, tratar na Activity (Kotlin) e repassar ao Rust por JNI.
 
 ## Notificações e alarmes
 
-Não são do Slint. Exigem `AlarmManager` e `NotificationManager` por JNI, ou um pequeno módulo Java ou Kotlin no APK.
+Não são do Slint. Ficam no módulo Kotlin do projeto Gradle (`AlarmManager`, `NotificationManager`, `BroadcastReceiver`), chamado do Rust pelo crate `jni` (decisão D9, ver [decisoes](../decisoes.md)).
 
 ### O que o app deve agendar (DESIGN.md §6.9)
 
@@ -56,7 +65,7 @@ Todos precisam funcionar com o app fechado. O Rust decide o que agendar a partir
 | `INTERNET` | Nunca declarar |
 | Permissões de armazenamento | Não declarar. Arquivos de backup passam pelo seletor de arquivos do sistema |
 
-O receptor de boot e o receptor de alarme são classes Java ou Kotlin declaradas no manifest. É essa exigência que impõe, na ferramenta de build do APK, a capacidade de empacotar código Java ou Kotlin ([stack](stack.md)).
+O receptor de boot e o receptor de alarme são classes Kotlin do módulo Android, declaradas no `AndroidManifest.xml` do projeto Gradle. É essa exigência que levou ao `cargo-ndk` com Gradle, em vez de uma ferramenta de build só de Rust (decisão D9, [stack](stack.md)).
 
 ### Decisão pendente: como o receptor decide com o app fechado
 
@@ -81,11 +90,11 @@ Escolher antes de implementar o item 10 de §9. A ação "Concluir" da notifica�
 
 ## Ícone adaptativo
 
-1. Copiar `android/res/drawable/*.xml` e `android/res/mipmap-anydpi-v26/*.xml` do handoff para o `res/` do APK.
+1. Copiar `android/res/drawable/*.xml` e `android/res/mipmap-anydpi-v26/*.xml` do handoff para o `res/` do módulo Android em `android/`.
 2. No manifest: `android:icon="@mipmap/ic_launcher"` e `android:roundIcon="@mipmap/ic_launcher_round"`.
-3. Para Android anterior ao 8 (sem ícone adaptativo), gerar PNGs a partir de [assets/logo/playstore-512.svg](../ritmo-design-handoff/assets/logo/playstore-512.svg). Se o `minSdk` for 26 ou superior, este passo não existe.
+3. Sem PNGs legados: o `minSdk` 26 tem ícone adaptativo nativo (decisão D9, ver [decisoes](../decisoes.md)). O [assets/logo/playstore-512.svg](../ritmo-design-handoff/assets/logo/playstore-512.svg) não gera ícone de launcher.
 4. Versão monocromática (`ic_launcher_monochrome.xml`) já vem no pacote para ícone temático.
-5. Não editar os arquivos dentro de `docs/ritmo-design-handoff/`. A cópia vive em `android/res/` no projeto.
+5. Não editar os arquivos dentro de `docs/ritmo-design-handoff/`. A cópia vive no `res/` do módulo Android em `android/`.
 
 ## Seletor de arquivos
 
@@ -94,7 +103,9 @@ Exportar e importar backup usam o seletor de arquivos do Android (DESIGN.md §6.
 ## Checklist do manifest
 
 - [ ] Sem `INTERNET`.
+- [ ] `minSdk` 26.
+- [ ] Activity é `NativeActivity` ou subclasse.
 - [ ] `POST_NOTIFICATIONS`, `RECEIVE_BOOT_COMPLETED`, `VIBRATE` declaradas.
 - [ ] Receptores de boot e de alarme declarados.
-- [ ] Ícone e ícone redondo apontando para `@mipmap/ic_launcher` e `@mipmap/ic_launcher_round`.
+- [ ] Ícone e ícone redondo apontando para `@mipmap/ic_launcher` e `@mipmap/ic_launcher_round`, sem PNGs legados.
 - [ ] Nenhum `AppWidgetProvider`.

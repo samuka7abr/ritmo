@@ -19,19 +19,21 @@ Proposta de dois níveis. O desenho exato (colunas, nomes) é decidido ao escrev
 | Resumo do dia | Data | Heatmap (dashboard e anual), faixa de 7 dias, taxa semanal, estado agregado do mês no Calendário, dias perfeitos, sequência e recorde, evolução e melhores dias da semana em Analytics |
 | Resumo do hábito no dia | Hábito e data | Mini-barras dos últimos 14 dias, gráfico do Detalhe, matriz hábito × dia da semana, taxa de 30 dias, desempenho individual em Analytics |
 
-Conteúdo mínimo do resumo do dia: data, quantidade de hábitos programados, concluídos, com meta mínima atingida, indicador de dia perfeito, indicador de metas cumpridas e percentual. Conteúdo mínimo do resumo do hábito: estado, progresso e metas aplicadas no dia.
+Conteúdo mínimo do resumo do dia: data, quantidade de hábitos programados, concluídos, com meta mínima atingida, indicador de dia perfeito, indicador de metas cumpridas, indicador de dia neutro e percentual. Conteúdo mínimo do resumo do hábito: estado, progresso e metas aplicadas no dia.
 
 Consequências:
 
 - Sequência atual: andar para trás pelo resumo do dia até o primeiro dia sem metas cumpridas. Custo proporcional ao tamanho da sequência, não ao histórico.
-- Recorde: o DESIGN.md aceita "guardar/atualizar ao fechar cada dia ou recalcular" ([dia-e-sequencia](../dominio/dia-e-sequencia.md)). Recalcular a partir do resumo do dia é barato; escolher uma das duas formas e registrar.
+- Recorde: **calculado, nunca armazenado** (decisão D7, ver [decisoes](../decisoes.md)). É a maior sequência de dias com metas cumpridas no resumo do dia, achada por uma varredura do resumo (uma linha por dia, nunca dos logs). Não há coluna nem atualização ao fechar o dia: escrita em dia passado e reconstrução dos agregados já se refletem nele ([dia-e-sequencia](../dominio/dia-e-sequencia.md)).
+- Dia neutro (decisão D8): dia sem nenhum hábito programado. O resumo o marca como neutro, com percentual ausente ("—", nunca 0). Fica fora da sequência e de todos os denominadores: taxa semanal, dias perfeitos e heatmap. Consultas que calculam taxa ou contam dias perfeitos filtram os dias com programados maior que zero.
+- Hoje sem progresso entra no resumo como pendente e não quebra a sequência (decisão D8).
 - Água e nutrientes do dia podem ser lidos pelas views (`v_daily_water`, `v_daily_nutrient`) quando a consulta for de um dia ou de uma janela curta. Séries longas (barras diárias de Analytics) leem o agregado.
 
 ## Manutenção dos agregados
 
 1. Toda escrita que altera o resultado de um dia atualiza o agregado desse dia na mesma transação da escrita. Assim Dashboard, anel, barra e sequência refletem o desfazer de água ou o desmarcar de hábito imediatamente (critério de aceite do §9).
 2. Escrever num dia passado (seletor de data de Alimentação, edição pelo Calendário) recalcula esse dia e a sequência a partir dele.
-3. Mudar a configuração de um hábito (programação, metas, datas, status, subtarefas) recalcula a faixa de dias afetada, não o histórico inteiro por padrão. Quais dias passados são afetados depende da regra de [ciclo de vida](../dominio/ciclo-de-vida.md).
+3. Mudar a configuração de um hábito (programação, metas, datas, status, subtarefas) recalcula a faixa de dias afetada, não o histórico inteiro por padrão. Quais dias passados são afetados depende da regra de [ciclo de vida](../dominio/ciclo-de-vida.md). Pausar, arquivar, retomar e restaurar (períodos de `habit_status_period`, decisão D1) começam em `hoje` e não alteram dias passados, então recalculam só de hoje em diante.
 4. Deve existir uma operação de reconstrução total dos agregados, usada após importar backup, após migration que mude a regra e como ferramenta de manutenção.
 5. Os agregados são derivados: podem ser apagados e reconstruídos a partir dos registros sem perda. Nunca guardam informação que não possa ser recalculada.
 6. O cálculo usa o domínio. Nenhum SQL reimplementa a regra de estado ([estrutura](estrutura-do-projeto.md), regra 3).

@@ -1,8 +1,8 @@
 # Stack
 
-Fixa as tecnologias do Ritmo, a divisão de responsabilidades entre Rust, Slint e Android nativo, e lista as escolhas que o handoff não decide.
+Fixa as tecnologias, ferramentas e versões do Ritmo, a divisão de responsabilidades entre Rust, Slint e Android nativo, e lista as escolhas ainda pendentes.
 
-Fonte: [DESIGN.md §0, §8](../ritmo-design-handoff/DESIGN.md) e [README.md](../ritmo-design-handoff/README.md) do handoff.
+Fonte: [DESIGN.md §0, §8](../ritmo-design-handoff/DESIGN.md) e [README.md](../ritmo-design-handoff/README.md) do handoff, e a decisão D9 em [decisoes](../decisoes.md).
 
 ## Decisões fixadas pelo handoff
 
@@ -13,7 +13,7 @@ Fonte: [DESIGN.md §0, §8](../ritmo-design-handoff/DESIGN.md) e [README.md](../
 | Banco | SQLite local, esquema em [sql/schema.sql](../ritmo-design-handoff/sql/schema.sql) | §0, §6 |
 | Plataforma e distribuição | Android, APK | §0 |
 | Datas | Data local do aparelho com `chrono::Local` | §8 |
-| Fontes | Inter e Space Grotesk, embutidas (`.ttf`, OFL) | §2.2, §8 |
+| Fontes | Inter e Space Grotesk, embutidas (`.ttf`, OFL), em `assets/fonts/` (decisão D13, ver [decisoes](../decisoes.md)) | §2.2, §8 |
 | Ícones | SVG de traço com `Image { colorize }` | §8 |
 | Tema | `Theme.dark` definido pelo Rust a partir de `setting.theme` | §8 |
 | Rede | Nenhuma | §1, princípio 5 |
@@ -35,38 +35,51 @@ Fonte: [DESIGN.md §0, §8](../ritmo-design-handoff/DESIGN.md) e [README.md](../
 - Layout, componentes, `Theme`, animações e ícones.
 - Propriedades e callbacks. As telas recebem dados prontos e emitem eventos.
 - Nenhuma regra de negócio, nenhuma consulta e nenhuma conta de progresso ou sequência em `.slint`.
-- `components.slint` do handoff é um esqueleto não compilado: conferir contra a versão escolhida do Slint antes de construir telas sobre ele.
+- `components.slint` do handoff é um esqueleto não compilado: compilar contra o Slint 1.19.1 e corrigir o que quebrar antes de construir telas sobre ele (decisão D10, ver [decisoes](../decisoes.md), e [fluxo de trabalho](../convencoes/fluxo-de-trabalho.md)).
 
-### Android nativo (JNI, Java ou Kotlin)
+### Android nativo (módulo Kotlin e JNI)
 
-Não são capacidades do Slint nem do Rust puro. Detalhes em [android](android.md).
+Não são capacidades do Slint nem do Rust puro. Ficam em um módulo Kotlin do projeto Gradle, chamado do Rust pelo crate `jni` (decisão D9). Detalhes em [android](android.md).
 
 | Capacidade | Por que exige o Android | API |
 |---|---|---|
 | Lembretes e alarmes com o app fechado | Agendamento é do sistema | `AlarmManager` |
 | Notificações | Idem | `NotificationManager`, canais de notificação |
-| Reagendar após reinício | Exige um receptor de broadcast declarado no manifest, que é uma classe Java ou Kotlin | `RECEIVE_BOOT_COMPLETED`, `BroadcastReceiver` |
+| Reagendar após reinício | Exige um receptor de broadcast declarado no manifest, que é uma classe Kotlin | `RECEIVE_BOOT_COMPLETED`, `BroadcastReceiver` |
 | Permissão de notificação (Android 13+) | Pedido em tempo de execução pela Activity | `POST_NOTIFICATIONS` |
-| Tema do sistema, se o Slint da versão escolhida não expuser | Leitura do modo do sistema | `Configuration.uiMode` |
-| Insets (barra de status e de gestos), se o Slint não expuser | Dimensões vêm do sistema | `WindowInsets` |
+| Tema do sistema, se o Slint 1.19.1 não expuser | Leitura do modo do sistema | `Configuration.uiMode` |
+| Insets (barra de status e de gestos), se o Slint 1.19.1 não expuser | Dimensões vêm do sistema | `WindowInsets` |
 | Vibração ao concluir (§2.4, §5.6) | Serviço do sistema | `Vibrator` |
 | Seletor de arquivos para exportar e importar (§6.10) | Seletor do sistema | Storage Access Framework |
-| Ícone do app | Recursos do APK | `res/` |
+| Ícone do app | Recursos do APK | `res/` do módulo Android |
+
+## Ferramentas e versões
+
+Decisão D9 (ver [decisoes](../decisoes.md)). Fonte: documentação do Slint 1.19.1 para Android e crates.io, consultados em 2026-11-30.
+
+| Item | Decisão |
+|---|---|
+| Slint | `=1.19.1` (versão exata), feature `backend-android-activity-06`. O crate de composição é `cdylib` com `android_main` |
+| Rust | Toolchain 1.95 ou superior, edition 2024 (exigência do Slint 1.19) |
+| SQLite | `rusqlite` com a feature `bundled` |
+| Migrations | `rusqlite_migration` 2.x, versão em `PRAGMA user_version`. A tabela `schema_version` do schema.sql não existe no app ([banco](../dados/banco.md)) |
+| Build do APK | `cargo-ndk` compila a biblioteca; um projeto Gradle empacota o APK, porque o app precisa de código Kotlin (receptores de alarme e de boot). A Activity é `NativeActivity` ou uma subclasse |
+| `minSdk` | 26 (Android 8). Ícone adaptativo nativo, sem PNGs legados |
+| Alarmes e notificações | Módulo Kotlin no projeto Gradle (`AlarmManager`, `BroadcastReceiver`, `BOOT_COMPLETED`), chamado do Rust pelo crate `jni` |
+
+Trocar qualquer um destes itens exige decisão do usuário e atualização desta tabela. Subir o Slint, em particular, é decisão explícita: a versão é fixada com `=`.
 
 ## Decisões pendentes
 
-Nenhuma destas está fixada pelo handoff. Registre a escolha aqui, com a data, no primeiro commit de código que a usar.
+Nenhuma destas está fixada pelo handoff nem pelas decisões. Registre a escolha aqui, com a data, no primeiro commit de código que a usar.
 
 | Decisão | Opções conhecidas | Restrições e critérios |
 |---|---|---|
-| Versão do Slint | A definir | Precisa do backend Android. Preferir a que exponha o esquema de cores do sistema, insets e `stroke-line-cap` (anel de progresso, §8). Confirmar se o `components.slint` compila |
+| Capacidades do Slint 1.19.1 | Esquema de cores do sistema, insets e `stroke-line-cap` (anel de progresso, §8) | Confirmar quais a versão fixada expõe. O que faltar vai para o módulo Kotlin (tema, insets) ou para alternativa visual (anel) |
 | Renderizador do Slint | Software, FemtoVG, Skia | Desempenho do anel e dos gráficos em aparelho de entrada. Tamanho do APK |
-| Crate de SQLite | `rusqlite` (com SQLite embutido via feature `bundled`), `sqlx`, `diesel` | Compilar para Android; `PRAGMA foreign_keys` por conexão; modo WAL; API de backup. Sem necessidade de async (banco local) |
-| Execução das migrations | `rusqlite_migration`, `refinery`, `sqlx migrate`, runner próprio | Ligação com a tabela `schema_version` do schema.sql. Ver [banco](../dados/banco.md) |
-| Build do APK | `cargo-apk`, `xbuild`, `cargo-ndk` + projeto Gradle | Precisa empacotar classes Java ou Kotlin (receptores de alarme e boot), `res/` do ícone e o `AndroidManifest`. Verificar se a ferramenta compila e empacota código Java ou Kotlin; se não, não atende a [android](android.md) sozinha |
-| Ponte JNI | Crate `jni` com `ndk-context` ou `android-activity`; módulo Kotlin com API mínima chamada via JNI | Quanto código Android fica em Rust e quanto em Kotlin. Ver [android](android.md) |
-| Versão mínima e alvo do Android (`minSdk`, `targetSdk`) e ABIs | A definir | O design prevê PNG de ícone para Android anterior ao 8 e `POST_NOTIFICATIONS` no 13+ |
-| Edição do Rust e versão mínima do compilador | A definir | Compatibilidade com a versão escolhida do Slint |
+| `targetSdk` e ABIs | A definir | O `minSdk` é 26 (acima). `POST_NOTIFICATIONS` no Android 13+ e borda a borda imposta com `targetSdk` 35+ ([android](android.md)) |
+| Activity | `NativeActivity` pura ou subclasse Kotlin (a decisão D9 aceita as duas) | Depende do que a Activity precisa fazer em Kotlin (permissão em tempo de execução, seletor de arquivos). Ver [android](android.md) |
+| Como o receptor Kotlin alcança o banco com o app fechado | Receptor chama a biblioteca Rust por JNI, ou outra opção | Ver [android](android.md) |
 | Serialização (payload de template, dump de backup) | `serde` com `serde_json` | O formato do payload de template não está definido. Ver [banco](../dados/banco.md) |
 | Formato de exportação do backup | Cópia do arquivo SQLite ou dump JSON (o DESIGN.md diz "ou") | Ver [backup](../dominio/backup.md) |
 | Modelo de threads | Tudo na thread de UI, ou escrita e consultas pesadas em thread própria | Ver [performance](performance.md) |
