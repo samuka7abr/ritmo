@@ -1,0 +1,9 @@
+/target
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/app/src/main/jniLibs/

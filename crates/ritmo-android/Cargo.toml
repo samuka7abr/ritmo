@@ -1,0 +1,12 @@
+[package]
+name = "ritmo-android"
+description = "Ponte Android (JNI); neutra fora do Android."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+ritmo-domain = { workspace = true }
+ritmo-app = { workspace = true }

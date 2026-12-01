@@ -1,0 +1,167 @@
+// Ritmo · Dashboard (Início). Aba. Spec: docs/telas/dashboard.md.
+// PLACEHOLDER (onda 1.5): esqueleto com a lista de hábitos de hoje vinda do Rust e os
+// botões de navegação da tabela de navegacao.md. O conteúdo real é da sessão S1.
+
+import { Theme } from "../theme.slint";
+import { Icons } from "../icons.slint";
+import { Category, Tab, HeaderLeading } from "../types.slint";
+import { Label, Card, HeroCard, HabitRow, SecondaryButton, TextButton, IconButton, ScreenHeader } from "../components.slint";
+import { Nav } from "../nav.slint";
+
+// Linha de hábito de hoje. `kind` decide o destino do toque (treino, alimentação,
+// hidratação ou detalhe); `category` decide cor e ícone.
+export struct DashboardHabit {
+    id: int,
+    name: string,
+    subtitle: string,
+    kind: Category,
+    category: Category,
+    progress: float,
+    done: bool,
+    locked: bool,
+}
+
+export global DashboardState {
+    // Data por extenso e saudação por período (format.rs).
+    in property <string> date-label;
+    in property <string> greeting;
+    // Resumo do dia, calculado pelo Rust.
+    in property <int> percent;
+    in property <int> done-count;
+    in property <int> total-count;
+    in-out property <[DashboardHabit]> habits;
+    // Sem hábitos: o AppWindow mostra o Vazio no lugar deste Dashboard.
+    in-out property <bool> empty: false;
+
+    // Valor pedido para a conclusão do hábito.
+    callback toggle-habit(int, bool);
+    // PLACEHOLDER (debug): mostra o estado vazio.
+    callback preview-empty();
+}
+
+export component DashboardScreen inherits Rectangle {
+    background: Theme.bg;
+
+    VerticalLayout {
+        padding-left: Theme.page-x;
+        padding-right: Theme.page-x;
+        padding-top: Theme.space-xl;
+        spacing: Theme.space-l;
+
+        ScreenHeader {
+            overline: DashboardState.date-label;
+            title: DashboardState.greeting;
+            IconButton {
+                icon: Icons.settings;
+                accessible-label: "Configurações";
+                clicked => {
+                    Nav.open-settings();
+                }
+            }
+        }
+        Flickable {
+            vertical-stretch: 1;
+            VerticalLayout {
+                padding-bottom: Theme.space-xxl;
+                alignment: start;
+                spacing: Theme.space-section;
+
+                HeroCard {
+                    Label {
+                        text: "HOJE";
+                        text-style: Theme.type-label-caps;
+                        color: Theme.text-muted;
+                    }
+                    Label {
+                        text: "\{DashboardState.done-count} de \{DashboardState.total-count} hábitos · \{DashboardState.percent}%";
+                        text-style: Theme.type-section;
+                    }
+                    SecondaryButton {
+                        text: "Últimos 7 dias · abrir Calendário";
+                        clicked => {
+                            Nav.open-calendar-day("");
+                        }
+                    }
+                }
+
+                VerticalLayout {
+                    spacing: Theme.space-m;
+                    HorizontalLayout {
+                        Label {
+                            horizontal-stretch: 1;
+                            text: "Hábitos de hoje";
+                            text-style: Theme.type-section;
+                            vertical-alignment: center;
+                        }
+                        TextButton {
+                            text: "Gerenciar";
+                            clicked => {
+                                Nav.select-tab(Tab.habits);
+                            }
+                        }
+                    }
+                    for habit in DashboardState.habits: HabitRow {
+                        name: habit.name;
+                        subtitle: habit.subtitle;
+                        category: habit.category;
+                        progress: habit.progress;
+                        done: habit.done;
+                        locked: habit.locked;
+                        opened => {
+                            if (habit.kind == Category.workout) {
+                                Nav.open-workout(habit.id);
+                            } else if (habit.kind == Category.food) {
+                                Nav.open-nutrition();
+                            } else if (habit.kind == Category.water) {
+                                Nav.open-hydration();
+                            } else {
+                                Nav.open-habit(habit.id);
+                            }
+                        }
+                        toggled(value) => {
+                            DashboardState.toggle-habit(habit.id, value);
+                        }
+                    }
+                }
+
+                HorizontalLayout {
+                    spacing: Theme.space-s;
+                    SecondaryButton {
+                        text: "Água";
+                        clicked => {
+                            Nav.open-hydration();
+                        }
+                    }
+                    SecondaryButton {
+                        text: "Nutrição";
+                        clicked => {
+                            Nav.open-nutrition();
+                        }
+                    }
+                }
+
+                // PLACEHOLDER (debug): atalhos para chegar nas telas que o Dashboard abre
+                // por regra de negócio. Remover quando a sessão S1 ligar o caso de uso.
+                Card {
+                    Label {
+                        text: "PLACEHOLDER · ATALHOS";
+                        text-style: Theme.type-label-caps;
+                        color: Theme.text-muted;
+                    }
+                    SecondaryButton {
+                        text: "Concluir o último hábito (Dia completo)";
+                        clicked => {
+                            Nav.show-day-complete();
+                        }
+                    }
+                    SecondaryButton {
+                        text: "Ver estado vazio";
+                        clicked => {
+                            DashboardState.preview-empty();
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

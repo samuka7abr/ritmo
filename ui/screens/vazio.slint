@@ -1,0 +1,119 @@
+// Ritmo · Estado vazio (primeiro uso): variante do Dashboard sem hábitos.
+// Spec: docs/telas/estados-especiais.md. Aba Início ativa, com NavBar.
+// PLACEHOLDER (onda 1.5): textos e botões de navegação. Conteúdo real da sessão S1.
+
+import { Theme } from "../theme.slint";
+import { Icons } from "../icons.slint";
+import { Label, Card, PrimaryButton, SecondaryButton, TextButton, IconButton, ScreenHeader } from "../components.slint";
+import { Nav } from "../nav.slint";
+
+// Template embutido sugerido (`template.builtin = 1`).
+export struct VazioTemplate {
+    id: int,
+    name: string,
+    description: string,
+}
+
+export global VazioState {
+    in property <string> date-label;
+    in property <[VazioTemplate]> templates;
+
+    // PLACEHOLDER (debug): volta ao Dashboard com hábitos de exemplo.
+    callback preview-with-habits();
+}
+
+export component VazioScreen inherits Rectangle {
+    background: Theme.bg;
+
+    VerticalLayout {
+        padding-left: Theme.page-x;
+        padding-right: Theme.page-x;
+        padding-top: Theme.space-xl;
+        spacing: Theme.space-l;
+
+        ScreenHeader {
+            overline: VazioState.date-label;
+            title: "Boas-vindas";
+            IconButton {
+                icon: Icons.settings;
+                accessible-label: "Configurações";
+                clicked => {
+                    Nav.open-settings();
+                }
+            }
+        }
+        Flickable {
+            vertical-stretch: 1;
+            VerticalLayout {
+                padding-bottom: Theme.space-xxl;
+                alignment: start;
+                spacing: Theme.space-l;
+
+                Label {
+                    text: "Seu primeiro hábito começa aqui";
+                    text-style: Theme.type-sheet-title;
+                    wrap: word-wrap;
+                }
+                Label {
+                    text: "Crie um hábito, uma rotina de treino ou uma meta de água. O progresso aparece neste painel assim que você registrar algo.";
+                    text-style: Theme.type-body;
+                    color: Theme.text-muted;
+                    wrap: word-wrap;
+                }
+                PrimaryButton {
+                    text: "Criar primeiro hábito";
+                    clicked => {
+                        Nav.open-create-sheet();
+                    }
+                }
+                Label {
+                    text: "OU COMECE COM UM TEMPLATE";
+                    text-style: Theme.type-label-caps;
+                    color: Theme.text-muted;
+                }
+                for template in VazioState.templates: Card {
+                    HorizontalLayout {
+                        spacing: Theme.space-m;
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            alignment: center;
+                            spacing: Theme.space-xs;
+                            Label {
+                                text: template.name;
+                                text-style: Theme.type-card-title;
+                            }
+                            Label {
+                                text: template.description;
+                                text-style: Theme.type-caption;
+                                color: Theme.text-muted;
+                                wrap: word-wrap;
+                            }
+                        }
+                        VerticalLayout {
+                            alignment: center;
+                            TextButton {
+                                text: "Usar";
+                                clicked => {
+                                    Nav.open-form-template(template.id);
+                                }
+                            }
+                        }
+                    }
+                }
+                Label {
+                    text: "Sem conta e sem internet: tudo fica salvo neste aparelho.";
+                    text-style: Theme.type-caption;
+                    color: Theme.text-muted;
+                    horizontal-alignment: center;
+                    wrap: word-wrap;
+                }
+                SecondaryButton {
+                    text: "PLACEHOLDER · Dashboard com hábitos";
+                    clicked => {
+                        VazioState.preview-with-habits();
+                    }
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,94 @@
+// Ritmo · Analytics. Aba. Spec: docs/telas/analytics.md.
+// PLACEHOLDER (onda 1.5): cabeçalho com ⚙ e "Taxa por hábito" (abre o Detalhe).
+// Conteúdo real da sessão S4.
+
+import { Theme } from "../theme.slint";
+import { Icons } from "../icons.slint";
+import { Category } from "../types.slint";
+import { Label, CategoryIcon, IconButton, ScreenHeader } from "../components.slint";
+import { Nav } from "../nav.slint";
+
+// Linha de "Taxa por hábito". `rate` já vem formatado ("86%" ou "—").
+export struct AnalyticsRate {
+    id: int,
+    name: string,
+    rate: string,
+    category: Category,
+}
+
+export global AnalyticsState {
+    in property <[AnalyticsRate]> rates;
+}
+
+export component AnalyticsScreen inherits Rectangle {
+    background: Theme.bg;
+
+    VerticalLayout {
+        padding-left: Theme.page-x;
+        padding-right: Theme.page-x;
+        padding-top: Theme.space-xl;
+        spacing: Theme.space-l;
+
+        ScreenHeader {
+            title: "Analytics";
+            IconButton {
+                icon: Icons.settings;
+                accessible-label: "Configurações";
+                clicked => {
+                    Nav.open-settings();
+                }
+            }
+        }
+        Flickable {
+            vertical-stretch: 1;
+            VerticalLayout {
+                padding-bottom: Theme.space-xxl;
+                alignment: start;
+                spacing: Theme.space-m;
+
+                Label {
+                    text: "Taxa por hábito";
+                    text-style: Theme.type-section;
+                }
+                for rate in AnalyticsState.rates: Rectangle {
+                    background: Theme.surface;
+                    border-radius: Theme.radius-row;
+                    border-width: Theme.border-thin;
+                    border-color: Theme.line;
+                    accessible-role: button;
+                    accessible-label: rate.name + ", " + rate.rate;
+                    accessible-action-default => {
+                        Nav.open-habit(rate.id);
+                    }
+
+                    TouchArea {
+                        clicked => {
+                            Nav.open-habit(rate.id);
+                        }
+                    }
+                    HorizontalLayout {
+                        padding: Theme.space-m;
+                        spacing: Theme.space-m;
+                        VerticalLayout {
+                            alignment: center;
+                            CategoryIcon {
+                                category: rate.category;
+                            }
+                        }
+                        Label {
+                            horizontal-stretch: 1;
+                            text: rate.name;
+                            text-style: Theme.type-card-title;
+                            vertical-alignment: center;
+                        }
+                        Label {
+                            text: rate.rate;
+                            text-style: Theme.type-card-title;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

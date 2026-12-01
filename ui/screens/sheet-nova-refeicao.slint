@@ -1,0 +1,54 @@
+// Ritmo · Sheet Nova refeição (criar ou editar). Sheet por cima de Alimentação (ou da aba
+// de onde veio o Registro rápido). Spec: docs/telas/sheet-nova-refeicao.md.
+// PLACEHOLDER (onda 1.5): título e botão Adicionar. Conteúdo real da sessão S3.
+
+import { Theme } from "../theme.slint";
+import { Icons } from "../icons.slint";
+import { Label, PrimaryButton, IconButton, BottomSheet } from "../components.slint";
+import { Nav, Sheet } from "../nav.slint";
+
+export global SheetNovaRefeicaoState {
+    // 0 = nova refeição.
+    in property <int> meal-id;
+    in property <string> title: "Nova refeição";
+
+    // Depois de salvar o sheet fecha (onde o usuário fica: PROVISÓRIO, "Em aberto").
+    callback save();
+}
+
+// Preencher o pai (a janela) no uso: `width: parent.width; height: parent.height;`.
+export component SheetNovaRefeicaoScreen inherits BottomSheet {
+    open: Nav.sheet == Sheet.meal;
+    sheet-height: 420px;
+    dismissed => {
+        Nav.close-sheet();
+    }
+
+    HorizontalLayout {
+        spacing: Theme.space-m;
+        Label {
+            horizontal-stretch: 1;
+            text: SheetNovaRefeicaoState.title;
+            text-style: Theme.type-sheet-title;
+            vertical-alignment: center;
+        }
+        IconButton {
+            icon: Icons.x;
+            accessible-label: "Fechar";
+            clicked => {
+                Nav.close-sheet();
+            }
+        }
+    }
+    Label {
+        text: "Tela em construção.";
+        text-style: Theme.type-caption;
+        color: Theme.text-muted;
+    }
+    PrimaryButton {
+        text: "Adicionar";
+        clicked => {
+            SheetNovaRefeicaoState.save();
+        }
+    }
+}

@@ -1,0 +1,3 @@
+[env]
+# Build de desktop do Slint sem fontconfig-devel: ver tools/pkgconfig/README.md.
+PKG_CONFIG_PATH = { value = "tools/pkgconfig", relative = true }

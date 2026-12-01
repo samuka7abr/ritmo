@@ -1,0 +1,16 @@
+//! Casos de uso: funções livres `pub fn nome(app: &App, ...) -> AppResult<_>`,
+//! um arquivo por área. Uma sessão só acrescenta funções no arquivo da sua
+//! área; `engine` é o cálculo do dia compartilhado (interno).
+
+pub mod analytics;
+pub mod calendar;
+pub mod checkin;
+pub mod dashboard;
+mod engine;
+pub mod habits;
+pub mod nutrition;
+pub mod reminders;
+pub mod settings;
+pub mod today;
+pub mod water;
+pub mod workout;

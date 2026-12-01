@@ -1,0 +1,125 @@
+// Ritmo · superfícies e blocos de informação: Card, HeroCard, Badge, MetricTile.
+
+import { Theme } from "../theme.slint";
+import { BadgeTone } from "../types.slint";
+import { Label } from "text.slint";
+import { Icon } from "glyphs.slint";
+
+// surface, borda 1 px line, raio 22, padding 16. Os filhos empilham na vertical;
+// para linha, ponha um HorizontalLayout dentro.
+export component Card inherits Rectangle {
+    in property <length> content-padding: Theme.space-l;
+    in property <length> content-spacing: Theme.space-m;
+    background: Theme.surface;
+    border-radius: Theme.radius-card;
+    border-width: Theme.border-thin;
+    border-color: Theme.line;
+    VerticalLayout {
+        padding: root.content-padding;
+        spacing: root.content-spacing;
+        @children
+    }
+}
+
+// Card hero (resumo do dia): raio 24 e sombra só no Light; no Dark, só a borda `line`.
+// PROVISÓRIO (onda 1): componente próprio em vez de flag no Card (a sombra não
+// pode ser ligada por flag sem custo de camada em todo Card).
+export component HeroCard inherits Card {
+    border-radius: Theme.radius-hero;
+    drop-shadow-color: Theme.shadow-card-color;
+    drop-shadow-blur: Theme.shadow-card-blur;
+    drop-shadow-offset-y: Theme.shadow-card-offset-y;
+}
+
+// Selo textual ("Metas cumpridas", "Parcial", "Ideal", "Subtarefas · 5").
+// O texto sempre diz o estado; o tom só reforça. PROVISÓRIO (onda 1): texto em
+// `text` nos tons coloridos (contraste), ícone opcional na cor do tom.
+export component Badge inherits Rectangle {
+    in property <string> text;
+    in property <BadgeTone> tone: BadgeTone.neutral;
+    in property <image> icon;
+
+    property <color> tone-color: root.tone == BadgeTone.accent ? Theme.accent
+        : root.tone == BadgeTone.partial ? Theme.partial
+        : root.tone == BadgeTone.missed ? Theme.missed
+        : Theme.text-muted;
+
+    border-radius: Theme.radius-chip;
+    background: root.tone == BadgeTone.accent ? Theme.accent-soft
+        : root.tone == BadgeTone.partial ? Theme.partial-soft
+        : root.tone == BadgeTone.missed ? Theme.missed-soft
+        : Theme.surface-2;
+    accessible-role: AccessibleRole.text;
+    accessible-label: root.text;
+
+    HorizontalLayout {
+        padding-left: Theme.space-s;
+        padding-right: Theme.space-s;
+        padding-top: Theme.space-xs;
+        padding-bottom: Theme.space-xs;
+        spacing: Theme.space-xs;
+        if root.icon.width > 0: VerticalLayout {
+            alignment: center;
+            Icon {
+                source: root.icon;
+                tint: root.tone-color;
+                size: Theme.icon-xs;
+            }
+        }
+        Label {
+            text: root.text;
+            text-style: Theme.type-micro;
+            color: root.tone == BadgeTone.neutral ? Theme.text-muted : Theme.text;
+            vertical-alignment: center;
+        }
+    }
+}
+
+// Tile de métrica (sequência, recorde, taxa, kcal...): ícone opcional, valor em
+// Space Grotesk, unidade opcional e rótulo. Tudo chega formatado do Rust.
+export component MetricTile inherits Rectangle {
+    in property <string> label;
+    in property <string> value;
+    in property <string> unit;
+    in property <image> icon;
+    in property <color> icon-tint: Theme.accent;
+
+    background: Theme.surface-2;
+    border-radius: Theme.radius-button;
+    accessible-role: AccessibleRole.text;
+    accessible-label: root.label + ": " + root.value + (root.unit != "" ? " " + root.unit : "");
+
+    VerticalLayout {
+        padding: Theme.space-m;
+        spacing: Theme.space-xs;
+        if root.icon.width > 0: HorizontalLayout {
+            alignment: start;
+            Icon {
+                source: root.icon;
+                tint: root.icon-tint;
+                size: Theme.tile-icon;
+            }
+        }
+        HorizontalLayout {
+            spacing: Theme.space-xs;
+            alignment: start;
+            Label {
+                text: root.value;
+                text-style: Theme.type-stat;
+                vertical-alignment: bottom;
+            }
+            if root.unit != "": Label {
+                text: root.unit;
+                text-style: Theme.type-caption;
+                color: Theme.text-muted;
+                vertical-alignment: bottom;
+            }
+        }
+        Label {
+            text: root.label;
+            text-style: Theme.type-caption;
+            color: Theme.text-muted;
+            overflow: elide;
+        }
+    }
+}

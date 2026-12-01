@@ -1,0 +1,777 @@
+// Ritmo · galeria de componentes (spike da onda 1).
+// Janela 390×844 com todos os componentes de components.slint. O tema (Light/Dark)
+// e a redução de animação são controlados pelo Rust (crates/ritmo-ui/examples/gallery.rs),
+// como no app. O estado dos demos aqui é só de bancada: os componentes continuam
+// recebendo estado por propriedade e avisando por callback.
+
+import { Theme } from "theme.slint";
+import { Icons } from "icons.slint";
+import { Category, DayStatus, Tab, BadgeTone, HeaderLeading, RingSize, HeatKind, HeatCell, QuickAmount, TextStyle } from "types.slint";
+import {
+    Label, Icon, CategoryIcon, DashedBorder, Card, HeroCard, Badge, MetricTile,
+    PrimaryButton, SecondaryButton, TextButton, IconButton, Fab,
+    CheckCircle, SubtaskCheckbox, Toggle, Chip, Segmented,
+    ProgressBar, ProgressRing, Heatmap, StatusMarker, DayCell, HabitRow, WaterQuickAdd,
+    NavBar, ScreenHeader, Snackbar, BottomSheet, ConfirmDialog, TextField, RitmoWindow
+} from "components.slint";
+
+// Para o Rust (set_dark, enums e structs da galeria).
+export { Theme } from "theme.slint";
+export { Category, DayStatus, Tab, BadgeTone, HeaderLeading, RingSize, HeatKind, HeatCell, QuickAmount, TextStyle } from "types.slint";
+
+component Section inherits VerticalLayout {
+    in property <string> title;
+    spacing: Theme.space-m;
+    Label {
+        text: root.title;
+        text-style: Theme.type-section;
+    }
+    @children
+}
+
+export component Gallery inherits RitmoWindow {
+    title: "Ritmo · galeria de componentes";
+    preferred-width: Theme.phone-reference-width;
+    preferred-height: 844px;
+
+    // ---------- Controlado pelo Rust ----------
+    in property <bool> dark-mode;
+    in property <bool> reduce-motion-mode;
+    in property <[HeatCell]> heat-cells;
+    in-out property <length> scroll-y: 0px;
+    callback dark-toggled(bool);
+    callback reduce-motion-toggled(bool);
+
+    // ---------- Sondas do spike (lidas pelo Rust) ----------
+    // (b) mesma frase em Inter 400/600/700 e Space Grotesk 400/700: larguras distintas
+    // indicam que o eixo de peso da fonte variável é aplicado.
+    out property <length> w-inter-400: inter-400.preferred-width;
+    out property <length> w-inter-600: inter-600.preferred-width;
+    out property <length> w-inter-700: inter-700.preferred-width;
+    out property <length> w-grotesk-400: grotesk-400.preferred-width;
+    out property <length> w-grotesk-700: grotesk-700.preferred-width;
+    // (c) `animate` com duração por expressão: probe-x anda até 200 px em 300 ms,
+    // ou salta de uma vez com reduce-motion.
+    in-out property <bool> probe-on: false;
+    out property <length> probe-x: probe.x;
+    out property <length> content-height: content.preferred-height;
+
+    // ---------- Estado de bancada ----------
+    property <bool> check-done: true;
+    property <bool> sub-a: true;
+    property <bool> sub-b: false;
+    property <bool> toggle-a: true;
+    property <bool> toggle-b: false;
+    property <int> chip-index: 0;
+    property <int> segment: 1;
+    property <Tab> tab: Tab.habits;
+    property <int> day-selected: 3;
+    property <float> demo-progress: 0.63;
+    property <bool> row-done: false;
+    in-out property <bool> sheet-open: false;
+    in-out property <bool> dialog-open: false;
+    property <string> last-event: "nenhum evento";
+    property <bool> snack-visible: true;
+
+    VerticalLayout {
+        Flickable {
+            vertical-stretch: 1;
+            content-y <=> root.scroll-y;
+            content := VerticalLayout {
+                padding-left: Theme.page-x;
+                padding-right: Theme.page-x;
+                padding-top: Theme.space-xl;
+                padding-bottom: Theme.space-xxl + Theme.fab-lift;
+                spacing: Theme.space-section;
+
+                ScreenHeader {
+                    title: "Galeria";
+                    overline: root.dark-mode ? "Ritmo · Dark" : "Ritmo · Light";
+                    IconButton {
+                        icon: Icons.settings;
+                        accessible-label: "Configurações";
+                        clicked => {
+                            root.last-event = "configurações";
+                        }
+                    }
+                }
+                Card {
+                    HorizontalLayout {
+                        Label {
+                            horizontal-stretch: 1;
+                            text: "Tema escuro (Theme.dark)";
+                            vertical-alignment: center;
+                        }
+                        Toggle {
+                            on: root.dark-mode;
+                            toggled(value) => {
+                                root.dark-toggled(value);
+                            }
+                        }
+                    }
+                    HorizontalLayout {
+                        Label {
+                            horizontal-stretch: 1;
+                            text: "Reduzir animações";
+                            vertical-alignment: center;
+                        }
+                        Toggle {
+                            on: root.reduce-motion-mode;
+                            toggled(value) => {
+                                root.reduce-motion-toggled(value);
+                            }
+                        }
+                    }
+                    Label {
+                        text: "Último evento: " + root.last-event;
+                        text-style: Theme.type-caption;
+                        color: Theme.text-muted;
+                    }
+                }
+
+                Section {
+                    title: "Tipografia e pesos";
+                    Label {
+                        text: "Boa tarde";
+                        text-style: Theme.type-screen-title;
+                    }
+                    Label {
+                        text: "1.480 kcal";
+                        text-style: Theme.type-display-xl;
+                    }
+                    inter-400 := Label {
+                        text: "Hamburgefonstiv 0123 Inter 400";
+                        text-style: Theme.type-section;
+                        font-weight: 400;
+                        horizontal-alignment: left;
+                    }
+                    inter-600 := Label {
+                        text: "Hamburgefonstiv 0123 Inter 600";
+                        text-style: Theme.type-section;
+                        font-weight: 600;
+                    }
+                    inter-700 := Label {
+                        text: "Hamburgefonstiv 0123 Inter 700";
+                        text-style: Theme.type-section;
+                        font-weight: 700;
+                    }
+                    grotesk-400 := Label {
+                        text: "Hamburgefonstiv 0123 SG 400";
+                        text-style: Theme.type-sheet-title;
+                        font-weight: 400;
+                    }
+                    grotesk-700 := Label {
+                        text: "Hamburgefonstiv 0123 SG 700";
+                        text-style: Theme.type-sheet-title;
+                        font-weight: 700;
+                    }
+                    Label {
+                        text: "RECORRÊNCIA";
+                        text-style: Theme.type-label-caps;
+                        color: Theme.text-muted;
+                    }
+                    Label {
+                        text: "3/5 exercícios · 18:30";
+                        text-style: Theme.type-caption;
+                        color: Theme.text-muted;
+                    }
+                }
+
+                Section {
+                    title: "Cores";
+                    HorizontalLayout {
+                        spacing: Theme.space-xs;
+                        for swatch in [Theme.bg, Theme.surface, Theme.surface-2, Theme.sheet, Theme.line, Theme.text, Theme.text-muted, Theme.accent, Theme.accent-soft]: Rectangle {
+                            height: Theme.touch-min;
+                            background: swatch;
+                            border-radius: Theme.radius-chip;
+                            border-width: Theme.border-thin;
+                            border-color: Theme.line;
+                        }
+                    }
+                    HorizontalLayout {
+                        spacing: Theme.space-xs;
+                        for swatch in [Theme.partial, Theme.partial-soft, Theme.missed, Theme.missed-soft, Theme.macro-protein, Theme.macro-carbs, Theme.macro-fat, Theme.macro-fiber, Theme.segmented-active]: Rectangle {
+                            height: Theme.touch-min;
+                            background: swatch;
+                            border-radius: Theme.radius-chip;
+                            border-width: Theme.border-thin;
+                            border-color: Theme.line;
+                        }
+                    }
+                    HorizontalLayout {
+                        spacing: Theme.space-s;
+                        for cat in [Category.generic, Category.workout, Category.food, Category.water, Category.reading, Category.study, Category.sleep]: CategoryIcon {
+                            category: cat;
+                        }
+                    }
+                    HorizontalLayout {
+                        spacing: Theme.space-xs;
+                        for level in Theme.heatmap: Rectangle {
+                            height: Theme.space-xxl;
+                            background: level;
+                            border-radius: Theme.radius-chip;
+                        }
+                    }
+                }
+
+                Section {
+                    title: "Botões";
+                    PrimaryButton {
+                        text: "Criar hábito";
+                        clicked => {
+                            root.last-event = "primário";
+                        }
+                    }
+                    PrimaryButton {
+                        text: "Desabilitado";
+                        enabled: false;
+                    }
+                    PrimaryButton {
+                        text: "Excluir definitivamente";
+                        destructive: true;
+                        clicked => {
+                            root.last-event = "primário destrutivo";
+                        }
+                    }
+                    SecondaryButton {
+                        text: "Cancelar";
+                        clicked => {
+                            root.last-event = "secundário";
+                        }
+                    }
+                    SecondaryButton {
+                        text: "Apagar tudo";
+                        destructive: true;
+                        clicked => {
+                            root.last-event = "secundário destrutivo";
+                        }
+                    }
+                    HorizontalLayout {
+                        spacing: Theme.space-s;
+                        alignment: start;
+                        IconButton {
+                            icon: Icons.more-vertical;
+                            accessible-label: "Mais ações";
+                            clicked => {
+                                root.last-event = "ícone";
+                            }
+                        }
+                        IconButton {
+                            icon: Icons.trash;
+                            tint: Theme.missed;
+                            accessible-label: "Excluir";
+                        }
+                        TextButton {
+                            text: "+ Adicionar";
+                            clicked => {
+                                root.last-event = "texto";
+                            }
+                        }
+                        TextButton {
+                            text: "Cancelar";
+                            muted: true;
+                        }
+                    }
+                }
+
+                Section {
+                    title: "Seleção";
+                    HorizontalLayout {
+                        spacing: Theme.space-s;
+                        alignment: start;
+                        CheckCircle {
+                            checked: root.check-done;
+                            toggled(value) => {
+                                root.check-done = value;
+                            }
+                        }
+                        CheckCircle {
+                            checked: false;
+                        }
+                        CheckCircle {
+                            checked: false;
+                            locked: true;
+                        }
+                        SubtaskCheckbox {
+                            category: Category.workout;
+                            checked: root.sub-a;
+                            toggled(value) => {
+                                root.sub-a = value;
+                            }
+                        }
+                        SubtaskCheckbox {
+                            category: Category.study;
+                            checked: root.sub-b;
+                            toggled(value) => {
+                                root.sub-b = value;
+                            }
+                        }
+                        Toggle {
+                            on: root.toggle-a;
+                            toggled(value) => {
+                                root.toggle-a = value;
+                            }
+                        }
+                        Toggle {
+                            on: root.toggle-b;
+                            toggled(value) => {
+                                root.toggle-b = value;
+                            }
+                        }
+                    }
+                    HorizontalLayout {
+                        spacing: Theme.space-s;
+                        alignment: start;
+                        Chip {
+                            text: "Todos";
+                            selected: root.chip-index == 0;
+                            clicked => {
+                                root.chip-index = 0;
+                            }
+                        }
+                        Chip {
+                            text: "Treino";
+                            has-dot: true;
+                            category: Category.workout;
+                            selected: root.chip-index == 1;
+                            clicked => {
+                                root.chip-index = 1;
+                            }
+                        }
+                        Chip {
+                            text: "Hidratação";
+                            has-dot: true;
+                            category: Category.water;
+                            selected: root.chip-index == 2;
+                            clicked => {
+                                root.chip-index = 2;
+                            }
+                        }
+                    }
+                    Segmented {
+                        options: ["Dia", "Semana", "Mês"];
+                        current: root.segment;
+                        selected(index) => {
+                            root.segment = index;
+                        }
+                    }
+                }
+
+                Section {
+                    title: "Progresso";
+                    HorizontalLayout {
+                        spacing: Theme.space-xl;
+                        alignment: start;
+                        ProgressRing {
+                            value: root.demo-progress;
+                            Label {
+                                text: "\{round(root.demo-progress * 100)}%";
+                                text-style: Theme.type-stat;
+                                horizontal-alignment: center;
+                            }
+                        }
+                        ProgressRing {
+                            ring-size: RingSize.medium;
+                            tint: Theme.category-color(Category.workout);
+                            value: root.demo-progress;
+                            Label {
+                                text: "3/5";
+                                text-style: Theme.type-card-title;
+                                horizontal-alignment: center;
+                            }
+                        }
+                        ProgressRing {
+                            ring-size: RingSize.small;
+                            value: 1;
+                        }
+                        ProgressRing {
+                            ring-size: RingSize.small;
+                            value: 0.04;
+                        }
+                    }
+                    ProgressBar {
+                        thickness: Theme.bar-height-thick;
+                        value: root.demo-progress;
+                        tint: Theme.category-color(Category.food);
+                    }
+                    ProgressBar {
+                        value: root.demo-progress;
+                        tint: Theme.category-color(Category.study);
+                    }
+                    ProgressBar {
+                        thickness: Theme.bar-height-thin;
+                        value: root.demo-progress;
+                    }
+                    HorizontalLayout {
+                        spacing: Theme.space-s;
+                        SecondaryButton {
+                            text: "Menos";
+                            clicked => {
+                                root.demo-progress = max(root.demo-progress - 0.25, 0);
+                            }
+                        }
+                        SecondaryButton {
+                            text: "Mais";
+                            clicked => {
+                                root.demo-progress = min(root.demo-progress + 0.25, 1);
+                            }
+                        }
+                    }
+                }
+
+                Section {
+                    title: "Linhas de hábito";
+                    HabitRow {
+                        name: "Creatina";
+                        subtitle: "Após o almoço";
+                        category: Category.generic;
+                        done: root.row-done;
+                        toggled(value) => {
+                            root.row-done = value;
+                        }
+                        opened => {
+                            root.last-event = "hábito aberto";
+                        }
+                    }
+                    HabitRow {
+                        name: "Upper Body";
+                        subtitle: "3/5 exercícios · 18:30";
+                        category: Category.workout;
+                        progress: 0.6;
+                    }
+                    HabitRow {
+                        name: "Hidratação";
+                        subtitle: "1.750 / 3.000 ml";
+                        category: Category.water;
+                        progress: 0.58;
+                        show-quick-add: true;
+                        quick-add-label: "+250 ml";
+                        quick-add => {
+                            root.last-event = "+250 ml";
+                        }
+                    }
+                    HabitRow {
+                        name: "Leitura";
+                        subtitle: "20 / 20 páginas";
+                        category: Category.reading;
+                        done: true;
+                    }
+                    HabitRow {
+                        name: "Alongamento";
+                        subtitle: "Depois de Upper Body";
+                        category: Category.sleep;
+                        locked: true;
+                    }
+                }
+
+                Section {
+                    title: "Calendário e estados";
+                    HorizontalLayout {
+                        alignment: start;
+                        DayCell {
+                            day: 27;
+                            status: DayStatus.done;
+                            selected: root.day-selected == 0;
+                            clicked => {
+                                root.day-selected = 0;
+                            }
+                        }
+                        DayCell {
+                            day: 28;
+                            status: DayStatus.partial;
+                            selected: root.day-selected == 1;
+                            clicked => {
+                                root.day-selected = 1;
+                            }
+                        }
+                        DayCell {
+                            day: 29;
+                            status: DayStatus.missed;
+                            selected: root.day-selected == 2;
+                            clicked => {
+                                root.day-selected = 2;
+                            }
+                        }
+                        DayCell {
+                            day: 30;
+                            status: DayStatus.pending;
+                            today: true;
+                            selected: root.day-selected == 3;
+                            clicked => {
+                                root.day-selected = 3;
+                            }
+                        }
+                        DayCell {
+                            day: 1;
+                            status: DayStatus.unscheduled;
+                            selected: root.day-selected == 4;
+                            clicked => {
+                                root.day-selected = 4;
+                            }
+                        }
+                        DayCell {
+                            day: 2;
+                            status: DayStatus.partial;
+                            outside-month: true;
+                            selected: root.day-selected == 5;
+                            clicked => {
+                                root.day-selected = 5;
+                            }
+                        }
+                    }
+                    HorizontalLayout {
+                        spacing: Theme.space-m;
+                        alignment: start;
+                        for state in [DayStatus.done, DayStatus.partial, DayStatus.pending, DayStatus.missed, DayStatus.unscheduled]: StatusMarker {
+                            status: state;
+                        }
+                        for state in [DayStatus.done, DayStatus.partial, DayStatus.missed, DayStatus.unscheduled]: StatusMarker {
+                            status: state;
+                            size: Theme.status-marker-week;
+                        }
+                    }
+                }
+
+                Section {
+                    title: "Heatmap";
+                    Heatmap {
+                        cells: root.heat-cells;
+                        accessible-label: "Consistência das últimas 16 semanas";
+                    }
+                    Heatmap {
+                        cells: root.heat-cells;
+                        compact: true;
+                    }
+                }
+
+                Section {
+                    title: "Tiles, selos e cards";
+                    HorizontalLayout {
+                        spacing: Theme.space-s;
+                        MetricTile {
+                            icon: Icons.flame;
+                            icon-tint: Theme.category-color(Category.workout);
+                            value: "12";
+                            unit: "dias";
+                            label: "Sequência atual";
+                        }
+                        MetricTile {
+                            icon: Icons.trophy;
+                            icon-tint: Theme.category-color(Category.food);
+                            value: "34";
+                            unit: "dias";
+                            label: "Recorde";
+                        }
+                        MetricTile {
+                            icon: Icons.analytics;
+                            value: "86%";
+                            label: "Últimos 7 dias";
+                        }
+                    }
+                    HorizontalLayout {
+                        spacing: Theme.space-s;
+                        alignment: start;
+                        Badge {
+                            text: "Metas cumpridas";
+                            tone: BadgeTone.accent;
+                            icon: Icons.check;
+                        }
+                        Badge {
+                            text: "Parcial";
+                            tone: BadgeTone.partial;
+                        }
+                    }
+                    HorizontalLayout {
+                        spacing: Theme.space-s;
+                        alignment: start;
+                        Badge {
+                            text: "Não cumprido";
+                            tone: BadgeTone.missed;
+                            icon: Icons.x;
+                        }
+                        Badge {
+                            text: "Subtarefas · 5";
+                        }
+                    }
+                    Card {
+                        Label {
+                            text: "Card";
+                            text-style: Theme.type-card-title;
+                        }
+                        Label {
+                            text: "surface, borda 1 px line, raio 22, padding 16";
+                            text-style: Theme.type-caption;
+                            color: Theme.text-muted;
+                            wrap: word-wrap;
+                        }
+                    }
+                    HeroCard {
+                        Label {
+                            text: "Card hero";
+                            text-style: Theme.type-card-title;
+                        }
+                        Label {
+                            text: "raio 24; sombra só no Light";
+                            text-style: Theme.type-caption;
+                            color: Theme.text-muted;
+                        }
+                    }
+                }
+
+                Section {
+                    title: "Água e campo de texto";
+                    WaterQuickAdd {
+                        amounts: [
+                            { label: "+100", ml: 100 },
+                            { label: "+250", ml: 250 },
+                            { label: "+500", ml: 500 },
+                            { label: "+1 L", ml: 1000 },
+                        ];
+                        add-water(ml) => {
+                            root.last-event = "+\{ml} ml";
+                        }
+                    }
+                    TextField {
+                        label: "Nome";
+                        placeholder: "Ex.: Upper Body";
+                    }
+                    TextField {
+                        label: "Quantidade";
+                        text: "abc";
+                        input-type: InputType.number;
+                        error: "Informe um número.";
+                    }
+                }
+
+                Section {
+                    title: "Feedback";
+                    Snackbar {
+                        message: "+250 ml adicionado";
+                        action-clicked => {
+                            root.last-event = "desfazer";
+                        }
+                    }
+                    PrimaryButton {
+                        text: "Abrir bottom sheet";
+                        clicked => {
+                            root.sheet-open = true;
+                        }
+                    }
+                    SecondaryButton {
+                        text: "Abrir diálogo de exclusão";
+                        destructive: true;
+                        clicked => {
+                            root.dialog-open = true;
+                        }
+                    }
+                }
+
+                Section {
+                    title: "Spike: tracejado e duração";
+                    HorizontalLayout {
+                        spacing: Theme.space-l;
+                        alignment: start;
+                        DashedBorder {
+                            width: Theme.day-circle;
+                            height: Theme.day-circle;
+                            radius: Theme.day-circle / 2;
+                        }
+                        DashedBorder {
+                            width: Theme.heatmap-cell;
+                            height: Theme.heatmap-cell;
+                            radius: Theme.heatmap-radius;
+                            thickness: Theme.border-thin;
+                        }
+                        DashedBorder {
+                            width: 120px;
+                            height: Theme.space-xxl + Theme.space-l;
+                            radius: Theme.radius-chip;
+                            tint: Theme.text-muted;
+                        }
+                    }
+                    Rectangle {
+                        height: Theme.space-xl;
+                        probe := Rectangle {
+                            x: root.probe-on ? 200px : 0px;
+                            width: Theme.space-xl;
+                            height: Theme.space-xl;
+                            border-radius: self.height / 2;
+                            background: Theme.accent;
+                            animate x {
+                                duration: Theme.reduce-motion ? 0ms : 300ms;
+                                easing: ease-out;
+                            }
+                        }
+                    }
+                    SecondaryButton {
+                        text: "Mover sonda";
+                        clicked => {
+                            root.probe-on = !root.probe-on;
+                        }
+                    }
+                }
+            }
+        }
+        NavBar {
+            active: root.tab;
+            bottom-inset: root.safe-area-insets.bottom;
+            navigate(tab) => {
+                root.tab = tab;
+                root.last-event = "navegar";
+            }
+            create => {
+                root.sheet-open = true;
+            }
+        }
+    }
+
+    BottomSheet {
+        width: parent.width;
+        height: parent.height;
+        open: root.sheet-open;
+        sheet-height: 360px;
+        bottom-inset: root.safe-area-insets.bottom;
+        dismissed => {
+            root.sheet-open = false;
+        }
+        Label {
+            text: "Novo hábito";
+            text-style: Theme.type-sheet-title;
+        }
+        Label {
+            text: "Escolha um tipo para começar.";
+            text-style: Theme.type-body;
+            color: Theme.text-muted;
+        }
+        TextField {
+            label: "Nome";
+            placeholder: "Ex.: Upper Body";
+        }
+        PrimaryButton {
+            text: "Criar hábito";
+            clicked => {
+                root.sheet-open = false;
+            }
+        }
+    }
+    ConfirmDialog {
+        width: parent.width;
+        height: parent.height;
+        open: root.dialog-open;
+        title: "Excluir “Leitura”?";
+        message: "O hábito e os 214 registros do histórico serão apagados deste aparelho. Não é possível desfazer.";
+        hint: "Prefere arquivar? O hábito sai da lista e o histórico continua nas análises.";
+        confirm-text: "Excluir definitivamente";
+        alternate-text: "Arquivar";
+        confirmed => {
+            root.dialog-open = false;
+        }
+        alternated => {
+            root.dialog-open = false;
+        }
+        cancelled => {
+            root.dialog-open = false;
+        }
+    }
+}

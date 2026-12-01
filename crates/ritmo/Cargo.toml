@@ -1,0 +1,30 @@
+[package]
+name = "ritmo"
+description = "Composição: android_main e main de desktop."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+# `cdylib` é a biblioteca que o cargo-ndk empacota no APK (entrada `android_main`);
+# `rlib` deixa o binário de desktop (`src/main.rs`) reaproveitar `run()`.
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[[bin]]
+name = "ritmo"
+path = "src/main.rs"
+
+[dependencies]
+ritmo-domain = { workspace = true }
+ritmo-app = { workspace = true }
+ritmo-ui = { workspace = true }
+slint = { workspace = true }
+ritmo-storage = { workspace = true }
+# TODO: ligar a ponte de plataforma em `build_app` quando o JNI existir.
+# ritmo-android = { workspace = true }
+
+# Backend Android do Slint (decisão D9): só para o alvo Android.
+[target.'cfg(target_os = "android")'.dependencies]
+slint = { workspace = true, features = ["backend-android-activity-06"] }

@@ -1,0 +1,313 @@
+// Ritmo · hábitos e calendário: StatusMarker, DayCell, HabitRow, WaterQuickAdd.
+//
+// Estado (DayStatus, done, locked...) chega calculado do domínio; só desenha.
+
+import { Theme } from "../theme.slint";
+import { Category, DayStatus, QuickAmount } from "../types.slint";
+import { Icons } from "../icons.slint";
+import { Label } from "text.slint";
+import { Icon, CategoryIcon } from "glyphs.slint";
+import { DashedBorder } from "shapes.slint";
+import { ProgressBar } from "progress.slint";
+import { CheckCircle } from "selection.slint";
+
+// Marcador de estado em círculo (legenda 26 px, semana 24 px, mês 38 px).
+// Forma + cor (estados-visuais.md): concluído = cheio com check; parcial = borda
+// e metade preenchida; pendente = só borda `text-muted`; não cumprido = fundo
+// suave, borda e ×; não programado (e dia neutro) = tracejado `line`, vazio.
+// Com `label` (número do dia no mês) o texto substitui o ícone e a metade do
+// parcial fica translúcida para o número continuar legível (PROVISÓRIO, onda 1).
+export component StatusMarker inherits Rectangle {
+    in property <DayStatus> status: DayStatus.pending;
+    in property <length> size: Theme.status-marker;
+    in property <string> label;
+
+    property <bool> numbered: root.label != "";
+
+    width: root.size;
+    height: root.size;
+
+    if root.status != DayStatus.unscheduled: Rectangle {
+        width: parent.width;
+        height: parent.height;
+        border-radius: self.width / 2;
+        background: root.status == DayStatus.done ? Theme.accent
+            : root.status == DayStatus.partial ? Theme.partial-soft
+            : root.status == DayStatus.missed ? Theme.missed-soft
+            : transparent;
+        border-width: root.status == DayStatus.done ? 0px : Theme.border-strong;
+        border-color: root.status == DayStatus.partial ? Theme.partial
+            : root.status == DayStatus.missed ? Theme.missed
+            : Theme.text-muted;
+    }
+    // Metade direita do parcial (começa no topo, sentido horário).
+    if root.status == DayStatus.partial: Path {
+        width: parent.width;
+        height: parent.height;
+        viewbox-width: root.size / 1px;
+        viewbox-height: root.size / 1px;
+        commands: "M \{root.size / 2px} \{Theme.border-strong / 1px} A \{(root.size - 2 * Theme.border-strong) / 2px} \{(root.size - 2 * Theme.border-strong) / 2px} 0 0 1 \{root.size / 2px} \{(root.size - Theme.border-strong) / 1px} Z";
+        fill: root.numbered ? Theme.partial-half : Theme.partial;
+    }
+    if root.status == DayStatus.unscheduled: DashedBorder {
+        width: parent.width;
+        height: parent.height;
+        radius: root.size / 2;
+        tint: Theme.line;
+    }
+    if !root.numbered && root.status == DayStatus.done: Icon {
+        source: Icons.check;
+        tint: Theme.on-accent;
+        size: root.size / 2;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+    }
+    if !root.numbered && root.status == DayStatus.missed: Icon {
+        source: Icons.x;
+        tint: Theme.missed;
+        size: root.size / 2;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+    }
+    if root.numbered: Label {
+        width: parent.width;
+        height: parent.height;
+        text: root.label;
+        text-style: Theme.type-control;
+        color: root.status == DayStatus.done ? Theme.on-accent
+            : root.status == DayStatus.unscheduled ? Theme.text-muted
+            : Theme.text;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+}
+
+// Célula do calendário mensal: círculo 38 com o número do dia + anel de seleção
+// 2 px `text` + ponto "hoje" 4 px `accent`. Dias do mês seguinte a 55%.
+// Preencha `accessible-label` com "<data>, <estado>" (ex.: "30 nov, Parcial").
+export component DayCell inherits Rectangle {
+    in property <int> day;
+    in property <DayStatus> status: DayStatus.pending;
+    in property <bool> selected;
+    in property <bool> today;
+    in property <bool> outside-month;
+    callback clicked();
+
+    width: Theme.day-cell-width;
+    height: Theme.day-cell-height;
+    accessible-role: button;
+    accessible-label: "\{root.day}";
+    accessible-item-selectable: true;
+    accessible-item-selected: root.selected;
+    accessible-action-default => {
+        root.clicked();
+    }
+
+    TouchArea {
+        clicked => {
+            root.clicked();
+        }
+    }
+    StatusMarker {
+        x: (parent.width - self.width) / 2;
+        y: (Theme.day-ring - Theme.day-circle) / 2;
+        size: Theme.day-circle;
+        status: root.status;
+        label: "\{root.day}";
+        opacity: root.outside-month ? Theme.opacity-outside-month : 1;
+    }
+    if root.selected: Rectangle {
+        width: Theme.day-ring;
+        height: Theme.day-ring;
+        x: (parent.width - self.width) / 2;
+        y: 0px;
+        border-radius: self.width / 2;
+        border-width: Theme.border-strong;
+        border-color: Theme.text;
+    }
+    if root.today: Rectangle {
+        width: Theme.day-today-dot;
+        height: Theme.day-today-dot;
+        x: (parent.width - self.width) / 2;
+        y: Theme.day-ring;
+        border-radius: self.width / 2;
+        background: Theme.accent;
+    }
+}
+
+// Botão inline da linha de hábito (+250 ml). Visual 36 de altura, toque com 44.
+component QuickAddButton inherits Rectangle {
+    in property <string> text;
+    callback clicked();
+
+    height: Theme.chip-height;
+    min-width: Theme.quick-add-min-width;
+    border-radius: self.height / 2;
+    background: Theme.surface-2;
+    border-width: Theme.border-thin;
+    border-color: Theme.line;
+    opacity: touch.pressed ? Theme.opacity-pressed : 1;
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-action-default => {
+        root.clicked();
+    }
+
+    touch := TouchArea {
+        width: max(parent.width, Theme.touch-min);
+        height: max(parent.height, Theme.touch-min);
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        clicked => {
+            root.clicked();
+        }
+    }
+    HorizontalLayout {
+        padding-left: Theme.space-m;
+        padding-right: Theme.space-m;
+        alignment: center;
+        Label {
+            text: root.text;
+            text-style: Theme.type-control;
+            vertical-alignment: center;
+        }
+    }
+}
+
+// Linha de hábito do Dashboard: ícone de categoria 40, nome 15/600, subtítulo 12,
+// barra só se 0 < progress < 1 e não concluído, +250 ml inline (hidratação) e
+// check 44 à direita. Concluído: nome em `text-muted`, sem barra e sem +250 ml.
+// Bloqueado (`locked`): cadeado no lugar do check, toque não conclui; o subtítulo
+// ("Depois de <hábito>") vem do Rust. O toque na linha abre o hábito.
+export component HabitRow inherits Rectangle {
+    in property <string> name;
+    in property <string> subtitle;
+    in property <Category> category;
+    in property <image> icon: Icons.category(root.category);
+    in property <float> progress: 0;
+    in property <bool> done;
+    in property <bool> locked: false;
+    in property <bool> show-quick-add: false;
+    in property <string> quick-add-label;
+    callback opened();
+    // Valor pedido para a conclusão (o inverso de `done`).
+    callback toggled(bool);
+    callback quick-add();
+
+    background: Theme.surface;
+    border-radius: Theme.radius-row;
+    border-width: Theme.border-thin;
+    border-color: Theme.line;
+    accessible-role: button;
+    accessible-label: root.name + ", " + root.subtitle;
+    accessible-action-default => {
+        root.opened();
+    }
+
+    TouchArea {
+        clicked => {
+            root.opened();
+        }
+    }
+    HorizontalLayout {
+        padding: Theme.space-m;
+        spacing: Theme.space-m;
+        VerticalLayout {
+            alignment: center;
+            CategoryIcon {
+                category: root.category;
+                icon: root.icon;
+            }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            spacing: Theme.space-xs;
+            Label {
+                text: root.name;
+                text-style: Theme.type-card-title;
+                color: root.done ? Theme.text-muted : Theme.text;
+                overflow: elide;
+            }
+            Label {
+                text: root.subtitle;
+                text-style: Theme.type-caption;
+                color: Theme.text-muted;
+                overflow: elide;
+            }
+            if !root.done && root.progress > 0 && root.progress < 1: ProgressBar {
+                thickness: Theme.bar-height-thin;
+                value: root.progress;
+                tint: Theme.category-color(root.category);
+            }
+        }
+        if root.show-quick-add && !root.done: VerticalLayout {
+            alignment: center;
+            QuickAddButton {
+                text: root.quick-add-label;
+                clicked => {
+                    root.quick-add();
+                }
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            CheckCircle {
+                checked: root.done;
+                locked: root.locked;
+                toggled(value) => {
+                    root.toggled(value);
+                }
+            }
+        }
+    }
+}
+
+// Blocos de adição rápida de água (+100, +250, +500, +1 L): fundo `category-soft`
+// da hidratação, texto e ícone na cor cheia (D12, sem hex próprio). `ml` é a
+// quantidade canônica; `label` vem formatado pelo Rust (ml/oz).
+export component WaterQuickAdd inherits Rectangle {
+    in property <[QuickAmount]> amounts;
+    callback add-water(int);
+
+    height: Theme.water-block-height;
+
+    HorizontalLayout {
+        spacing: Theme.space-s;
+        for amount in root.amounts: Rectangle {
+            horizontal-stretch: 1;
+            border-radius: Theme.radius-row;
+            background: Theme.category-soft(Category.water);
+            opacity: touch.pressed ? Theme.opacity-pressed : 1;
+            accessible-role: button;
+            accessible-label: "Adicionar " + amount.label;
+            accessible-action-default => {
+                root.add-water(amount.ml);
+            }
+
+            touch := TouchArea {
+                clicked => {
+                    root.add-water(amount.ml);
+                }
+            }
+            VerticalLayout {
+                alignment: center;
+                spacing: Theme.space-xs;
+                HorizontalLayout {
+                    alignment: center;
+                    Icon {
+                        source: Icons.cat-water;
+                        tint: Theme.category-color(Category.water);
+                        size: Theme.icon-m;
+                    }
+                }
+                Label {
+                    text: amount.label;
+                    text-style: Theme.type-action;
+                    color: Theme.category-color(Category.water);
+                    horizontal-alignment: center;
+                }
+            }
+        }
+    }
+}

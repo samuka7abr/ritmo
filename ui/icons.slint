@@ -1,0 +1,117 @@
+// Ritmo · registro dos ícones SVG de traço (assets/icons/, 24×24, #000).
+// Cor sempre por colorize com token (Icon). Gerado a partir de assets/icons/*.svg:
+// ícone novo = SVG novo em assets/icons/ + uma linha aqui (e em by-name).
+
+import { Category } from "types.slint";
+
+export global Icons {
+    out property <image> analytics: @image-url("../assets/icons/analytics.svg");
+    out property <image> archive: @image-url("../assets/icons/archive.svg");
+    out property <image> bell: @image-url("../assets/icons/bell.svg");
+    out property <image> bookmark: @image-url("../assets/icons/bookmark.svg");
+    out property <image> calendar: @image-url("../assets/icons/calendar.svg");
+    out property <image> cat-food: @image-url("../assets/icons/cat-food.svg");
+    out property <image> cat-generic: @image-url("../assets/icons/cat-generic.svg");
+    out property <image> cat-reading: @image-url("../assets/icons/cat-reading.svg");
+    out property <image> cat-sleep: @image-url("../assets/icons/cat-sleep.svg");
+    out property <image> cat-study: @image-url("../assets/icons/cat-study.svg");
+    out property <image> cat-water: @image-url("../assets/icons/cat-water.svg");
+    out property <image> cat-workout: @image-url("../assets/icons/cat-workout.svg");
+    out property <image> check: @image-url("../assets/icons/check.svg");
+    out property <image> chevron-down: @image-url("../assets/icons/chevron-down.svg");
+    out property <image> chevron-left: @image-url("../assets/icons/chevron-left.svg");
+    out property <image> chevron-right: @image-url("../assets/icons/chevron-right.svg");
+    out property <image> clock: @image-url("../assets/icons/clock.svg");
+    out property <image> copy: @image-url("../assets/icons/copy.svg");
+    out property <image> database: @image-url("../assets/icons/database.svg");
+    out property <image> download: @image-url("../assets/icons/download.svg");
+    out property <image> edit: @image-url("../assets/icons/edit.svg");
+    out property <image> filter: @image-url("../assets/icons/filter.svg");
+    out property <image> flame: @image-url("../assets/icons/flame.svg");
+    out property <image> grip: @image-url("../assets/icons/grip.svg");
+    out property <image> habits: @image-url("../assets/icons/habits.svg");
+    out property <image> home: @image-url("../assets/icons/home.svg");
+    out property <image> info: @image-url("../assets/icons/info.svg");
+    out property <image> link: @image-url("../assets/icons/link.svg");
+    out property <image> lock: @image-url("../assets/icons/lock.svg");
+    out property <image> mech-checkbox: @image-url("../assets/icons/mech-checkbox.svg");
+    out property <image> mech-counter: @image-url("../assets/icons/mech-counter.svg");
+    out property <image> mech-duration: @image-url("../assets/icons/mech-duration.svg");
+    out property <image> mech-quantity: @image-url("../assets/icons/mech-quantity.svg");
+    out property <image> mech-subtasks: @image-url("../assets/icons/mech-subtasks.svg");
+    out property <image> more-vertical: @image-url("../assets/icons/more-vertical.svg");
+    out property <image> pause: @image-url("../assets/icons/pause.svg");
+    out property <image> plus: @image-url("../assets/icons/plus.svg");
+    out property <image> search: @image-url("../assets/icons/search.svg");
+    out property <image> settings: @image-url("../assets/icons/settings.svg");
+    out property <image> skip: @image-url("../assets/icons/skip.svg");
+    out property <image> template: @image-url("../assets/icons/template.svg");
+    out property <image> trash: @image-url("../assets/icons/trash.svg");
+    out property <image> trophy: @image-url("../assets/icons/trophy.svg");
+    out property <image> undo: @image-url("../assets/icons/undo.svg");
+    out property <image> upload: @image-url("../assets/icons/upload.svg");
+    out property <image> x: @image-url("../assets/icons/x.svg");
+
+    // Ícone padrão de cada categoria.
+    public pure function category(c: Category) -> image {
+        return c == Category.workout ? cat-workout
+             : c == Category.food    ? cat-food
+             : c == Category.water   ? cat-water
+             : c == Category.reading ? cat-reading
+             : c == Category.study   ? cat-study
+             : c == Category.sleep   ? cat-sleep
+             : cat-generic;
+    }
+
+    // PROVISÓRIO (onda 1): ícone pelo nome do arquivo (chave vinda do Rust/banco).
+    // Nome desconhecido devolve cat-generic.
+    public pure function by-name(name: string) -> image {
+        return name == "analytics" ? analytics
+             : name == "archive" ? archive
+             : name == "bell" ? bell
+             : name == "bookmark" ? bookmark
+             : name == "calendar" ? calendar
+             : name == "cat-food" ? cat-food
+             : name == "cat-generic" ? cat-generic
+             : name == "cat-reading" ? cat-reading
+             : name == "cat-sleep" ? cat-sleep
+             : name == "cat-study" ? cat-study
+             : name == "cat-water" ? cat-water
+             : name == "cat-workout" ? cat-workout
+             : name == "check" ? check
+             : name == "chevron-down" ? chevron-down
+             : name == "chevron-left" ? chevron-left
+             : name == "chevron-right" ? chevron-right
+             : name == "clock" ? clock
+             : name == "copy" ? copy
+             : name == "database" ? database
+             : name == "download" ? download
+             : name == "edit" ? edit
+             : name == "filter" ? filter
+             : name == "flame" ? flame
+             : name == "grip" ? grip
+             : name == "habits" ? habits
+             : name == "home" ? home
+             : name == "info" ? info
+             : name == "link" ? link
+             : name == "lock" ? lock
+             : name == "mech-checkbox" ? mech-checkbox
+             : name == "mech-counter" ? mech-counter
+             : name == "mech-duration" ? mech-duration
+             : name == "mech-quantity" ? mech-quantity
+             : name == "mech-subtasks" ? mech-subtasks
+             : name == "more-vertical" ? more-vertical
+             : name == "pause" ? pause
+             : name == "plus" ? plus
+             : name == "search" ? search
+             : name == "settings" ? settings
+             : name == "skip" ? skip
+             : name == "template" ? template
+             : name == "trash" ? trash
+             : name == "trophy" ? trophy
+             : name == "undo" ? undo
+             : name == "upload" ? upload
+             : name == "x" ? x
+             : cat-generic;
+    }
+}

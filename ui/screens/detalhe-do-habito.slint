@@ -1,0 +1,117 @@
+// Ritmo · Detalhe do hábito. Tela empilhada (seta de voltar). Spec: docs/telas/detalhe-do-habito.md.
+// PLACEHOLDER (onda 1.5): cabeçalho (✎ e ⋮) e botões de navegação. Conteúdo real da sessão S2.
+
+import { Theme } from "../theme.slint";
+import { Icons } from "../icons.slint";
+import { Category, HeaderLeading } from "../types.slint";
+import { Label, Card, CategoryIcon, SecondaryButton, IconButton, ScreenHeader } from "../components.slint";
+import { Nav } from "../nav.slint";
+
+export global DetalheDoHabitoState {
+    in property <int> habit-id;
+    in property <string> name;
+    in property <string> subtitle;
+    in property <Category> category;
+
+    // Pausar e Arquivar levam a Hábitos (PROVISÓRIO, ver navegacao.md).
+    callback pause();
+    callback archive();
+}
+
+export component DetalheDoHabitoScreen inherits Rectangle {
+    background: Theme.bg;
+
+    VerticalLayout {
+        padding-left: Theme.page-x;
+        padding-right: Theme.page-x;
+        padding-top: Theme.space-xl;
+        spacing: Theme.space-l;
+
+        ScreenHeader {
+            title: "Detalhes do hábito";
+            large: false;
+            leading: HeaderLeading.back;
+            back => {
+                Nav.back();
+            }
+            IconButton {
+                icon: Icons.edit;
+                accessible-label: "Editar hábito";
+                clicked => {
+                    Nav.open-form-edit(DetalheDoHabitoState.habit-id);
+                }
+            }
+            IconButton {
+                icon: Icons.more-vertical;
+                accessible-label: "Mais ações";
+                clicked => {
+                    Nav.open-habit-menu(DetalheDoHabitoState.habit-id);
+                }
+            }
+        }
+        Flickable {
+            vertical-stretch: 1;
+            VerticalLayout {
+                padding-bottom: Theme.space-xxl;
+                alignment: start;
+                spacing: Theme.space-l;
+
+                Card {
+                    HorizontalLayout {
+                        spacing: Theme.space-m;
+                        VerticalLayout {
+                            alignment: center;
+                            CategoryIcon {
+                                category: DetalheDoHabitoState.category;
+                            }
+                        }
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            alignment: center;
+                            spacing: Theme.space-xs;
+                            Label {
+                                text: DetalheDoHabitoState.name;
+                                text-style: Theme.type-section;
+                            }
+                            Label {
+                                text: DetalheDoHabitoState.subtitle;
+                                text-style: Theme.type-caption;
+                                color: Theme.text-muted;
+                            }
+                        }
+                    }
+                }
+                Label {
+                    text: "AÇÕES";
+                    text-style: Theme.type-label-caps;
+                    color: Theme.text-muted;
+                }
+                SecondaryButton {
+                    text: "Duplicar";
+                    clicked => {
+                        Nav.open-form-duplicate(DetalheDoHabitoState.habit-id);
+                    }
+                }
+                SecondaryButton {
+                    text: "Pausar";
+                    clicked => {
+                        DetalheDoHabitoState.pause();
+                    }
+                }
+                SecondaryButton {
+                    text: "Arquivar";
+                    clicked => {
+                        DetalheDoHabitoState.archive();
+                    }
+                }
+                SecondaryButton {
+                    text: "Excluir hábito";
+                    destructive: true;
+                    clicked => {
+                        Nav.confirm-delete(DetalheDoHabitoState.habit-id);
+                    }
+                }
+            }
+        }
+    }
+}

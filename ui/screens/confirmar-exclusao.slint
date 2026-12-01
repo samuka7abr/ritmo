@@ -1,0 +1,39 @@
+// Ritmo · Diálogo de exclusão de hábito. Diálogo central sobre scrim.
+// Spec: docs/telas/estados-especiais.md (Diálogo de exclusão).
+// PLACEHOLDER (onda 1.5): ConfirmDialog ligado ao Nav e ao estado. Conteúdo real da sessão S2.
+
+import { Theme } from "../theme.slint";
+import { ConfirmDialog } from "../components.slint";
+import { Nav, Dialog } from "../nav.slint";
+
+export global ConfirmarExclusaoState {
+    in property <int> habit-id;
+    // Ex.: "Excluir “Leitura”?" (aspas curvas, nome entre elas).
+    in property <string> title;
+    // Ex.: "O hábito e os 214 registros do histórico serão apagados deste aparelho. Não é
+    // possível desfazer."
+    in property <string> message;
+
+    // Depois de excluir ou arquivar o destino é Hábitos (.dc.html; PROVISÓRIO).
+    callback confirm-delete();
+    callback archive();
+}
+
+// Preencher o pai (a janela) no uso: `width: parent.width; height: parent.height;`.
+export component ConfirmarExclusaoScreen inherits ConfirmDialog {
+    open: Nav.dialog == Dialog.confirm-delete;
+    title: ConfirmarExclusaoState.title;
+    message: ConfirmarExclusaoState.message;
+    hint: "Prefere arquivar? O hábito sai da lista e o histórico continua nas análises.";
+    confirm-text: "Excluir definitivamente";
+    alternate-text: "Arquivar";
+    confirmed => {
+        ConfirmarExclusaoState.confirm-delete();
+    }
+    alternated => {
+        ConfirmarExclusaoState.archive();
+    }
+    cancelled => {
+        Nav.close-dialog();
+    }
+}

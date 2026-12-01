@@ -1,0 +1,80 @@
+// Ritmo · Dia completo. Tela cheia, sem barra inferior, ✕ no canto. Fundo `accent-soft`
+// (decisão D12). Spec: docs/telas/estados-especiais.md.
+// PLACEHOLDER (onda 1.5): texto e botões de navegação. Conteúdo real da sessão S1.
+
+import { Theme } from "../theme.slint";
+import { Icons } from "../icons.slint";
+import { Tab } from "../types.slint";
+import { Label, PrimaryButton, TextButton, IconButton } from "../components.slint";
+import { Nav } from "../nav.slint";
+
+export global DiaCompletoState {
+    // Data em caixa alta (ex.: "SEGUNDA, 30 DE NOVEMBRO").
+    in property <string> date-label;
+    // Ex.: "Você concluiu os 8 hábitos de hoje.".
+    in property <string> message;
+    in property <string> streak-label;
+}
+
+export component DiaCompletoScreen inherits Rectangle {
+    background: Theme.accent-soft;
+
+    VerticalLayout {
+        padding-left: Theme.page-x;
+        padding-right: Theme.page-x;
+        padding-top: Theme.space-xl;
+        spacing: Theme.space-l;
+
+        HorizontalLayout {
+            alignment: end;
+            IconButton {
+                icon: Icons.x;
+                bordered: false;
+                accessible-label: "Fechar";
+                clicked => {
+                    Nav.select-tab(Tab.dashboard);
+                }
+            }
+        }
+        VerticalLayout {
+            vertical-stretch: 1;
+            alignment: center;
+            spacing: Theme.space-m;
+            Label {
+                text: DiaCompletoState.date-label;
+                text-style: Theme.type-label-caps;
+                color: Theme.accent;
+                horizontal-alignment: center;
+            }
+            Label {
+                text: "Dia completo";
+                text-style: Theme.type-display-xl;
+                horizontal-alignment: center;
+            }
+            Label {
+                text: DiaCompletoState.message;
+                text-style: Theme.type-body;
+                color: Theme.text-muted;
+                horizontal-alignment: center;
+                wrap: word-wrap;
+            }
+            Label {
+                text: DiaCompletoState.streak-label;
+                text-style: Theme.type-section;
+                horizontal-alignment: center;
+            }
+        }
+        PrimaryButton {
+            text: "Ver resumo do dia";
+            clicked => {
+                Nav.open-calendar-day("");
+            }
+        }
+        TextButton {
+            text: "Voltar ao início";
+            clicked => {
+                Nav.select-tab(Tab.dashboard);
+            }
+        }
+    }
+}

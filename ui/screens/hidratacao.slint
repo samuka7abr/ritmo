@@ -1,0 +1,70 @@
+// Ritmo · Hidratação. Tela empilhada (seta de voltar). Spec: docs/telas/hidratacao.md.
+// PLACEHOLDER (onda 1.5): total do dia e adição rápida. Conteúdo real da sessão S3.
+
+import { Theme } from "../theme.slint";
+import { HeaderLeading, QuickAmount } from "../types.slint";
+import { Label, Card, WaterQuickAdd, SecondaryButton, ScreenHeader } from "../components.slint";
+import { Nav } from "../nav.slint";
+
+export global HidratacaoState {
+    // Ex.: "1.750 / 3.000 ml".
+    in property <string> total-label;
+    in property <[QuickAmount]> amounts;
+
+    // Quantidade em ml (canônica).
+    callback add-water(int);
+    // "Meta 3 L" (editar a meta). Destino não definido na navegação (S3).
+    callback edit-goal();
+}
+
+export component HidratacaoScreen inherits Rectangle {
+    background: Theme.bg;
+
+    VerticalLayout {
+        padding-left: Theme.page-x;
+        padding-right: Theme.page-x;
+        padding-top: Theme.space-xl;
+        spacing: Theme.space-l;
+
+        ScreenHeader {
+            title: "Hidratação";
+            large: false;
+            leading: HeaderLeading.back;
+            back => {
+                Nav.back();
+            }
+        }
+        Flickable {
+            vertical-stretch: 1;
+            VerticalLayout {
+                padding-bottom: Theme.space-xxl;
+                alignment: start;
+                spacing: Theme.space-l;
+
+                Card {
+                    Label {
+                        text: HidratacaoState.total-label;
+                        text-style: Theme.type-stat;
+                    }
+                    Label {
+                        text: "Tela em construção.";
+                        text-style: Theme.type-caption;
+                        color: Theme.text-muted;
+                    }
+                }
+                WaterQuickAdd {
+                    amounts: HidratacaoState.amounts;
+                    add-water(ml) => {
+                        HidratacaoState.add-water(ml);
+                    }
+                }
+                SecondaryButton {
+                    text: "Editar meta";
+                    clicked => {
+                        HidratacaoState.edit-goal();
+                    }
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,136 @@
+// Ritmo · janela do app (390×844).
+//
+// Casca de navegação: mostra a aba atual com a NavBar (sem tela empilhada) ou a tela
+// empilhada do topo; por cima, o sheet aberto e o diálogo aberto. Tudo lido do global
+// `Nav` (escrito pelo Rust, crates/ritmo-ui/src/nav.rs). Cada tela lê só o seu `<Tela>State`.
+//
+// Arquivo COMPARTILHADO (docs/convencoes/telas-paralelas.md). Tela nova = uma linha em cada
+// bloco (import, export, if); as sessões da onda 2 não precisam editá-lo.
+//
+// Voltar: Escape (desktop) e Key.Back (botão voltar do Android) chamam `Nav.back()`. O
+// backend Android do Slint 1.19.1 entrega o botão voltar como Key.Back (KeyPressed e
+// KeyReleased) e, se nenhum dos dois for aceito, encerra a Activity.
+
+import { Theme } from "theme.slint";
+import { Tab } from "types.slint";
+import { NavBar, RitmoWindow } from "components.slint";
+import { Nav, Screen, Sheet, Dialog } from "nav.slint";
+import { DashboardScreen, DashboardState, DashboardHabit } from "screens/dashboard.slint";
+import { VazioScreen, VazioState, VazioTemplate } from "screens/vazio.slint";
+import { CalendarioScreen, CalendarioState } from "screens/calendario.slint";
+import { HabitosScreen, HabitosState, HabitosItem, HabitosTemplate } from "screens/habitos.slint";
+import { AnalyticsScreen, AnalyticsState, AnalyticsRate } from "screens/analytics.slint";
+import { DetalheDoHabitoScreen, DetalheDoHabitoState } from "screens/detalhe-do-habito.slint";
+import { ConfiguracoesScreen, ConfiguracoesState } from "screens/configuracoes.slint";
+import { FormularioDeHabitoScreen, FormularioDeHabitoState } from "screens/formulario-de-habito.slint";
+import { TreinoScreen, TreinoState } from "screens/treino.slint";
+import { AlimentacaoScreen, AlimentacaoState, AlimentacaoMeal } from "screens/alimentacao.slint";
+import { HidratacaoScreen, HidratacaoState } from "screens/hidratacao.slint";
+import { DiaCompletoScreen, DiaCompletoState } from "screens/dia-completo.slint";
+import { SheetNovoHabitoScreen, SheetNovoHabitoState } from "screens/sheet-novo-habito.slint";
+import { SheetNovaRefeicaoScreen, SheetNovaRefeicaoState } from "screens/sheet-nova-refeicao.slint";
+import { MenuDoHabitoScreen, MenuDoHabitoState } from "screens/menu-do-habito.slint";
+import { ConfirmarExclusaoScreen, ConfirmarExclusaoState } from "screens/confirmar-exclusao.slint";
+
+// Para o Rust: tema, tipos compartilhados, navegação e o estado de cada tela.
+export { Theme } from "theme.slint";
+export { Category, DayStatus, Tab, BadgeTone, HeaderLeading, RingSize, HeatKind, HeatCell, QuickAmount, TextStyle } from "types.slint";
+export { Nav, Screen, Sheet, Dialog } from "nav.slint";
+export { DashboardState, DashboardHabit } from "screens/dashboard.slint";
+export { VazioState, VazioTemplate } from "screens/vazio.slint";
+export { CalendarioState } from "screens/calendario.slint";
+export { HabitosState, HabitosItem, HabitosTemplate } from "screens/habitos.slint";
+export { AnalyticsState, AnalyticsRate } from "screens/analytics.slint";
+export { DetalheDoHabitoState } from "screens/detalhe-do-habito.slint";
+export { ConfiguracoesState } from "screens/configuracoes.slint";
+export { FormularioDeHabitoState } from "screens/formulario-de-habito.slint";
+export { TreinoState } from "screens/treino.slint";
+export { AlimentacaoState, AlimentacaoMeal } from "screens/alimentacao.slint";
+export { HidratacaoState } from "screens/hidratacao.slint";
+export { DiaCompletoState } from "screens/dia-completo.slint";
+export { SheetNovoHabitoState } from "screens/sheet-novo-habito.slint";
+export { SheetNovaRefeicaoState } from "screens/sheet-nova-refeicao.slint";
+export { MenuDoHabitoState } from "screens/menu-do-habito.slint";
+export { ConfirmarExclusaoState } from "screens/confirmar-exclusao.slint";
+
+// Galeria de componentes (debug): `cargo run -p ritmo-ui --example gallery`. Não faz parte do app.
+export { Gallery } from "gallery.slint";
+
+export component AppWindow inherits RitmoWindow {
+    title: "Ritmo";
+    preferred-width: Theme.phone-reference-width;
+    preferred-height: 844px;
+    forward-focus: key-scope;
+
+    key-scope := FocusScope {
+        key-pressed(event) => {
+            if (event.text == Key.Escape || event.text == Key.Back) {
+                // `false` = nada a fechar (raiz do Dashboard): rejeita a tecla e o backend
+                // Android encerra a Activity; no desktop não acontece nada.
+                if (Nav.back()) {
+                    return accept;
+                }
+            }
+            return reject;
+        }
+
+        VerticalLayout {
+            padding-top: root.safe-area-insets.top;
+
+            Rectangle {
+                vertical-stretch: 1;
+
+                // Abas (só quando não há tela empilhada).
+                if Nav.screen == Screen.none && Nav.tab == Tab.dashboard && !DashboardState.empty: DashboardScreen { }
+                if Nav.screen == Screen.none && Nav.tab == Tab.dashboard && DashboardState.empty: VazioScreen { }
+                if Nav.screen == Screen.none && Nav.tab == Tab.calendar: CalendarioScreen { }
+                if Nav.screen == Screen.none && Nav.tab == Tab.habits: HabitosScreen { }
+                if Nav.screen == Screen.none && Nav.tab == Tab.analytics: AnalyticsScreen { }
+
+                // Tela empilhada do topo.
+                if Nav.screen == Screen.habit-detail: DetalheDoHabitoScreen { }
+                if Nav.screen == Screen.settings: ConfiguracoesScreen { }
+                if Nav.screen == Screen.habit-form: FormularioDeHabitoScreen { }
+                if Nav.screen == Screen.workout: TreinoScreen { }
+                if Nav.screen == Screen.nutrition: AlimentacaoScreen { }
+                if Nav.screen == Screen.hydration: HidratacaoScreen { }
+                if Nav.screen == Screen.day-complete: DiaCompletoScreen { }
+            }
+            if Nav.screen == Screen.none: NavBar {
+                active: Nav.tab;
+                bottom-inset: root.safe-area-insets.bottom;
+                navigate(tab) => {
+                    Nav.select-tab(tab);
+                }
+                create => {
+                    Nav.open-create-sheet();
+                }
+            }
+            // Tela empilhada: sem barra, mas respeita o inset da barra de gestos.
+            if Nav.screen != Screen.none: Rectangle {
+                height: root.safe-area-insets.bottom;
+            }
+        }
+
+        // Sheets e diálogo por cima de tudo (cada um se esconde sozinho quando fechado).
+        SheetNovoHabitoScreen {
+            width: parent.width;
+            height: parent.height;
+            bottom-inset: root.safe-area-insets.bottom;
+        }
+        SheetNovaRefeicaoScreen {
+            width: parent.width;
+            height: parent.height;
+            bottom-inset: root.safe-area-insets.bottom;
+        }
+        MenuDoHabitoScreen {
+            width: parent.width;
+            height: parent.height;
+            bottom-inset: root.safe-area-insets.bottom;
+        }
+        ConfirmarExclusaoScreen {
+            width: parent.width;
+            height: parent.height;
+        }
+    }
+}

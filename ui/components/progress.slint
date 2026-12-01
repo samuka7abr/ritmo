@@ -1,0 +1,134 @@
+// Ritmo · progresso: ProgressBar, ProgressRing, Heatmap.
+// Recebem valores prontos (0..1, níveis) do Rust; só desenham.
+
+import { Theme } from "../theme.slint";
+import { RingSize, HeatKind, HeatCell } from "../types.slint";
+import { DashedBorder } from "shapes.slint";
+
+// Barra: trilho `surface-2`, preenchimento na cor da categoria (`tint`).
+// Altura 4–8 (Theme.bar-height-*). Anima 250 ms ao mudar `value`.
+export component ProgressBar inherits Rectangle {
+    in property <float> value;
+    in property <color> tint: Theme.accent;
+    in property <length> thickness: Theme.bar-height;
+
+    property <float> clamped: min(max(root.value, 0), 1);
+
+    height: root.thickness;
+    border-radius: self.height / 2;
+    background: Theme.surface-2;
+    clip: true;
+    accessible-role: progress-indicator;
+    accessible-value: "\{round(root.clamped * 100)}%";
+    accessible-value-minimum: 0;
+    accessible-value-maximum: 1;
+
+    Rectangle {
+        x: 0px;
+        y: 0px;
+        height: parent.height;
+        width: parent.width * root.clamped;
+        border-radius: parent.border-radius;
+        background: root.tint;
+        animate width { duration: Theme.motion-progress; easing: ease-out; }
+    }
+}
+
+// Anel: começa no topo, sentido horário, ponta arredondada. `ring-size` escolhe
+// diâmetro e traço juntos (120/11, 84/8, 40/3). Os filhos ficam centralizados
+// (ex.: percentual). Anima 250 ms ao mudar `value`.
+export component ProgressRing inherits Rectangle {
+    in property <float> value;
+    in property <RingSize> ring-size: RingSize.large;
+    in property <color> tint: Theme.accent;
+    in property <color> track: Theme.surface-2;
+
+    property <length> side: root.ring-size == RingSize.large ? Theme.ring-large
+        : root.ring-size == RingSize.medium ? Theme.ring-medium
+        : Theme.ring-small;
+    property <length> thickness: root.ring-size == RingSize.large ? Theme.ring-stroke-large
+        : root.ring-size == RingSize.medium ? Theme.ring-stroke-medium
+        : Theme.ring-stroke-small;
+    property <float> shown: min(max(root.value, 0), 1);
+    animate shown { duration: Theme.motion-progress; easing: ease-out; }
+
+    // Arco em px (1 unidade de viewbox = 1 px), traço centrado em r.
+    property <float> c: root.side / 2px;
+    property <float> r: (root.side - root.thickness) / 2px;
+    property <angle> a: root.shown * 360deg - 90deg;
+    property <float> ex: root.c + root.r * cos(root.a);
+    property <float> ey: root.c + root.r * sin(root.a);
+
+    width: root.side;
+    height: root.side;
+    accessible-role: progress-indicator;
+    accessible-value: "\{round(min(max(root.value, 0), 1) * 100)}%";
+    accessible-value-minimum: 0;
+    accessible-value-maximum: 1;
+
+    Rectangle {
+        width: parent.width;
+        height: parent.height;
+        border-radius: self.width / 2;
+        border-width: root.thickness;
+        border-color: root.track;
+    }
+    if root.shown > 0.0005 && root.shown < 0.9995: Path {
+        width: parent.width;
+        height: parent.height;
+        viewbox-width: root.side / 1px;
+        viewbox-height: root.side / 1px;
+        commands: "M \{root.c} \{root.c - root.r} A \{root.r} \{root.r} 0 \{root.shown > 0.5 ? 1 : 0} 1 \{root.ex} \{root.ey}";
+        stroke: root.tint;
+        stroke-width: root.thickness;
+        stroke-line-cap: round;
+    }
+    if root.shown >= 0.9995: Rectangle {
+        width: parent.width;
+        height: parent.height;
+        border-radius: self.width / 2;
+        border-width: root.thickness;
+        border-color: root.tint;
+    }
+    VerticalLayout {
+        alignment: center;
+        @children
+    }
+}
+
+// Grade de heatmap: colunas = semanas, linhas = dom..sáb (índice = coluna × rows + linha).
+// 5 níveis em `Theme.heatmap`. Dias futuros e dia neutro (D8): tracejado em `line`.
+// Hoje: contorno em `text`. `compact`: células de 10 px (anual); senão 15 px (dashboard).
+// Não interativo; ponha `accessible-label` com o resumo (ex.: "78% dos dias com metas cumpridas").
+export component Heatmap inherits Rectangle {
+    in property <[HeatCell]> cells;
+    in property <int> rows: 7;
+    in property <bool> compact: false;
+
+    property <length> cell: root.compact ? Theme.heatmap-cell-compact : Theme.heatmap-cell;
+    property <length> gap: root.compact ? Theme.heatmap-gap-compact : Theme.heatmap-gap;
+    property <length> cell-radius: root.compact ? Theme.heatmap-radius-compact : Theme.heatmap-radius;
+    property <int> columns: ceil(root.cells.length / root.rows);
+
+    width: root.columns * (root.cell + root.gap) - root.gap;
+    height: root.rows * (root.cell + root.gap) - root.gap;
+    accessible-role: image;
+
+    for item[i] in root.cells: Rectangle {
+        x: floor(i / root.rows) * (root.cell + root.gap);
+        y: mod(i, root.rows) * (root.cell + root.gap);
+        width: root.cell;
+        height: root.cell;
+        border-radius: root.cell-radius;
+        background: item.kind == HeatKind.level ? Theme.heat-color(item.level) : transparent;
+        border-width: item.today ? Theme.border-thin : 0px;
+        border-color: Theme.text;
+        if item.kind != HeatKind.level: DashedBorder {
+            width: parent.width;
+            height: parent.height;
+            radius: root.cell-radius;
+            thickness: Theme.border-thin;
+            tint: Theme.line;
+        }
+    }
+}

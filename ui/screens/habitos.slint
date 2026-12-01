@@ -1,0 +1,165 @@
+// Ritmo · Hábitos (gerenciamento). Aba. Spec: docs/telas/habitos.md.
+// PLACEHOLDER (onda 1.5): lista com abrir (Detalhe) e ⋮ (sheet de ações), card de template
+// e "Novo template" (Formulário). Conteúdo real da sessão S2.
+
+import { Theme } from "../theme.slint";
+import { Icons } from "../icons.slint";
+import { Category } from "../types.slint";
+import { Label, Card, CategoryIcon, SecondaryButton, IconButton, ScreenHeader } from "../components.slint";
+import { Nav } from "../nav.slint";
+
+export struct HabitosItem {
+    id: int,
+    name: string,
+    subtitle: string,
+    category: Category,
+}
+
+// Card de template (embutido ou do usuário).
+export struct HabitosTemplate {
+    id: int,
+    name: string,
+    description: string,
+}
+
+export global HabitosState {
+    // Ex.: "10 ativos · 2 pausados · 3 arquivados".
+    in property <string> subtitle;
+    in property <[HabitosItem]> items;
+    in property <[HabitosTemplate]> templates;
+}
+
+// Linha da lista: toque na área abre o Detalhe; ⋮ abre o sheet de ações.
+component ManageRow inherits Rectangle {
+    in property <string> name;
+    in property <string> subtitle;
+    in property <Category> category;
+    callback opened();
+    callback more();
+
+    background: Theme.surface;
+    border-radius: Theme.radius-row;
+    border-width: Theme.border-thin;
+    border-color: Theme.line;
+    accessible-role: button;
+    accessible-label: root.name + ", " + root.subtitle;
+    accessible-action-default => {
+        root.opened();
+    }
+
+    TouchArea {
+        clicked => {
+            root.opened();
+        }
+    }
+    HorizontalLayout {
+        padding: Theme.space-m;
+        spacing: Theme.space-m;
+        VerticalLayout {
+            alignment: center;
+            CategoryIcon {
+                category: root.category;
+            }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            spacing: Theme.space-xs;
+            Label {
+                text: root.name;
+                text-style: Theme.type-card-title;
+                overflow: elide;
+            }
+            Label {
+                text: root.subtitle;
+                text-style: Theme.type-caption;
+                color: Theme.text-muted;
+                overflow: elide;
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            IconButton {
+                icon: Icons.more-vertical;
+                bordered: false;
+                accessible-label: "Mais ações";
+                clicked => {
+                    root.more();
+                }
+            }
+        }
+    }
+}
+
+export component HabitosScreen inherits Rectangle {
+    background: Theme.bg;
+
+    VerticalLayout {
+        padding-left: Theme.page-x;
+        padding-right: Theme.page-x;
+        padding-top: Theme.space-xl;
+        spacing: Theme.space-l;
+
+        ScreenHeader {
+            title: "Hábitos";
+            overline: HabitosState.subtitle;
+            IconButton {
+                icon: Icons.settings;
+                accessible-label: "Configurações";
+                clicked => {
+                    Nav.open-settings();
+                }
+            }
+        }
+        Flickable {
+            vertical-stretch: 1;
+            VerticalLayout {
+                padding-bottom: Theme.space-xxl;
+                alignment: start;
+                spacing: Theme.space-m;
+
+                for item in HabitosState.items: ManageRow {
+                    name: item.name;
+                    subtitle: item.subtitle;
+                    category: item.category;
+                    opened => {
+                        Nav.open-habit(item.id);
+                    }
+                    more => {
+                        Nav.open-habit-menu(item.id);
+                    }
+                }
+
+                Label {
+                    text: "TEMPLATES";
+                    text-style: Theme.type-label-caps;
+                    color: Theme.text-muted;
+                }
+                for template in HabitosState.templates: Card {
+                    Label {
+                        text: template.name;
+                        text-style: Theme.type-card-title;
+                    }
+                    Label {
+                        text: template.description;
+                        text-style: Theme.type-caption;
+                        color: Theme.text-muted;
+                        wrap: word-wrap;
+                    }
+                    SecondaryButton {
+                        text: "Usar";
+                        clicked => {
+                            Nav.open-form-template(template.id);
+                        }
+                    }
+                }
+                SecondaryButton {
+                    text: "Novo template";
+                    clicked => {
+                        Nav.open-form-template(0);
+                    }
+                }
+            }
+        }
+    }
+}

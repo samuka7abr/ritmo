@@ -1,0 +1,63 @@
+// Ritmo · Configurações. Tela empilhada (seta de voltar). Spec: docs/telas/configuracoes.md.
+// PLACEHOLDER (onda 1.5): só a aparência (Claro, Escuro, Sistema), para exercitar o tema
+// controlado pelo Rust. O resto da tela é da sessão S4.
+
+import { Theme } from "../theme.slint";
+import { HeaderLeading } from "../types.slint";
+import { Label, Card, Segmented, ScreenHeader } from "../components.slint";
+import { Nav } from "../nav.slint";
+
+export global ConfiguracoesState {
+    // Aparência: 0 = Claro, 1 = Escuro, 2 = Sistema (`setting.theme`).
+    in property <int> theme-index: 2;
+
+    callback select-theme(int);
+}
+
+export component ConfiguracoesScreen inherits Rectangle {
+    background: Theme.bg;
+
+    VerticalLayout {
+        padding-left: Theme.page-x;
+        padding-right: Theme.page-x;
+        padding-top: Theme.space-xl;
+        spacing: Theme.space-l;
+
+        ScreenHeader {
+            title: "Configurações";
+            large: false;
+            leading: HeaderLeading.back;
+            back => {
+                Nav.back();
+            }
+        }
+        Flickable {
+            vertical-stretch: 1;
+            VerticalLayout {
+                padding-bottom: Theme.space-xxl;
+                alignment: start;
+                spacing: Theme.space-l;
+
+                Label {
+                    text: "APARÊNCIA";
+                    text-style: Theme.type-label-caps;
+                    color: Theme.text-muted;
+                }
+                Segmented {
+                    options: ["Claro", "Escuro", "Sistema"];
+                    current: ConfiguracoesState.theme-index;
+                    selected(index) => {
+                        ConfiguracoesState.select-theme(index);
+                    }
+                }
+                Card {
+                    Label {
+                        text: "Tela em construção.";
+                        text-style: Theme.type-caption;
+                        color: Theme.text-muted;
+                    }
+                }
+            }
+        }
+    }
+}
