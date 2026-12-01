@@ -1,20 +1,215 @@
 // Ritmo · Treino (subtarefas). Tela empilhada (seta de voltar). Spec: docs/telas/treino.md.
-// PLACEHOLDER (onda 1.5): cabeçalho com ⋮. Conteúdo real da sessão S3.
+// Referência visual: docs/ritmo-design-handoff/screens/Workout.dc.html.
+//
+// Só exibe: estado, textos e contagens chegam prontos do Rust (screens/treino.rs, caso de uso
+// `workout_view`). O toque numa linha ou nos botões só emite a intenção.
 
 import { Theme } from "../theme.slint";
 import { Icons } from "../icons.slint";
-import { HeaderLeading } from "../types.slint";
-import { Label, Card, IconButton, ScreenHeader } from "../components.slint";
+import { Category, DayStatus, BadgeTone, HeaderLeading, RingSize } from "../types.slint";
+import { Label, Card, HeroCard, Badge, IconButton, ScreenHeader, ProgressRing, ProgressBar, SubtaskCheckbox, StatusMarker, PrimaryButton, SecondaryButton } from "../components.slint";
 import { Nav } from "../nav.slint";
+
+// Uma linha de "Exercícios". `series` = marcadores de séries a desenhar (só visuais).
+export struct TreinoExercise {
+    id: int,
+    name: string,
+    detail: string,
+    done: bool,
+    series: int,
+}
+
+// Uma linha de "Sessões anteriores". `marks`: um ponto por exercício, feito naquele dia?
+export struct TreinoSession {
+    date: string,
+    summary: string,
+    score: string,
+    marks: [bool],
+}
 
 export global TreinoState {
     in property <int> habit-id;
+    // O treino carregou: mostra o conteúdo. Sem isso, só a mensagem de erro.
+    in property <bool> loaded;
+    // Mensagem de falha ao carregar ou gravar; vazio = tudo certo.
+    in property <string> error;
+
+    // Hero.
     in property <string> name;
-    in property <string> subtitle;
+    // `Segunda-feira · 18:30`.
+    in property <string> schedule;
+    // `3/5` no centro do anel.
+    in property <string> ring-label;
+    // Anel e barra (0..1). Cheios quando concluído.
+    in property <float> progress;
+    in property <bool> completed;
+    // `Em andamento` ou `Concluído`.
+    in property <string> status-label;
+    // `3 de 5` (negrito) e `Meta mínima: 4`.
+    in property <string> done-label;
+    in property <string> min-label;
+
+    // Banner de conclusão (só com `completed`). A linha da sequência vazia some.
+    in property <string> banner-title;
+    in property <string> banner-streak;
+
+    in property <[TreinoExercise]> exercises;
+
+    // Botão de conclusão manual: em andamento = primário (conclui); concluído manualmente =
+    // secundário (desfaz); concluído automaticamente = secundário sem ação.
+    in property <string> manual-label;
+    in property <bool> manual-primary;
+    in property <bool> manual-undo;
+    // `auto_complete` ligado: mostra o texto auxiliar.
+    in property <bool> show-helper;
+
+    // Observações (`habit_log.note` de hoje). Vazio = o card some.
+    in property <string> note;
+    // Sem sessões = o card some.
+    in property <[TreinoSession]> sessions;
+
+    callback toggle-exercise(int);
+    callback complete-manually();
+    callback undo-manual();
+}
+
+// Linha de exercício: a linha inteira é tocável. O checkbox é só visual aqui (o toque dele
+// emite o mesmo pedido que a linha).
+component ExerciseRow inherits Rectangle {
+    in property <string> name;
+    in property <string> detail;
+    in property <bool> done;
+    in property <int> series;
+    callback toggled();
+
+    // Altura mínima: alvo de toque (44) mais o respiro de cima e de baixo (2 × 12).
+    min-height: Theme.touch-min + 2 * Theme.space-m;
+    background: Theme.surface;
+    border-radius: Theme.radius-row;
+    border-width: Theme.border-thin;
+    border-color: root.done ? Theme.category-soft(Category.workout) : Theme.line;
+    accessible-role: checkbox;
+    accessible-checkable: true;
+    accessible-checked: root.done;
+    accessible-label: root.detail != "" ? root.name + ", " + root.detail : root.name;
+    accessible-action-default => {
+        root.toggled();
+    }
+
+    TouchArea {
+        clicked => {
+            root.toggled();
+        }
+    }
+    HorizontalLayout {
+        padding: Theme.space-m;
+        spacing: Theme.space-m;
+        VerticalLayout {
+            alignment: center;
+            SubtaskCheckbox {
+                checked: root.done;
+                category: Category.workout;
+                toggled(value) => {
+                    root.toggled();
+                }
+            }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            spacing: Theme.space-xxs;
+            Label {
+                text: root.name;
+                text-style: Theme.type-card-title;
+                color: root.done ? Theme.text-muted : Theme.text;
+                overflow: elide;
+            }
+            if root.detail != "": Label {
+                text: root.detail;
+                text-style: Theme.type-caption;
+                color: Theme.text-muted;
+                overflow: elide;
+            }
+        }
+        // Uma barrinha por série. Sem número de séries no detalhe, nenhuma.
+        // 6×18 e vão de 3 do .dc.html: derivados de `bar-height` e `heatmap-gap` (sem token próprio).
+        if root.series > 0: VerticalLayout {
+            alignment: center;
+            HorizontalLayout {
+                spacing: Theme.heatmap-gap;
+                for index in root.series: Rectangle {
+                    width: Theme.bar-height;
+                    height: 3 * Theme.bar-height;
+                    border-radius: self.width / 2;
+                    background: root.done ? Theme.category-color(Category.workout) : Theme.surface-2;
+                }
+            }
+        }
+    }
+}
+
+// Linha de "Sessões anteriores": data, duração e texto, um ponto por exercício e `N/M`.
+component SessionRow inherits Rectangle {
+    in property <string> date;
+    in property <string> summary;
+    in property <string> score;
+    in property <[bool]> marks;
+
+    min-height: Theme.touch-min + Theme.space-s;
+    accessible-role: text;
+    accessible-label: root.date + ", " + root.summary + ", " + root.score;
+
+    Rectangle {
+        y: 0px;
+        height: Theme.border-thin;
+        background: Theme.line;
+    }
+    HorizontalLayout {
+        spacing: Theme.space-m;
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            spacing: Theme.space-xxs;
+            Label {
+                text: root.date;
+                text-style: Theme.type-body;
+                font-weight: Theme.weight-semibold;
+                overflow: elide;
+            }
+            Label {
+                text: root.summary;
+                text-style: Theme.type-caption;
+                color: Theme.text-muted;
+                overflow: elide;
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            HorizontalLayout {
+                spacing: Theme.heatmap-gap;
+                for mark in root.marks: Rectangle {
+                    width: Theme.dot;
+                    height: Theme.dot;
+                    border-radius: self.width / 2;
+                    background: mark ? Theme.category-color(Category.workout) : Theme.surface-2;
+                }
+            }
+        }
+        Label {
+            text: root.score;
+            text-style: Theme.type-control;
+            font-weight: Theme.weight-bold;
+            horizontal-alignment: right;
+            vertical-alignment: center;
+        }
+    }
 }
 
 export component TreinoScreen inherits Rectangle {
     background: Theme.bg;
+
+    // Cor do andamento: categoria treino; concluído: accent.
+    property <color> tint: TreinoState.completed ? Theme.accent : Theme.category-color(Category.workout);
 
     VerticalLayout {
         padding-left: Theme.page-x;
@@ -44,20 +239,198 @@ export component TreinoScreen inherits Rectangle {
                 alignment: start;
                 spacing: Theme.space-l;
 
-                Card {
+                if TreinoState.error != "": Card {
                     Label {
-                        text: TreinoState.name;
-                        text-style: Theme.type-section;
+                        text: TreinoState.error;
+                        text-style: Theme.type-body;
+                        color: Theme.missed;
+                        wrap: word-wrap;
                     }
+                }
+
+                if TreinoState.loaded: HeroCard {
+                    content-padding: Theme.space-xl;
+                    content-spacing: Theme.space-l;
+                    HorizontalLayout {
+                        spacing: Theme.space-l;
+                        ProgressRing {
+                            ring-size: RingSize.medium;
+                            value: TreinoState.progress;
+                            tint: root.tint;
+                            Label {
+                                text: TreinoState.ring-label;
+                                text-style: Theme.type-sheet-title;
+                                horizontal-alignment: center;
+                            }
+                        }
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            alignment: center;
+                            spacing: Theme.space-xs;
+                            Label {
+                                text: TreinoState.schedule;
+                                text-style: Theme.type-caption;
+                                font-weight: Theme.weight-semibold;
+                                color: Theme.text-muted;
+                                overflow: elide;
+                            }
+                            Label {
+                                text: TreinoState.name;
+                                text-style: Theme.type-stat;
+                                overflow: elide;
+                            }
+                            HorizontalLayout {
+                                alignment: start;
+                                Badge {
+                                    text: TreinoState.status-label;
+                                    tone: TreinoState.completed ? BadgeTone.accent : BadgeTone.partial;
+                                }
+                            }
+                        }
+                    }
+                    VerticalLayout {
+                        spacing: Theme.space-s;
+                        HorizontalLayout {
+                            spacing: Theme.space-xs;
+                            Label {
+                                text: TreinoState.done-label;
+                                text-style: Theme.type-caption;
+                                font-weight: Theme.weight-bold;
+                            }
+                            Label {
+                                text: "exercícios concluídos";
+                                text-style: Theme.type-caption;
+                                color: Theme.text-muted;
+                            }
+                            Rectangle {
+                                horizontal-stretch: 1;
+                            }
+                            Label {
+                                text: TreinoState.min-label;
+                                text-style: Theme.type-caption;
+                                color: Theme.text-muted;
+                            }
+                        }
+                        ProgressBar {
+                            thickness: Theme.bar-height-thick;
+                            value: TreinoState.progress;
+                            tint: root.tint;
+                        }
+                    }
+                }
+
+                if TreinoState.loaded && TreinoState.completed: Rectangle {
+                    background: Theme.accent-soft;
+                    border-radius: Theme.radius-row;
+                    accessible-role: text;
+                    accessible-label: TreinoState.banner-streak != ""
+                        ? TreinoState.banner-title + ". " + TreinoState.banner-streak
+                        : TreinoState.banner-title;
+
+                    HorizontalLayout {
+                        padding-left: Theme.space-l;
+                        padding-right: Theme.space-l;
+                        padding-top: Theme.space-m;
+                        padding-bottom: Theme.space-m;
+                        spacing: Theme.space-m;
+                        VerticalLayout {
+                            alignment: center;
+                            StatusMarker {
+                                status: DayStatus.done;
+                                size: 2 * Theme.space-l;
+                            }
+                        }
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            alignment: center;
+                            spacing: Theme.space-xxs;
+                            Label {
+                                text: TreinoState.banner-title;
+                                text-style: Theme.type-action;
+                                color: Theme.accent;
+                            }
+                            if TreinoState.banner-streak != "": Label {
+                                text: TreinoState.banner-streak;
+                                text-style: Theme.type-caption;
+                                color: Theme.accent;
+                            }
+                        }
+                    }
+                }
+
+                if TreinoState.loaded: VerticalLayout {
+                    spacing: Theme.space-m;
                     Label {
-                        text: TreinoState.subtitle;
+                        text: "Exercícios";
+                        text-style: Theme.type-card-title;
+                    }
+                    VerticalLayout {
+                        spacing: Theme.space-s;
+                        for exercise in TreinoState.exercises: ExerciseRow {
+                            name: exercise.name;
+                            detail: exercise.detail;
+                            done: exercise.done;
+                            series: exercise.series;
+                            toggled => {
+                                TreinoState.toggle-exercise(exercise.id);
+                            }
+                        }
+                    }
+                }
+
+                if TreinoState.loaded: VerticalLayout {
+                    spacing: Theme.space-s;
+                    if TreinoState.manual-primary: PrimaryButton {
+                        text: TreinoState.manual-label;
+                        clicked => {
+                            TreinoState.complete-manually();
+                        }
+                    }
+                    if !TreinoState.manual-primary: SecondaryButton {
+                        text: TreinoState.manual-label;
+                        clicked => {
+                            // Concluído automaticamente: o botão não faz nada.
+                            if (TreinoState.manual-undo) {
+                                TreinoState.undo-manual();
+                            }
+                        }
+                    }
+                    if TreinoState.show-helper: Label {
+                        text: "O hábito conclui sozinho ao marcar todos os exercícios.";
                         text-style: Theme.type-caption;
+                        color: Theme.text-muted;
+                        horizontal-alignment: center;
+                        wrap: word-wrap;
+                    }
+                }
+
+                if TreinoState.loaded && TreinoState.note != "": Card {
+                    content-spacing: Theme.space-s;
+                    Label {
+                        text: "OBSERVAÇÕES";
+                        text-style: Theme.type-label-caps;
                         color: Theme.text-muted;
                     }
                     Label {
-                        text: "Tela em construção.";
-                        text-style: Theme.type-caption;
-                        color: Theme.text-muted;
+                        text: TreinoState.note;
+                        text-style: Theme.type-body;
+                        wrap: word-wrap;
+                    }
+                }
+
+                if TreinoState.loaded && TreinoState.sessions.length > 0: Card {
+                    content-spacing: Theme.space-s;
+                    Label {
+                        text: "Sessões anteriores";
+                        text-style: Theme.type-card-title;
+                    }
+                    VerticalLayout {
+                        for session in TreinoState.sessions: SessionRow {
+                            date: session.date;
+                            summary: session.summary;
+                            score: session.score;
+                            marks: session.marks;
+                        }
                     }
                 }
             }
