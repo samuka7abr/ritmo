@@ -487,11 +487,19 @@ fn clock_label(time: NaiveTime) -> String {
     format!("{:02}:{:02}", time.hour(), time.minute())
 }
 
-/// Valor de um campo como o usuário o digitaria: sem separador de milhar, vírgula decimal,
-/// até 2 casas e sem zeros à direita (`420`, `12,5`). Em kJ, as calorias são convertidas.
+/// Valor de um campo como o usuário o digitaria: sem separador de milhar, vírgula decimal e sem
+/// zeros à direita (`420`, `12,5`). O valor gravado vem com todas as casas (`3,456`), para
+/// salvar uma edição sem mexer no campo não mudar o número. Em kJ, as calorias são convertidas
+/// e ficam com até 2 casas (a conversão já não é exata).
 fn amount_text(nutrient: Nutrient, kcal_or_amount: f64, energy: EnergyUnit) -> String {
     let value = match (nutrient, energy) {
-        (Nutrient::Kcal, EnergyUnit::Kj) => kcal_to_kj(kcal_or_amount),
+        (Nutrient::Kcal, EnergyUnit::Kj) => {
+            let text = format!("{:.2}", kcal_to_kj(kcal_or_amount));
+            return text
+                .trim_end_matches('0')
+                .trim_end_matches('.')
+                .replace('.', ",");
+        }
         (Nutrient::Kcal, EnergyUnit::Kcal)
         | (
             Nutrient::Protein
@@ -503,10 +511,8 @@ fn amount_text(nutrient: Nutrient, kcal_or_amount: f64, energy: EnergyUnit) -> S
             EnergyUnit::Kcal | EnergyUnit::Kj,
         ) => kcal_or_amount,
     };
-    let text = format!("{value:.2}");
-    text.trim_end_matches('0')
-        .trim_end_matches('.')
-        .replace('.', ",")
+    // `Display` de f64 é a menor escrita que volta ao mesmo número, sem expoente.
+    value.to_string().replace('.', ",")
 }
 
 #[cfg(test)]
@@ -529,7 +535,11 @@ mod tests {
             amount_text(Nutrient::Sodium, 100.0, EnergyUnit::Kcal),
             "100"
         );
-        assert_eq!(amount_text(Nutrient::Fat, 3.456, EnergyUnit::Kcal), "3,46");
+        assert_eq!(
+            amount_text(Nutrient::Fat, 3.456, EnergyUnit::Kcal),
+            "3,456",
+            "a edição não arredonda o que foi gravado"
+        );
     }
 
     #[test]
@@ -543,7 +553,7 @@ mod tests {
 
     #[test]
     fn typed_amounts_read_back_as_the_same_value() {
-        for value in [0.0, 5.0, 12.5, 1480.0, 0.25] {
+        for value in [0.0, 5.0, 12.5, 1480.0, 0.25, 3.456, 0.1 + 0.2, 1234567.891] {
             let text = amount_text(Nutrient::Protein, value, EnergyUnit::Kcal);
             let back = ritmo_domain::nutrition::parse_amount(&text)
                 .expect("lê")
