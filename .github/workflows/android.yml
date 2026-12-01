@@ -82,3 +82,44 @@ jobs:
           name: ritmo-apk
           path: android/app/build/outputs/apk/**/*.apk
           if-no-files-found: error
+
+  # Abre o APK debug no emulador e falha se o app fechar (android/smoke-test.sh).
+  emulator:
+    name: Emulador (API ${{ matrix.api }})
+    needs: apk
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [30, 34]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: ritmo-apk
+          path: apk
+
+      - name: KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Abrir o app no emulador
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: bash android/smoke-test.sh apk/debug/app-debug.apk smoke
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: emulador-api-${{ matrix.api }}
+          path: smoke/
+          if-no-files-found: warn
