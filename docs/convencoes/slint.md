@@ -17,7 +17,7 @@ Fonte: [DESIGN.md §2, §3, §8](../ritmo-design-handoff/DESIGN.md), [`slint/`](
 
 ## Estrutura de `ui/` e build
 
-O esqueleto de telas e navegação compila e roda (`cargo run -p ritmo`).
+O app compila e roda com todas as telas integradas (`cargo run -p ritmo`).
 
 | Arquivo | Papel |
 |---|---|

@@ -1,20 +1,18 @@
 # Telas em paralelo
 
-Como várias sessões implementam telas ao mesmo tempo sem editar os mesmos arquivos: o que é de cada tela, o que é compartilhado e as regras para mexer no compartilhado.
+Como o código das telas está dividido: o que é de cada tela, o que é compartilhado e as regras para mexer no compartilhado. A divisão nasceu para várias sessões implementarem telas ao mesmo tempo (onda 2, grupos S1–S4) e continua valendo para qualquer mudança.
 
 Fonte: [navegacao.md](../telas/navegacao.md), [slint.md](slint.md), [estrutura-do-projeto.md](../arquitetura/estrutura-do-projeto.md).
 
-> **PROVISÓRIO (onda 1):** a divisão em grupos S1–S4, as faixas de migration e os nomes de área em `ritmo-app` abaixo valem para a onda 2. Mudança só com acordo entre as sessões e o usuário.
->
-> **Sinal de início da onda 2:** a tag local `ritmo-fundacao-pronta`. Cada sessão parte do commit dessa tag.
+## Estado atual
 
-## O esqueleto já pronto
+Todas as telas da tabela abaixo estão integradas na `main`, com dados reais e sem placeholder: Dashboard, Estado vazio, Dia completo, Sheet Novo hábito, Formulário de hábito, Treino, Hidratação, Alimentação, Sheet Nova refeição, Hábitos, Detalhe do hábito, Sheet Ações do hábito, Diálogo de exclusão, Calendário, Analytics e Configurações. O que cada uma decidiu sem confirmação do usuário está em [pendencias.md](../pendencias.md).
 
-O app compila e navega ponta a ponta com telas placeholder. Para cada tela existem, desde o esqueleto:
+## Estrutura de uma tela
 
 - `ui/screens/<tela>.slint`: o `<Tela>State` (global com propriedades que o Rust preenche e callbacks de intenção da tela) e o `<Tela>Screen` (componente que lê só o seu State e o `Nav`);
 - `crates/ritmo-ui/src/screens/<tela>.rs`: `bind(ctx)` (liga os callbacks do State) e `refresh(ctx, ...)` (preenche o State);
-- a ligação nos arquivos compartilhados (`ui/app.slint`, `screens/mod.rs`) já está feita. **A onda 2 só edita os arquivos da própria tela.**
+- a ligação nos arquivos compartilhados (`ui/app.slint`, `screens/mod.rs`).
 
 Fluxo de uma tela: o `Navigator` (Rust) decide a rota → `screens::refresh` preenche o State da camada visível → o `Nav` (global Slint) é escrito → `app.slint` mostra a tela. O `.slint` só exibe e emite callbacks; regra de negócio entra por caso de uso em `ritmo-app`.
 
@@ -41,9 +39,11 @@ Fluxo de uma tela: o `Navigator` (Rust) decide a rota → `screens::refresh` pre
 
 A coluna de casos de uso é o arquivo de área em `crates/ritmo-app/src/usecases/` onde a tela acrescenta funções. As leituras e escritas comuns já existem em `today.rs` (visão do dia, resumos, sequência), `checkin.rs` (registrar progresso) e `reminders.rs`: use-as pelo `ctx.app`, sem editá-las (ver as regras abaixo). `settings.rs` guarda também a chave de "Dia completo exibido hoje". Cada spec em `docs/telas/` é da tela correspondente (atualize-a junto com o código).
 
-## Grupos da onda 2
+## Grupos da onda 2 (histórico)
 
-| Grupo | Telas | Faixa de migration (PROVISÓRIO) |
+Como a onda 2 dividiu as telas. As faixas de migration ficaram reservadas; as migrations aplicadas hoje são `0001` (fundação) e `0400` (agregados do Analytics).
+
+| Grupo | Telas | Faixa de migration |
 |---|---|---|
 | S1 "Hoje" | Dashboard, Estado vazio, Dia completo | `0002`–`0009` |
 | S2 "Hábitos" | Hábitos, Detalhe do hábito, Formulário de hábito, Sheet Novo hábito, Ações do hábito, Diálogo de exclusão | `0010`–`0019` |
@@ -67,16 +67,15 @@ Não são de nenhuma tela. Mudança só pelas regras da próxima seção.
 ## Regras
 
 1. **Nunca edite arquivo de outra tela.** Precisa de algo de outra tela? Use a interface pública dela: o `Nav` (para navegar) ou um caso de uso em `ritmo-app`.
-2. **Navegar = callback que já existe em `Nav`** (`ui/nav.slint`): `select-tab`, `open-habit`, `open-workout`, `open-nutrition`, `open-hydration`, `open-settings`, `open-form-create/edit/duplicate/template`, `open-create-sheet`, `open-meal-sheet`, `open-habit-menu`, `confirm-delete`, `show-day-complete`, `open-calendar-day`, `close-sheet`, `close-dialog`, `back`. A tela só pede; o `Navigator` decide. Do Rust: `ctx.navigate(|n| n.open_form(...))`.
+2. **Navegar = callback que já existe em `Nav`** (`ui/nav.slint`): `select-tab`, `open-habit`, `open-workout`, `open-nutrition`, `open-hydration`, `open-settings`, `open-form-create/edit/template`, `open-create-sheet`, `open-meal-sheet`, `open-habit-menu`, `confirm-delete`, `show-day-complete`, `open-calendar-day`, `close-sheet`, `close-dialog`, `back`. A tela só pede; o `Navigator` decide. Do Rust: `ctx.navigate(|n| n.open_form(...))`.
 3. **Cada tela lê só o seu `<Tela>State` e o `Nav`.** Dado de outra tela chega pelo Rust, não pelo `.slint`.
 4. **Componente novo de uso único** fica no arquivo `.slint` da própria tela (como o `ManageRow` em `habitos.slint`). Só vira `ui/components/` se duas telas de grupos diferentes precisarem dele.
 5. **Componente ou token compartilhado novo, e callback novo em `Nav`, é mudança mínima e aditiva**: acrescenta, não renomeia nem remove, e é anunciada na mensagem do commit (`feat(ui): adiciona X em components.slint (usado por <tela>)`). Token novo vai em `tokens.json` e em `theme.slint`, nas duas variantes (Light e Dark), conforme [tokens.md](../design-system/tokens.md).
 6. **Caso de uso novo** = função nova `pub fn nome(app: &App, ...)` em `crates/ritmo-app/src/usecases/<área>.rs` da sua área. Domínio puro continua em `ritmo-domain`, com teste unitário.
 7. **Método de porta novo**: acrescente ao trait da área em `ritmo-app/src/ports/<área>.rs`, a implementação em memória (`memory/<área>.rs`) e a do SQLite (`ritmo-storage/src/repo/<área>.rs`), de forma aditiva e no mesmo commit. Trait da área de outro grupo: só o método novo, sem tocar nos existentes.
-8. **Migration nova** = próximo número livre **da sua faixa** (tabela acima), nunca editar migration aplicada ([banco.md](../dados/banco.md)). Se precisar de número fora da faixa, coordene antes. PROVISÓRIO: faixas reservadas pelo esqueleto.
+8. **Migration nova** = número livre que não colida com as faixas acima nem com as aplicadas, nunca editar migration aplicada ([banco.md](../dados/banco.md)).
 9. **Nada de valor visual solto** fora de `ui/theme.slint` (cor, fonte, espaço, raio). Estado = forma + cor, alvo de toque mínimo 44×44 ([acessibilidade.md](../design-system/acessibilidade.md)).
-10. **Marque o que decidiu sem doc** com `PROVISÓRIO` no código e na spec da tela, e leve ao usuário. Item "Em aberto" não se decide sozinho ([fluxo-de-trabalho.md](fluxo-de-trabalho.md)).
-11. **Remova os placeholders da sua tela** (`PLACEHOLDER` e `TODO(S<n>)` nos `.slint` e `.rs`), incluindo os atalhos de debug do Dashboard e do Estado vazio, quando ligar o caso de uso real.
+10. **Marque o que decidiu sem doc** com `PROVISÓRIO` no código e na spec da tela, registre a entrada em [pendencias.md](../pendencias.md) e leve ao usuário. Item "Em aberto" não se decide sozinho ([fluxo-de-trabalho.md](fluxo-de-trabalho.md)).
 
 ## Como acrescentar uma tela nova
 
