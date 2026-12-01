@@ -76,6 +76,19 @@ O crate `ritmo` precisa ser `cdylib` com `android_main` (Slint `backend-android-
 
 O build do Gradle baixa o AGP e o Kotlin Gradle plugin dos repositórios Maven; o app em si não tem dependências nem rede. Se o R8 for ligado no `release`, manter `android/app/proguard-rules.pro`: o Rust chama classes Kotlin por nome e exporta os métodos nativos de `RitmoNative`.
 
+## Build no CI
+
+Dois workflows do GitHub Actions em `.github/workflows/`:
+
+- `ci.yml`: `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo clippy -p ritmo --features host-check` (tipos do código JNI no host) e `cargo test --workspace` no Ubuntu. Instala `libfontconfig-dev` e as libs de janela do Slint, e define `PKG_CONFIG_PATH` com o pkg-config do sistema: o `[env]` de `.cargo/config.toml` aponta para o stub de `tools/pkgconfig`, cujo link simbólico só existe no Fedora, e o cargo não sobrescreve variável já definida. Compila sem debuginfo (`CARGO_PROFILE_DEV_DEBUG=0`, `CARGO_PROFILE_TEST_DEBUG=0`) e apaga toolchains do runner que o build não usa: cada binário de teste linka o Slint inteiro e, com debuginfo, o disco enchia e o linker morria com SIGBUS.
+- `android.yml`: os mesmos passos do `build-apk.sh`. JDK 17, SDK com `platforms;android-35` e `build-tools;36.0.0`, NDK `28.2.13676358`, alvos `aarch64-linux-android` e `x86_64-linux-android`, `cargo-ndk`, depois `assembleDebug` e `assembleRelease` (não assinado). Sem `gradlew` no repositório, o Gradle 9.9.3 vem do `gradle/actions/setup-gradle`. Os APKs saem no artifact `ritmo-apk`.
+
+Correções que o build Android exigiu:
+
+| Problema | Correção |
+|---|---|
+| O `build.rs` do `i-slint-backend-android-activity` compila Java contra o `android.jar` e falha com "No Android platforms found": sem `ANDROID_JAR`, ele procura a plataforma de `ANDROID_PLATFORM` (26, vinda do `--platform` do `cargo-ndk`), que não está instalada | `ANDROID_JAR` aponta para `platforms/android-35/android.jar` (o `compileSdk`), no workflow e no `build-apk.sh` |
+
 ## Ponte JNI
 
 ### Quem fala com quem

@@ -1,0 +1,84 @@
+# Build do APK (debug e release não assinado) para arm64-v8a e x86_64.
+# Mesmos passos de android/build-apk.sh; versões em docs/arquitetura/android.md.
+name: Android
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Ver ci.yml: grupo por evento e ref; re-run manual não cancela o run mais novo.
+concurrency:
+  group: android-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.run_attempt == 1 }}
+
+env:
+  CARGO_TERM_COLOR: always
+  # NDK r28c, padrão do AGP 9.5 (docs/arquitetura/android.md).
+  NDK_VERSION: 28.2.13676358
+  # Sem gradlew no repositório: o setup-gradle instala a versão do gradle-wrapper.properties.
+  GRADLE_VERSION: 9.9.3
+  # Manter igual a MIN_SDK de android/build-apk.sh e minSdk de app/build.gradle.kts.
+  MIN_SDK: 26
+
+jobs:
+  apk:
+    name: APK
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: ""
+
+      - name: SDK e NDK
+        run: |
+          sdkmanager --install "platforms;android-35" "build-tools;36.0.0" "ndk;${NDK_VERSION}" > /dev/null
+          sdk="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          echo "ANDROID_NDK_HOME=${sdk}/ndk/${NDK_VERSION}" >> "$GITHUB_ENV"
+          # O build.rs do backend Android do Slint compila Java contra o android.jar. Sem
+          # ANDROID_JAR ele procura a plataforma de ANDROID_PLATFORM (26, vinda do cargo-ndk),
+          # que não está instalada, e falha com "No Android platforms found".
+          echo "ANDROID_JAR=${sdk}/platforms/android-35/android.jar" >> "$GITHUB_ENV"
+
+      - name: Toolchain e alvos Android
+        run: |
+          rustup show active-toolchain || rustup toolchain install
+          rustup target add aarch64-linux-android x86_64-linux-android
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: android
+          cache-bin: true
+
+      - name: cargo-ndk
+        run: cargo ndk --version || cargo install cargo-ndk --locked
+
+      - name: libritmo.so (arm64-v8a, x86_64)
+        run: |
+          cargo ndk -t arm64-v8a -t x86_64 --platform "${MIN_SDK}" \
+            -o android/app/src/main/jniLibs build -p ritmo --release
+          ls -l android/app/src/main/jniLibs/*/
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: ${{ env.GRADLE_VERSION }}
+
+      - name: Gradle assembleDebug assembleRelease
+        working-directory: android
+        run: gradle --no-daemon assembleDebug assembleRelease
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ritmo-apk
+          path: android/app/build/outputs/apk/**/*.apk
+          if-no-files-found: error

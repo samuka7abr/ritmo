@@ -1,0 +1,66 @@
+# Lint e testes do workspace Rust (desktop Linux).
+# A versão do Rust vem de rust-toolchain.toml.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+# Um push novo cancela o run anterior do mesmo ref e evento. Push e pull_request ficam em
+# grupos separados. Re-run manual (run_attempt > 1) não cancela o run mais novo.
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.run_attempt == 1 }}
+
+env:
+  CARGO_TERM_COLOR: always
+  # .cargo/config.toml aponta PKG_CONFIG_PATH para o stub de fontconfig do desktop Fedora
+  # (tools/pkgconfig). Aqui o libfontconfig-dev está instalado: usar o pkg-config do sistema.
+  # O [env] do cargo não sobrescreve variável já definida.
+  PKG_CONFIG_PATH: /usr/lib/x86_64-linux-gnu/pkgconfig
+  # Cada binário de teste linka o Slint inteiro. Com debuginfo o target/ enche o disco do
+  # runner e o linker morre com SIGBUS. Sem debuginfo no CI (backtraces continuam com nomes).
+  CARGO_PROFILE_DEV_DEBUG: "0"
+  CARGO_PROFILE_TEST_DEBUG: "0"
+
+jobs:
+  rust:
+    name: fmt, clippy e testes
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Libera disco (toolchains do runner que o build não usa)
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup \
+            /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      - name: Dependências de sistema do Slint
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            pkg-config libfontconfig-dev libfreetype-dev \
+            libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev \
+            libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl-dev libegl-dev
+
+      - name: Toolchain (rust-toolchain.toml)
+        run: rustup show active-toolchain || rustup toolchain install
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: cargo fmt
+        run: cargo fmt --all --check
+
+      - name: cargo clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      # Checagem de tipos do código JNI (cfg android) no host, sem NDK. Não é modo de execução.
+      - name: cargo clippy (host-check do JNI)
+        run: cargo clippy -p ritmo --features host-check --all-targets -- -D warnings
+
+      - name: cargo test
+        run: cargo test --workspace
