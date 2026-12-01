@@ -70,6 +70,17 @@ pub struct MacroProgress {
     pub goal: Option<f64>,
 }
 
+impl MacroProgress {
+    /// Quanto da barra enche, de 0 a 1 (passar da meta enche a barra). Sem meta, ou com meta
+    /// que não é positiva, a barra fica vazia.
+    pub fn fraction(&self) -> f64 {
+        match self.goal {
+            Some(goal) if goal > 0.0 => (self.grams / goal).clamp(0.0, 1.0),
+            _ => 0.0,
+        }
+    }
+}
+
 /// Card Nutrição.
 #[derive(Debug, Clone, PartialEq)]
 pub struct NutritionCard {
@@ -331,6 +342,24 @@ mod tests {
 
     fn create(env: &TestEnv, write: HabitWrite) -> HabitId {
         create_habit(&env.app, write).expect("cria o hábito")
+    }
+
+    #[test]
+    fn macro_fraction_fills_up_to_the_goal_and_is_empty_without_one() {
+        let progress = |grams, goal| MacroProgress {
+            nutrient: Nutrient::Protein,
+            grams,
+            goal,
+        };
+        assert_eq!(progress(80.0, Some(160.0)).fraction(), 0.5);
+        assert_eq!(
+            progress(200.0, Some(160.0)).fraction(),
+            1.0,
+            "passou da meta"
+        );
+        assert_eq!(progress(0.0, Some(160.0)).fraction(), 0.0);
+        assert_eq!(progress(80.0, None).fraction(), 0.0, "sem meta");
+        assert_eq!(progress(80.0, Some(0.0)).fraction(), 0.0, "meta zero");
     }
 
     fn manual_done_of(env: &TestEnv, habit: HabitId) -> Option<bool> {

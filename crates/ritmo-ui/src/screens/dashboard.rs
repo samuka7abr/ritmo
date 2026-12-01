@@ -280,17 +280,14 @@ fn macro_row(progress: &MacroProgress) -> DashboardMacro {
         Nutrient::Kcal | Nutrient::Fiber | Nutrient::Sodium | Nutrient::Sugar => ("", ""),
     };
     // Sem meta cadastrada: só o valor e a barra vazia (PROVISÓRIO).
-    let (fraction, label) = match progress.goal {
-        Some(goal) => (
-            (progress.grams / goal).clamp(0.0, 1.0),
-            format!("{}/{}g", amount(progress.grams), amount(goal)),
-        ),
-        None => (0.0, format!("{}g", amount(progress.grams))),
+    let label = match progress.goal {
+        Some(goal) => format!("{}/{}g", amount(progress.grams), amount(goal)),
+        None => format!("{}g", amount(progress.grams)),
     };
     DashboardMacro {
         key: key.into(),
         letter: letter.into(),
-        fraction: fraction as f32,
+        fraction: progress.fraction() as f32,
         label: label.into(),
     }
 }
