@@ -1,0 +1,25 @@
+// Ritmo · linhas auxiliares.
+
+import { Theme } from "../theme.slint";
+
+// Linha horizontal tracejada (marcas do copo, linhas de meta dos gráficos), de traços de 4 e
+// vãos de 3, como o `DashedBorder`. A espessura é a altura do componente (padrão
+// `border-strong`); a largura é a do elemento. Feita de retângulos: um `Path` reto (sem
+// altura) não desenha no Slint 1.19.1, e um `Path` com viewbox `largura × espessura` sai
+// reduzido pela proporção (`contain`), com só uma fração do comprimento.
+export component DashedLine inherits Rectangle {
+    in property <color> tint: Theme.line;
+
+    property <length> dash: Theme.space-xs;
+    property <length> gap: Theme.space-xs - Theme.border-thin;
+    property <length> pitch: root.dash + root.gap;
+
+    height: Theme.border-strong;
+
+    for index in Math.ceil(root.width / root.pitch): Rectangle {
+        x: index * root.pitch;
+        width: min(root.dash, root.width - self.x);
+        height: parent.height;
+        background: root.tint;
+    }
+}

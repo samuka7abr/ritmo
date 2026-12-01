@@ -17,7 +17,7 @@ Fonte: [DESIGN.md §1–§3](../ritmo-design-handoff/DESIGN.md), [README do hand
 
 ## Regras de ouro
 
-1. **Nunca hex solto em tela.** Toda cor, fonte, espaço, raio, tamanho e duração vem de `Theme` (espelho de `tokens.json`). Isso vale para componentes também. Se faltar um token, adicione-o a `tokens.json` e a `Theme` antes de usar. Nenhum componente ou tela lê `Theme.dark` para escolher cor.
+1. **Nunca hex solto em tela.** Toda cor, fonte, espaço, raio, tamanho e duração vem de `Theme` (espelho de `tokens.json`). Isso vale para componentes também. Se faltar um token, adicione-o a `Theme` e a [tokens.md](tokens.md) antes de usar (o `tokens.json` do handoff é somente leitura). Nenhum componente ou tela lê `Theme.dark` para escolher cor.
 2. **Um acento só.** Verde (`accent`) é a única cor de progresso, ação primária e concluído. Cores de categoria aparecem só em ícones, barras de progresso e gráficos (exceções em [tokens.md](tokens.md)). Nunca use cor de categoria como botão, link ou fundo de card.
 3. **Estado = forma + cor.** Nenhum estado é comunicado só por cor: concluído tem check, não cumprido tem ×, parcial é meio preenchido, pendente é só borda, não programado (e o dia neutro) é tracejado. Ver [estados-visuais.md](estados-visuais.md).
 4. **Light e Dark idênticos em layout.** Os dois temas diferem apenas nos valores dos tokens. Nenhuma tela ramifica estrutura, tamanho ou posição por tema.

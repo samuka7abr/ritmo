@@ -7,7 +7,7 @@
 import { Theme } from "../theme.slint";
 import { Icons } from "../icons.slint";
 import { Category, HeatCell } from "../types.slint";
-import { Label, Card, Icon, IconButton, ScreenHeader, Segmented, Heatmap, ProgressBar } from "../components.slint";
+import { Label, Card, Icon, IconButton, ScreenHeader, Segmented, Heatmap, ProgressBar, DashedLine } from "../components.slint";
 import { Nav } from "../nav.slint";
 
 // Cor e sinal da variação: o sinal (+, −) vem no texto, a cor só reforça.
@@ -152,24 +152,6 @@ global AnalyticsTones {
              : kind == AnalyticsMacroKind.carbs ? Theme.macro-carbs
              : kind == AnalyticsMacroKind.fat ? Theme.macro-fat
              : Theme.macro-fiber;
-    }
-}
-
-// Linha horizontal tracejada (meta nos gráficos de barras, legenda "Período anterior"): traços
-// de `space-xs` com vão de `space-xs`. A espessura é a altura. (Um `Path` de altura zero não
-// desenha no Slint 1.19.1.)
-component DashedLine inherits Rectangle {
-    in property <color> tint: Theme.text-muted;
-    property <length> dash: Theme.space-xs;
-    property <length> gap: Theme.space-xs;
-
-    height: Theme.border-strong;
-
-    for i in ceil(root.width / (root.dash + root.gap)): Rectangle {
-        x: i * (root.dash + root.gap);
-        width: min(root.dash, root.width - self.x);
-        height: parent.height;
-        background: root.tint;
     }
 }
 
@@ -349,6 +331,8 @@ component LineChart inherits Rectangle {
         stroke-width: Theme.chart-stroke-thin;
         stroke-line-cap: round;
         stroke-line-join: round;
+        // Exceção: o Slint 1.19.1 só aceita literais de comprimento em `stroke-dash-array`
+        // (sem token nem expressão). Traço 5, vão 5: linha do período anterior.
         stroke-dash-array: [5px, 5px];
     }
     Path {
@@ -756,6 +740,7 @@ export component AnalyticsScreen inherits Rectangle {
                                 alignment: center;
                                 DashedLine {
                                     width: Theme.space-l;
+                                    tint: Theme.text-muted;
                                 }
                             }
                             Label {

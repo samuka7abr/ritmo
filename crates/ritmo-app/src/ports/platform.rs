@@ -52,6 +52,21 @@ pub trait Platform: Send {
     /// Pede a permissão de notificações, se ainda não foi dada. Assíncrono no Android: o resultado
     /// aparece em `notifications_allowed`.
     fn request_notification_permission(&self) {}
+
+    /// Seletor de arquivos para rodar **fora da thread da UI**, quando ele bloqueia a thread que o
+    /// chama até o usuário escolher (Android). `None` (o padrão) = `save_backup_file` e
+    /// `open_backup_file` podem ser chamados na thread da UI (desktop, testes).
+    fn background_picker(&self) -> Option<Box<dyn BackupPicker + Send>> {
+        None
+    }
+}
+
+/// O seletor de arquivos de backup, separado da plataforma para viajar até outra thread
+/// (`Platform::background_picker`). Mesmo contrato de `Platform::save_backup_file` e
+/// `Platform::open_backup_file`.
+pub trait BackupPicker {
+    fn save_backup_file(&self, temp: &Path, suggested_name: &str) -> AppResult<bool>;
+    fn open_backup_file(&self, dest: &Path) -> AppResult<bool>;
 }
 
 /// O que o `NullPlatform` responde ao seletor de "Exportar backup".

@@ -11,8 +11,10 @@
 //!   unidades canônicas (ml, kcal), sem texto formatado. Só dias fechados entram
 //!   em taxas e médias; o dia neutro (D8) fica fora de todo denominador.
 //!
-//! PROVISÓRIO (onda 2): o cálculo roda na thread de UI, lendo os agregados;
-//! `App` não é `Sync`. Medir com uma base de vários anos antes de mover.
+//! O cálculo roda na thread de UI, lendo os agregados (`App` não é `Sync`):
+//! com o cache cheio leva menos de um quadro mesmo com anos de histórico. O
+//! cache vazio é caro, e a composição o aquece numa thread própria com
+//! `warm_up` (docs/arquitetura/performance.md, docs/pendencias.md#analytics-thread-da-ui).
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -169,6 +171,34 @@ pub fn ensure_aggregates(app: &App, from: NaiveDate, to: NaiveDate) -> AppResult
         return Ok(());
     };
     load_closed(app, from.max(earliest), to, None).map(|_| ())
+}
+
+/// Garante o cache do que a tela lê com mais histórico: os dias fechados desde 1º de janeiro do
+/// ano anterior (período Ano e a comparação com o ano anterior). Com o cache vazio é a leitura
+/// mais cara (docs/arquitetura/performance.md); a composição roda isto numa thread própria ao
+/// abrir o app.
+///
+/// Rodando numa conexão própria, uma escrita da UI pode cair entre a leitura do cache e a
+/// gravação: o trigger apaga linhas que ainda não existem e o aquecimento grava por cima a linha
+/// velha. Por isso a marca de escrita alheia (`foreign_write_marker`) é lida antes e depois; se
+/// mudou, o cache todo é apagado e a tela recalcula o que precisar.
+pub fn warm_up(app: &App) -> AppResult<()> {
+    warm_up_observed(app, || {})
+}
+
+/// `warm_up` com `between` rodando depois de gravar o cache e antes de reler a marca. Só para
+/// testes simularem a escrita de outra conexão nesse intervalo.
+#[doc(hidden)]
+pub fn warm_up_observed(app: &App, between: impl FnOnce()) -> AppResult<()> {
+    let before = app.store().foreign_write_marker()?;
+    let today = app.today();
+    let from = NaiveDate::from_ymd_opt(today.year() - 1, 1, 1).unwrap_or(today);
+    ensure_aggregates(app, from, today)?;
+    between();
+    if app.store().foreign_write_marker()? != before {
+        clear_aggregates(app)?;
+    }
+    Ok(())
 }
 
 /// Apaga todo o cache de agregados. Quem substitui os dados (importar backup)

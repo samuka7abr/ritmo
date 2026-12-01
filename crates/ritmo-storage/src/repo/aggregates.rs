@@ -148,6 +148,13 @@ impl AggregateRepo for SqliteStore {
         })
     }
 
+    fn foreign_write_marker(&self) -> AppResult<Option<i64>> {
+        self.read(|conn| {
+            let version: i64 = conn.pragma_query_value(None, "data_version", |row| row.get(0))?;
+            Ok(Some(version))
+        })
+    }
+
     fn nutrient_totals_between(
         &self,
         from: NaiveDate,

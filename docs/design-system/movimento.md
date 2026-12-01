@@ -23,7 +23,7 @@ Fonte: [DESIGN.md §2.4](../ritmo-design-handoff/DESIGN.md), [tokens.json (motio
 | Conclusão de hábito | check aparece com fade | não especificada | sem token |
 
 - Botão primário: no toque, o fundo vira `accent.darker(0.12)` em 120 ms. Botão secundário: fundo `surface-2` no toque (esqueleto).
-- Tokens em `Theme`: `motion-fast` 120 ms, `motion-progress` 250 ms, `motion-sheet` 280 ms, `motion-control` 160 ms (**PROVISÓRIO (onda 1):** valor único para check, toggle e demais controles, dentro da faixa 150–180 ms) e `motion-default` 200 ms (sem uso). Todos viram 0 com `Theme.reduce-motion`.
+- Tokens em `Theme`: `motion-fast` 120 ms, `motion-progress` 250 ms, `motion-sheet` 280 ms, `motion-control` 160 ms (**[PROVISÓRIO](../pendencias.md#motion-control):** valor único para check, toggle e demais controles, dentro da faixa 150–180 ms) e `motion-default` 200 ms (sem uso). Todos viram 0 com `Theme.reduce-motion`.
 - Em `ui/components/`: `animate` em botões (fundo, `motion-fast`), `CheckCircle`, `SubtaskCheckbox`, `Toggle`, `Segmented` (`motion-control`), `ProgressBar` e `ProgressRing` (`motion-progress`) e `BottomSheet` (`motion-sheet`, `cubic-bezier(.2,.8,.2,1)`, com fade do scrim). O diálogo de confirmação não anima.
 - Vibração curta ao concluir um hábito, só se "Vibração ao concluir" estiver ligado em Configurações. É responsabilidade do lado Rust/Android, não do Slint.
 - O DESIGN.md não define transição entre telas nem animação de seleção do calendário. Não inventar: sem animação até haver decisão.
@@ -41,5 +41,5 @@ O DESIGN.md pede respeitar "remover animações" do sistema, se o Slint expuser.
 Vale o DESIGN.md.
 
 1. `tokens.json` tem `motion.default` = 200 ms ease-out, que o DESIGN.md não cita e nenhum componente usa. Não usar sem decisão.
-2. O DESIGN.md define check e toggle em 150–180 ms, sem token. **PROVISÓRIO (onda 1):** `motion-control` = 160 ms. Em aberto: confirmar.
-3. O fade do scrim do sheet não tem duração no DESIGN.md. **PROVISÓRIO (onda 1):** a mesma do sheet (`motion-sheet`, 280 ms).
+2. O DESIGN.md define check e toggle em 150–180 ms, sem token. **[PROVISÓRIO](../pendencias.md#motion-control):** `motion-control` = 160 ms. Em aberto: confirmar.
+3. O fade do scrim do sheet não tem duração no DESIGN.md. **[PROVISÓRIO](../pendencias.md#motion-control):** a mesma do sheet (`motion-sheet`, 280 ms).

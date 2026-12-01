@@ -75,10 +75,9 @@ fn nav_callbacks_reach_every_screen_and_back_unwinds() {
     assert_eq!(nav.get_screen(), Screen::None);
     assert_eq!(nav.get_tab(), Tab::Habits);
 
-    // Formulário de edição, duplicação e template.
+    // Formulário de edição e template.
     for open in [
         Box::new(|| nav.invoke_open_form_edit(1)) as Box<dyn Fn()>,
-        Box::new(|| nav.invoke_open_form_duplicate(1)),
         Box::new(|| nav.invoke_open_form_template(2)),
         Box::new(|| nav.invoke_open_form_template(0)),
     ] {

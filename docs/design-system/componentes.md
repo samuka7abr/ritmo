@@ -4,7 +4,7 @@ Catálogo dos componentes base do app, com a especificação do design, a API re
 
 Fonte: [DESIGN.md §3](../ritmo-design-handoff/DESIGN.md), [screens/Components.dc.html](../ritmo-design-handoff/screens/Components.dc.html), [screens/NavBar.dc.html](../ritmo-design-handoff/screens/NavBar.dc.html), [decisoes.md](../decisoes.md) (D10–D13). O esqueleto original está em [slint/components.slint](../ritmo-design-handoff/slint/components.slint) (somente leitura, não compilado).
 
-> **Estado (onda 1):** os componentes vivem em `ui/components/*.slint`, reexportados por `ui/components.slint`, e compilam com o Slint `=1.19.1`. A galeria `ui/gallery.slint` mostra todos em Light e Dark: `cargo run -p ritmo-ui --example gallery` (alterna o tema por um toggle, controlado pelo Rust). Itens marcados **PROVISÓRIO (onda 1)** são decisões tomadas sem doc e devem ser confirmadas.
+> **Estado (onda 1):** os componentes vivem em `ui/components/*.slint`, reexportados por `ui/components.slint`, e compilam com o Slint `=1.19.1`. A galeria `ui/gallery.slint` mostra todos em Light e Dark: `cargo run -p ritmo-ui --example gallery` (alterna o tema por um toggle, controlado pelo Rust). Itens marcados **[PROVISÓRIO](../pendencias.md#area-design-system) (onda 1)** são decisões tomadas sem doc e devem ser confirmadas.
 
 ## Regras
 
@@ -27,6 +27,7 @@ Fonte: [DESIGN.md §3](../ritmo-design-handoff/DESIGN.md), [screens/Components.d
 | `ui/components/text.slint` | `Label` |
 | `ui/components/glyphs.slint` | `Icon`, `CategoryIcon` |
 | `ui/components/shapes.slint` | `DashedBorder` |
+| `ui/components/lines.slint` | `DashedLine` |
 | `ui/components/surfaces.slint` | `Card`, `HeroCard`, `Badge`, `MetricTile` |
 | `ui/components/buttons.slint` | `PrimaryButton`, `SecondaryButton`, `TextButton`, `IconButton`, `Fab` |
 | `ui/components/selection.slint` | `CheckCircle`, `SubtaskCheckbox`, `Toggle`, `Chip`, `Segmented` |
@@ -69,7 +70,7 @@ Propriedades são `in` (o Rust escreve) salvo indicação. `@children` = aceita 
 | `NavBar` | 5 slots iguais; ativo = pílula `accent-soft` 56×32; altura 88 + inset | `active` (`Tab`), `bottom-inset` | `navigate(Tab)`, `create()` |
 | `ScreenHeader` | Título + voltar/fechar + ações | `title`, `overline`, `leading` (`HeaderLeading`: none, back, close), `large` (28 ou 22); `@children` = ações à direita | `back()`, `close()` |
 | `Snackbar` | Altura 52, raio 16, cores invertidas, ação "Desfazer" | `message`, `action` ("Desfazer"; vazio esconde) | `action-clicked()` |
-| `BottomSheet` | Scrim + painel raio 28 no topo, alça 40×5, entrada 280 ms | `open`, `sheet-height` (600), `bottom-inset`; `@children` | `dismissed()` (só o scrim) |
+| `BottomSheet` | Scrim + painel raio 28 no topo, alça 40×5, entrada 280 ms | `open`, `sheet-height` (600, [PROVISÓRIO](../pendencias.md#sheet-altura-fixa)), `bottom-inset`; `@children` | `dismissed()` (só o scrim) |
 | `ConfirmDialog` | Diálogo centralizado (ícone, título, texto, dica, 3 ações) | `open`, `title`, `message`, `hint`, `confirm-text`, `alternate-text`, `cancel-text` ("Cancelar"), `icon`, `destructive` (true) | `confirmed()`, `alternated()`, `cancelled()` |
 | `TextField` | Altura 48, raio 14; foco `accent`; erro `missed` | `text` (**in-out**), `label`, `placeholder`, `error`, `input-type`, `enabled` | `edited(string)`, `accepted(string)` |
 
@@ -80,19 +81,22 @@ Auxiliares:
 | `Label` | `Text` com estilo da escala | `text-style` (`Theme.type-*`, padrão `type-body`); `color` padrão `text` |
 | `Icon` | `Image` tingida por `colorize` (decorativa para leitor de tela) | `source`, `tint`, `size` (20) |
 | `CategoryIcon` | Quadrado 40, raio 12, fundo `category-soft`, ícone 20 | `category`, `icon` (padrão: `Icons.category`); `width`/`height` mudam o tamanho |
-| `DashedBorder` | Borda tracejada de retângulo/círculo | `radius`, `thickness` (2), `tint` (`line`) |
+| `DashedBorder` | Borda tracejada de retângulo/círculo; ocupa a caixa inteira do elemento, em qualquer proporção | `radius`, `thickness` (2), `tint` (`line`) |
+| `DashedLine` | Linha horizontal tracejada (traço 4, vão 3): marcas do copo e linhas de meta dos gráficos | `tint` (`line`); a espessura é o `height` (padrão `border-strong`) e o comprimento é o `width` |
 | `RitmoWindow` | Base de janela: `default-font-family`, fundo `bg` | herda `Window` |
 | `Icons` (global) | Registro dos ícones | `Icons.check` etc.; `category(Category)`, `by-name(string)` |
 
 ### Notas por componente
 
 - **Botões e campos:** botão 52 e campo de texto 48. Diferenças nos `.dc.html` (botões de 48, input de 44 ou 50) são ignoradas (decisão D12, ver [../decisoes.md](../decisoes.md)).
-- **Check de hábito:** vazio usa borda `line`, não `text-muted`. Bloqueado: cadeado `assets/icons/lock.svg` (decisão D11) em `text-muted`, sem toque, e o subtítulo "Depois de <hábito>" vem do Rust ([estados-visuais.md](estados-visuais.md)). **PROVISÓRIO (onda 1):** o toque no cadeado não emite nada; se a tela quiser explicar o bloqueio, falta um callback.
+- **Check de hábito:** vazio usa borda `line`, não `text-muted`. Bloqueado: cadeado `assets/icons/lock.svg` (decisão D11) em `text-muted`, sem toque, e o subtítulo "Depois de <hábito>" vem do Rust ([estados-visuais.md](estados-visuais.md)). **[PROVISÓRIO](../pendencias.md#check-cadeado-sem-callback) (onda 1):** o toque no cadeado não emite nada; se a tela quiser explicar o bloqueio, falta um callback.
 - **FAB:** o recorte de 4 px na cor `bg` é obrigatório. No Slint a borda é desenhada dentro do retângulo, então `border-width: 4px` com `border-color: Theme.bg` reproduz o recorte (verificado na galeria). Sem sombra nem brilho.
 - **Chip:** o ponto de 8 px colorido é opcional (`has-dot` + `category`). Área tocável de 44 de altura.
 - **Segmentado:** item ativo em `segmented-active` (Light: `surface`; Dark: `#2A2F2C`, só em `theme.slint`). Sem sombra. A área de cada item cobre os 48 de altura.
 - **Anel:** `ring-size` escolhe diâmetro e traço juntos. Em 100% desenha o anel cheio; abaixo, arco com ponta redonda. O traço é centrado em `(lado − traço) / 2`, alinhado ao trilho (verificado visualmente).
 - **Linha de hábito:** a barra só aparece quando 0 < progresso < 1 e o hábito não está concluído. Concluído: nome em `text-muted`, sem barra e sem o botão inline. O botão "+250 ml" é só de hidratação (`show-quick-add`).
+- **Borda tracejada:** o `Path` do Slint 1.19.1 encaixa o viewbox em `(largura − t) × (altura − t)` preservando a proporção (`contain`). Por isso o viewbox do `DashedBorder` é a caixa do traço central (`viewbox-x/y` = t/2, `viewbox-width/height` = `largura − t` / `altura − t`): a escala fica 1:1 e a borda cobre o elemento inteiro. Com o viewbox `0..largura × 0..altura`, formas largas (a linha `Adicionar refeição`) encolhiam cerca de 7 px por lado. Não compense o tamanho nas telas; passe `width`/`height` do próprio elemento.
+- **Linha tracejada:** `DashedLine` é feita de retângulos (traço de `space-xs`, vão de `space-xs − border-thin`, como o padrão 4/3 do `DashedBorder`). Um `Path` reto, sem altura, não desenha no Slint 1.19.1, e um `Path` com viewbox `largura × espessura` sai com uma fração do comprimento. A espessura é o `height` de quem usa (1 nas marcas do copo, 1,5 nas linhas de meta); o `y` é do centro da linha (`y: ... - self.height / 2`). Não crie cópia local na tela.
 - **Célula de calendário:** o dia neutro (sem nenhum hábito programado) usa `DayStatus.unscheduled`, tracejado (decisão D8). Ver "Célula com número" em [estados-visuais.md](estados-visuais.md).
 - **Bloco de adição rápida de água:** fundo `Theme.category-soft(Category.water)` (10% Light, 15% Dark), texto e ícone em `category-color(water)`. Sem hex próprio (decisão D12). `label` já vem formatado na unidade do usuário; `ml` é canônico.
 - **Navegação:** altura 88 + `bottom-inset` (inset da barra de gestos; ligar a `Window.safe-area-insets.bottom`, que existe no Slint 1.19.1). Item ativo em `accent`, inativo em `text-muted`, rótulo 11 px. Não use `clip` em ancestrais: o FAB sobe 30 px acima da barra e recebe toque ali (verificado com toque sintético).
@@ -167,30 +171,30 @@ O que ainda não foi verificado.
 1. **Aparelho Android:** pesos da fonte variável, `Window.safe-area-insets`, e se o backend repassa os papéis de acessibilidade ao TalkBack ([acessibilidade.md](acessibilidade.md)). Tudo acima foi medido no desktop.
 2. **Comparação com os `.dc.html`:** a galeria foi conferida em Light e Dark contra as medidas e o DESIGN.md, mas não houve render lado a lado de `Components.dc.html` e `NavBar.dc.html`. Em particular a sombra do card hero (duas camadas no design, uma no Slint) e o `darker(0.12)` do toque.
 3. **Áreas de toque estendidas:** confirmadas por construção e pelo teste do FAB; falta toque sintético ou em aparelho em Chip, Toggle, +250 ml e subtarefa.
-4. **Contraste:** `partial` como texto sobre `surface-2` e número em `missed` sobre `missed-soft` ficam abaixo de 4,5:1 ([acessibilidade.md](acessibilidade.md)). O `Badge` e o `DayCell` evitam a combinação usando `text` para o texto (PROVISÓRIO, abaixo).
+4. **Contraste:** `partial` como texto sobre `surface-2` e número em `missed` sobre `missed-soft` ficam abaixo de 4,5:1 ([acessibilidade.md](acessibilidade.md)). O `Badge` e o `DayCell` evitam a combinação usando `text` para o texto ([PROVISÓRIO](../pendencias.md#partial-half), abaixo).
 5. **Entrelinha:** o `Text` do Slint não tem `line-height`; o `body` (14/400, entrelinha 1,5) é renderizado com a entrelinha padrão da fonte.
 
 ## Decisões provisórias (onda 1)
 
-**PROVISÓRIO (onda 1):** decisões tomadas sem doc. Confirmar com o usuário.
+**[PROVISÓRIO](../pendencias.md#componentes-onda-1) (onda 1):** decisões tomadas sem doc. Confirmar com o usuário.
 
 1. `HeroCard` é um componente à parte (e não um `hero: bool` no `Card`): a sombra não liga por flag sem custo de camada em todo card.
 2. `Card` empilha os filhos na vertical com `content-padding` 16 e `content-spacing` 12 (o esqueleto deixava o padding por conta de quem usa).
 3. `TextButton` (não estava no catálogo) para "+ Adicionar" e "Cancelar".
 4. `Badge`: texto em `text` nos tons coloridos (contraste), fundo `*-soft`, ícone opcional na cor do tom. `StatusMarker` é um componente extra para legenda e visão Semana.
-5. `DayCell` com número: o número usa `text` (`on-accent` no concluído, `text-muted` no não programado) e a metade cheia do parcial usa o token novo `partial-half` (`partial` a 50%), para o número continuar legível. Sem número (`StatusMarker` puro) a metade usa `partial` cheio, como no design.
-6. Tipografia: `type-control` 13/600 (Chip, Segmented, DayCell, botão +250 ml) e `type-action` 14/700 (ação do Snackbar, blocos de água, `TextButton`) como tokens, até a decisão sobre a escala ([tipografia-e-icones.md](tipografia-e-icones.md)). Rótulo da navegação 11 px com peso 700 ativo e 500 inativo.
-7. Movimento: `motion-control` único de 160 ms para check e toggle (DESIGN.md: 150–180 ms); `opacity-pressed` 0,7 para o toque nos botões sem fundo próprio.
-8. Raio 12 virou o token `radius-item` (quadrado de ícone e item do segmentado); `radius-subtask` 9.
+5. `DayCell` com número: o número usa `text` (`on-accent` no concluído, `text-muted` no não programado) e a metade cheia do parcial usa o token novo `partial-half` (`partial` a 50%), para o número continuar legível ([PROVISÓRIO](../pendencias.md#partial-half)). Sem número (`StatusMarker` puro) a metade usa `partial` cheio, como no design.
+6. Tipografia: `type-control` 13/600 (Chip, Segmented, DayCell, botão +250 ml) e `type-action` 14/700 (ação do Snackbar, blocos de água, `TextButton`) como tokens, até a decisão sobre a escala ([tipografia-e-icones.md](tipografia-e-icones.md)) ([PROVISÓRIO](../pendencias.md#type-control-action)). Rótulo da navegação 11 px com peso 700 ativo e 500 inativo ([PROVISÓRIO](../pendencias.md#nav-label-peso)).
+7. Movimento: `motion-control` único de 160 ms para check e toggle (DESIGN.md: 150–180 ms) ([PROVISÓRIO](../pendencias.md#motion-control)); `opacity-pressed` 0,7 para o toque nos botões sem fundo próprio ([PROVISÓRIO](../pendencias.md#opacity-pressed)).
+8. Raio 12 virou o token `radius-item` (quadrado de ícone e item do segmentado); `radius-subtask` 9 ([PROVISÓRIO](../pendencias.md#radius-item)).
 9. Grade de 4: padding do chip 16 (design 14), espaço da linha de hábito 12 (design 10), margem da barra 4 (design 6), alça do sheet a 8 px do topo (design 10).
 10. `Icons.by-name(nome)` mapeia o nome do arquivo para a imagem (chave vinda do Rust/banco); nome desconhecido devolve `cat-generic`.
 11. `TextField`: `text` in-out; borda de foco/erro de 2 px (design 1,5).
-12. `ConfirmDialog`: tocar no scrim cancela; sem animação; ícone de 48 (`Theme.dialog-icon`).
-13. `BottomSheet.sheet-height` fixo (padrão 600), sem altura pelo conteúdo.
+12. `ConfirmDialog`: tocar no scrim cancela; sem animação; ícone de 48 (`Theme.dialog-icon`) ([PROVISÓRIO](../pendencias.md#scrim-fecha)).
+13. `BottomSheet.sheet-height` fixo (padrão 600), sem altura pelo conteúdo ([PROVISÓRIO](../pendencias.md#sheet-altura-fixa)).
 14. `WaterQuickAdd` com ícone de gota (tela Hidratação), bloco de 76 de altura e raio 18, como no DESIGN.md §5.12.
 15. `MetricTile`: valor em `stat` 24 (DESIGN.md), não os 20 do `Main.dc.html`.
 16. `NavBar.bottom-inset`: a tela liga a `Window.safe-area-insets.bottom`.
-17. `Heatmap`: células tipadas (`HeatCell` com `kind`, `level`, `today`); hoje com contorno `text`; futuros e neutros tracejados em `line`.
+17. `Heatmap`: células tipadas (`HeatCell` com `kind`, `level`, `today`); hoje com contorno `text`; futuros e neutros tracejados em `line` ([PROVISÓRIO](../pendencias.md#heatmap-hoje-borda)).
 
 ## Divergências
 

@@ -487,11 +487,19 @@ fn clock_label(time: NaiveTime) -> String {
     format!("{:02}:{:02}", time.hour(), time.minute())
 }
 
-/// Valor de um campo como o usuário o digitaria: sem separador de milhar, vírgula decimal,
-/// até 2 casas e sem zeros à direita (`420`, `12,5`). Em kJ, as calorias são convertidas.
+/// Valor de um campo como o usuário o digitaria: sem separador de milhar, vírgula decimal e sem
+/// zeros à direita (`420`, `12,5`). O valor gravado vem com todas as casas (`3,456`), para
+/// salvar uma edição sem mexer no campo não mudar o número. Em kJ, as calorias são convertidas
+/// e ficam com até 2 casas (a conversão já não é exata).
 fn amount_text(nutrient: Nutrient, kcal_or_amount: f64, energy: EnergyUnit) -> String {
     let value = match (nutrient, energy) {
-        (Nutrient::Kcal, EnergyUnit::Kj) => kcal_to_kj(kcal_or_amount),
+        (Nutrient::Kcal, EnergyUnit::Kj) => {
+            let text = format!("{:.2}", kcal_to_kj(kcal_or_amount));
+            return text
+                .trim_end_matches('0')
+                .trim_end_matches('.')
+                .replace('.', ",");
+        }
         (Nutrient::Kcal, EnergyUnit::Kcal)
         | (
             Nutrient::Protein
@@ -503,10 +511,16 @@ fn amount_text(nutrient: Nutrient, kcal_or_amount: f64, energy: EnergyUnit) -> S
             EnergyUnit::Kcal | EnergyUnit::Kj,
         ) => kcal_or_amount,
     };
-    let text = format!("{value:.2}");
-    text.trim_end_matches('0')
-        .trim_end_matches('.')
-        .replace('.', ",")
+    shortest_exact(value).replace('.', ",")
+}
+
+/// O menor número de casas (até 6) cuja leitura volta ao mesmo `f64`. Se nenhum voltar, a
+/// escrita completa do `Display` (que sempre volta), para salvar sem mexer não mudar o valor.
+fn shortest_exact(value: f64) -> String {
+    (0..=6)
+        .map(|places| format!("{value:.places$}"))
+        .find(|text| text.parse::<f64>().ok() == Some(value))
+        .unwrap_or_else(|| value.to_string())
 }
 
 #[cfg(test)]
@@ -529,7 +543,32 @@ mod tests {
             amount_text(Nutrient::Sodium, 100.0, EnergyUnit::Kcal),
             "100"
         );
-        assert_eq!(amount_text(Nutrient::Fat, 3.456, EnergyUnit::Kcal), "3,46");
+        assert_eq!(
+            amount_text(Nutrient::Fat, 3.456, EnergyUnit::Kcal),
+            "3,456",
+            "a edição não arredonda o que foi gravado"
+        );
+    }
+
+    #[test]
+    fn amounts_use_the_fewest_places_that_read_back_exactly() {
+        assert_eq!(
+            amount_text(Nutrient::Kcal, 419.88, EnergyUnit::Kcal),
+            "419,88"
+        );
+        assert_eq!(amount_text(Nutrient::Fat, 0.125, EnergyUnit::Kcal), "0,125");
+        assert_eq!(
+            amount_text(Nutrient::Fat, 1.000001, EnergyUnit::Kcal),
+            "1,000001",
+            "até 6 casas"
+        );
+        // Sem escrita exata em 6 casas (ex.: kcal vinda de kJ): o valor inteiro, que volta igual.
+        let from_kj = 1757.0 / 4.184;
+        let text = amount_text(Nutrient::Kcal, from_kj, EnergyUnit::Kcal);
+        let back = ritmo_domain::nutrition::parse_amount(&text)
+            .expect("lê")
+            .expect("tem valor");
+        assert_eq!(back, from_kj, "texto {text:?}");
     }
 
     #[test]
@@ -543,7 +582,7 @@ mod tests {
 
     #[test]
     fn typed_amounts_read_back_as_the_same_value() {
-        for value in [0.0, 5.0, 12.5, 1480.0, 0.25] {
+        for value in [0.0, 5.0, 12.5, 1480.0, 0.25, 3.456, 0.1 + 0.2, 1234567.891] {
             let text = amount_text(Nutrient::Protein, value, EnergyUnit::Kcal);
             let back = ritmo_domain::nutrition::parse_amount(&text)
                 .expect("lê")

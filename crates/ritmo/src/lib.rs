@@ -113,6 +113,23 @@ pub fn run(source: &DataSource) -> Result<(), RunError> {
             "ritmo: não reagendou os lembretes ao abrir: {error}"
         ));
     }
+    // Aquece o cache do Analytics numa thread própria, com outra conexão ao mesmo arquivo
+    // (docs/arquitetura/performance.md). Se a tela abrir antes, ela calcula o que faltar.
+    if let DataSource::File(path) = source {
+        let path = path.clone();
+        let spawned = std::thread::Builder::new()
+            .name("ritmo-agregados".to_string())
+            .spawn(move || {
+                if let Err(error) = background::warm_analytics(&path) {
+                    log_error(&format!("ritmo: não aqueceu o cache do Analytics: {error}"));
+                }
+            });
+        if let Err(error) = spawned {
+            log_error(&format!(
+                "ritmo: não iniciou o aquecimento do cache do Analytics: {error}"
+            ));
+        }
+    }
     ritmo_ui::run(Rc::new(app)).map_err(RunError::Ui)
 }
 

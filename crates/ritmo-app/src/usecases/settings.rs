@@ -38,9 +38,37 @@ pub const TIME_FORMAT_24H: &str = "24h";
 pub const TIME_FORMAT_12H: &str = "12h";
 
 /// Valores de `home.screen` que a tela de Configurações grava, na ordem do seletor (as quatro
-/// abas). PROVISÓRIO: o schema só documenta `dashboard` (banco.md, "Configurações padrão"). Nada
-/// lê `home.screen` ainda: a tela inicial continua sendo o Dashboard (navegacao.md, "Em aberto").
+/// abas). PROVISÓRIO: o schema só documenta `dashboard` (banco.md, "Configurações padrão").
 pub const HOME_SCREENS: [&str; 4] = ["dashboard", "calendar", "habits", "analytics"];
+
+/// Aba em que o app abre (`home.screen`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum HomeScreen {
+    #[default]
+    Dashboard,
+    Calendar,
+    Habits,
+    Analytics,
+}
+
+impl HomeScreen {
+    /// Valor gravado em `home.screen`. Desconhecido ou vazio abre o Dashboard.
+    pub fn parse(s: &str) -> Self {
+        match s {
+            "calendar" => HomeScreen::Calendar,
+            "habits" => HomeScreen::Habits,
+            "analytics" => HomeScreen::Analytics,
+            _ => HomeScreen::Dashboard,
+        }
+    }
+}
+
+impl AppSettings {
+    /// A aba inicial escolhida em Configurações.
+    pub fn home(&self) -> HomeScreen {
+        HomeScreen::parse(&self.home_screen)
+    }
+}
 
 /// `theme`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -522,7 +550,25 @@ mod tests {
         assert_eq!(loaded, saved);
         assert_eq!(loaded.time_format, "12h");
         assert_eq!(loaded.home_screen, "habits");
+        assert_eq!(loaded.home(), HomeScreen::Habits);
         assert_eq!(loaded.week_first_day, 1);
+    }
+
+    #[test]
+    fn every_home_screen_option_maps_to_its_tab_and_unknown_opens_the_dashboard() {
+        let tabs: Vec<HomeScreen> = HOME_SCREENS.iter().map(|s| HomeScreen::parse(s)).collect();
+        assert_eq!(
+            tabs,
+            vec![
+                HomeScreen::Dashboard,
+                HomeScreen::Calendar,
+                HomeScreen::Habits,
+                HomeScreen::Analytics
+            ]
+        );
+        assert_eq!(HomeScreen::parse(""), HomeScreen::Dashboard);
+        assert_eq!(HomeScreen::parse("settings"), HomeScreen::Dashboard);
+        assert_eq!(AppSettings::default().home(), HomeScreen::Dashboard);
     }
 
     // Último backup.

@@ -10,7 +10,7 @@ use ritmo_app::usecases::checkin::CheckinResult;
 use ritmo_app::usecases::dashboard::{
     self as usecase, Dashboard, DashboardRow, MacroProgress, NutritionCard, WaterCard, WeekDay,
 };
-use ritmo_app::usecases::water;
+use ritmo_app::usecases::{day_complete, water};
 use ritmo_domain::dashboard::{Greeting, HeatmapCell, HeatmapKind, WATER_CARD_QUICK_ML, greeting};
 use ritmo_domain::habit::{HabitKind, Tracking};
 use ritmo_domain::ids::HabitId;
@@ -69,6 +69,11 @@ pub fn refresh(ctx: &UiCtx) {
         return;
     };
     let state = ui.global::<DashboardState>();
+    // Sem nenhum hábito, a aba Início mostra o estado vazio no lugar do Dashboard.
+    match day_complete::is_first_use(&ctx.app) {
+        Ok(empty) => state.set_empty(empty),
+        Err(error) => eprintln!("ritmo: Dashboard: {error}"),
+    }
     match usecase::dashboard(&ctx.app) {
         Ok(view) => apply(&state, &view),
         Err(error) => eprintln!("ritmo: Dashboard: {error}"),
@@ -275,17 +280,14 @@ fn macro_row(progress: &MacroProgress) -> DashboardMacro {
         Nutrient::Kcal | Nutrient::Fiber | Nutrient::Sodium | Nutrient::Sugar => ("", ""),
     };
     // Sem meta cadastrada: só o valor e a barra vazia (PROVISÓRIO).
-    let (fraction, label) = match progress.goal {
-        Some(goal) => (
-            (progress.grams / goal).clamp(0.0, 1.0),
-            format!("{}/{}g", amount(progress.grams), amount(goal)),
-        ),
-        None => (0.0, format!("{}g", amount(progress.grams))),
+    let label = match progress.goal {
+        Some(goal) => format!("{}/{}g", amount(progress.grams), amount(goal)),
+        None => format!("{}g", amount(progress.grams)),
     };
     DashboardMacro {
         key: key.into(),
         letter: letter.into(),
-        fraction: fraction as f32,
+        fraction: progress.fraction() as f32,
         label: label.into(),
     }
 }

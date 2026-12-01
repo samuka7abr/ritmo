@@ -168,6 +168,11 @@ fn stage(path: &Path) -> AppResult<Connection> {
     if broken_references {
         return Err(BackupFileProblem::Corrupt.into());
     }
+    // O cache de agregados do arquivo não é confiável (a cópia não passa pelos triggers):
+    // sai antes de trocar o banco, para nenhum passo depois da troca precisar dar certo.
+    staged
+        .execute_batch("DELETE FROM day_aggregate; DELETE FROM habit_day_aggregate;")
+        .map_err(|error| storage_error(&error))?;
     Ok(staged)
 }
 

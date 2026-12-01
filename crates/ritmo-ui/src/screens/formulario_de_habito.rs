@@ -249,12 +249,6 @@ pub fn refresh(ctx: &UiCtx, mode: &FormMode) {
             "Salvar",
             habit_form::load_draft(app, *id),
         ),
-        FormMode::Duplicate(id) => (
-            None,
-            "Duplicar hábito",
-            "Criar hábito",
-            habit_form::duplicate_draft(app, *id),
-        ),
         FormMode::Template(Some(id)) => (
             None,
             "Novo hábito",

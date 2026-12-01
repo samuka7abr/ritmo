@@ -14,7 +14,7 @@ O histórico de status vive em `habit_status_period(habit_id, status, from_date,
 |---|---|---|---|
 | Pausar | `active` | `paused` | Some do Dashboard e do calendário a partir de hoje. Histórico mantido. |
 | Retomar | `paused` | `active` | Volta ao normal. |
-| Arquivar | `active` ou `paused` (PROVISÓRIO sessão C, P2) | `archived` | Sai das listas e do cálculo dali em diante. O histórico continua nas análises de períodos passados. |
+| Arquivar | `active` ou `paused` ([PROVISÓRIO](../pendencias.md#arquivar-pausado-direto), P2) | `archived` | Sai das listas e do cálculo dali em diante. O histórico continua nas análises de períodos passados. |
 | Restaurar | `archived` | `active` | Volta como ativo. |
 
 Em todas as ações, na mesma transação:
@@ -100,13 +100,13 @@ Caso de teste: duplicar "Upper Body" (5 subtarefas, 12 dias de registros) gera "
 
 Escolhas provisórias implementadas em `lifecycle.rs` (numeração dos itens abaixo). Valem até o usuário decidir; ao decidir, remova a marca e o item.
 
-- **PROVISÓRIO (onda 1) — primeiro período:** um hábito novo abre o período `active` em `start_date` (`initial_period`), como sugere o seed.
-- **PROVISÓRIO (onda 1) — item 1:** lembretes de hábito pausado ou arquivado não disparam. Ver [lembretes.md](lembretes.md).
-- **PROVISÓRIO (sessão C) — item 2, P2:** pausar parte só de `active`, retomar de `paused`, restaurar de `archived`; arquivar parte de `active` e de `paused` (não obriga retomar antes). O período `paused` fecha em `hoje − 1` e o `archived` abre hoje; se o pausar foi hoje, o período `paused` vazio é descartado (item 6). Transição inválida é erro tipado (`LifecycleError::InvalidTransition`). Implementado em `LifecycleAction::accepts`, com testes no domínio; o menu de ações oferece `Retomar` e `Arquivar` num pausado.
-- **PROVISÓRIO (onda 1) — item 3:** duplicar copia configuração e subtarefas. Não copia lembretes nem dependências. A cópia nasce `active`, com `start_date` = hoje (não gera dias passados não cumpridos), no fim da lista, e só mantém `end_date` se ela ainda não passou.
-- **PROVISÓRIO (onda 1) — item 4:** `TemplateSnapshot` (versão 1, sem serde por enquanto) com a configuração e as subtarefas de cada hábito, sem lembretes nem dependências. Template `builtin` não é editado nem excluído. O formato do `payload` ainda precisa ser fechado.
-- **PROVISÓRIO (onda 1) — item 5:** duplicar o hábito de hidratação ou de alimentação, ou usar um template que o contém quando o tipo já existe, é rejeitado (`LifecycleError::KindAlreadyExists`). O uso de template é tudo ou nada.
-- **PROVISÓRIO (onda 1, confirmado na sessão C como P1) — item 6:** mudar o status no mesmo dia em que o período abriu (ou antes dele) descarta esse período, que não cobriu nenhum dia. Se o período anterior termina em hoje − 1 com o novo status, ele é reaberto. Pausar e retomar no mesmo dia devolve exatamente os períodos de antes.
+- **[PROVISÓRIO](../pendencias.md#start-date-retroativo) — primeiro período:** um hábito novo abre o período `active` em `start_date` (`initial_period`), como sugere o seed.
+- **[PROVISÓRIO](../pendencias.md#lembretes-dias-programados) — item 1:** lembretes de hábito pausado ou arquivado não disparam. Ver [lembretes.md](lembretes.md).
+- **[PROVISÓRIO](../pendencias.md#arquivar-pausado-direto) — item 2, P2:** pausar parte só de `active`, retomar de `paused`, restaurar de `archived`; arquivar parte de `active` e de `paused` (não obriga retomar antes). O período `paused` fecha em `hoje − 1` e o `archived` abre hoje; se o pausar foi hoje, o período `paused` vazio é descartado (item 6). Transição inválida é erro tipado (`LifecycleError::InvalidTransition`). Implementado em `LifecycleAction::accepts`, com testes no domínio; o menu de ações oferece `Retomar` e `Arquivar` num pausado.
+- **[PROVISÓRIO](../pendencias.md#duplicar-copia-direta) — item 3:** duplicar copia configuração e subtarefas. Não copia lembretes nem dependências. A cópia nasce `active`, com `start_date` = hoje (não gera dias passados não cumpridos), no fim da lista, e só mantém `end_date` se ela ainda não passou.
+- **[PROVISÓRIO](../pendencias.md#template-payload-formato) — item 4:** `TemplateSnapshot` (versão 1, sem serde por enquanto) com a configuração e as subtarefas de cada hábito, sem lembretes nem dependências. Template `builtin` não é editado nem excluído. O formato do `payload` ainda precisa ser fechado.
+- **[PROVISÓRIO](../pendencias.md#template-tudo-ou-nada) — item 5:** duplicar o hábito de hidratação ou de alimentação, ou usar um template que o contém quando o tipo já existe, é rejeitado (`LifecycleError::KindAlreadyExists`). O uso de template é tudo ou nada.
+- **[PROVISÓRIO](../pendencias.md#status-mesmo-dia) (onda 1, confirmado na sessão C como P1) — item 6:** mudar o status no mesmo dia em que o período abriu (ou antes dele) descarta esse período, que não cobriu nenhum dia. Se o período anterior termina em hoje − 1 com o novo status, ele é reaberto. Pausar e retomar no mesmo dia devolve exatamente os períodos de antes.
 
 1. **Lembretes de hábito pausado ou arquivado.** O §6.8 não diz se param de disparar. Ver [lembretes.md](lembretes.md).
 2. **Pausar ou arquivar a partir de outro status.** O handoff define Pausar de ativo e Arquivar de ativo. Não diz se um hábito pausado pode ser arquivado diretamente.

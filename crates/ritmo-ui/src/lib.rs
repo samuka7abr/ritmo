@@ -21,6 +21,7 @@ pub mod theme;
 use std::rc::Rc;
 
 use ritmo_app::App;
+use ritmo_app::usecases::settings::{self, HomeScreen};
 use slint::ComponentHandle;
 
 pub use ctx::UiCtx;
@@ -46,6 +47,12 @@ impl Ui {
         // Tema salvo em `setting.theme` (`system` segue o do sistema).
         screens::configuracoes::apply_saved_theme(&ctx);
 
+        // Aba inicial salva em `home.screen` (Configurações › Tela inicial).
+        match settings::load_settings(&ctx.app) {
+            Ok(saved) => ctx.nav.borrow_mut().select_tab(home_tab(saved.home())),
+            Err(error) => eprintln!("ritmo: tela inicial: {error}"),
+        }
+
         ctx.refresh_visible();
         ctx.sync_nav();
         Ok(Ui { window, ctx })
@@ -62,6 +69,15 @@ impl Ui {
     /// Mostra a janela e roda o loop de eventos até fechar.
     pub fn run(self) -> Result<(), slint::PlatformError> {
         self.window.run()
+    }
+}
+
+fn home_tab(home: HomeScreen) -> nav::Tab {
+    match home {
+        HomeScreen::Dashboard => nav::Tab::Dashboard,
+        HomeScreen::Calendar => nav::Tab::Calendar,
+        HomeScreen::Habits => nav::Tab::Habits,
+        HomeScreen::Analytics => nav::Tab::Analytics,
     }
 }
 

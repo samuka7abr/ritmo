@@ -73,18 +73,65 @@ fn remove_scratch(path: &Path) {
     }
 }
 
+/// Exportação no meio do caminho: o temporário já tem a cópia do banco e espera o seletor de
+/// arquivos. Feita em duas etapas para o seletor poder rodar fora da thread da UI
+/// (`Platform::background_picker`); `export_backup` faz tudo de uma vez.
+#[derive(Debug)]
+pub struct PendingExport {
+    temp: PathBuf,
+    name: String,
+    now: NaiveDateTime,
+}
+
+impl PendingExport {
+    /// O arquivo a entregar ao seletor.
+    pub fn temp(&self) -> &Path {
+        &self.temp
+    }
+
+    /// O nome sugerido ao seletor.
+    pub fn suggested_name(&self) -> &str {
+        &self.name
+    }
+}
+
+/// Etapa 1 da exportação: cópia consistente do banco para um temporário. Falhou: o temporário
+/// é apagado e nada mais muda.
+pub fn start_export(app: &App) -> AppResult<PendingExport> {
+    let now = app.clock().now();
+    let temp = scratch_file(app, "export");
+    remove_scratch(&temp);
+    if let Err(error) = app.store().export_to(&temp) {
+        remove_scratch(&temp);
+        return Err(error);
+    }
+    Ok(PendingExport {
+        temp,
+        name: suggested_backup_name(now.date()),
+        now,
+    })
+}
+
 /// Exporta o banco: cópia consistente para um temporário, entregue ao seletor de arquivos.
 /// `backup.last_at` só é gravado depois de salvar com sucesso (casos 3, 9 e 10 de backup.md).
 /// Cancelar o seletor devolve `Cancelled`; falha ao copiar ou gravar devolve o erro. Em ambos o
 /// banco e `backup.last_at` ficam como estavam.
 pub fn export_backup(app: &App) -> AppResult<ExportResult> {
-    let now = app.clock().now();
-    let temp = scratch_file(app, "export");
-    remove_scratch(&temp);
-    let delivered = app.store().export_to(&temp).and_then(|()| {
-        app.platform()
-            .save_backup_file(&temp, &suggested_backup_name(now.date()))
-    });
+    let pending = start_export(app)?;
+    let delivered = app
+        .platform()
+        .save_backup_file(pending.temp(), pending.suggested_name());
+    finish_export(app, pending, delivered)
+}
+
+/// Etapa 2 da exportação, com a resposta do seletor (`Ok(true)` salvo, `Ok(false)` cancelado):
+/// apaga o temporário e grava `backup.last_at` só se salvou.
+pub fn finish_export(
+    app: &App,
+    pending: PendingExport,
+    delivered: AppResult<bool>,
+) -> AppResult<ExportResult> {
+    let PendingExport { temp, now, .. } = pending;
     remove_scratch(&temp);
 
     let outcome = match &delivered {
@@ -112,9 +159,41 @@ pub fn export_backup(app: &App) -> AppResult<ExportResult> {
 /// lembrete são reconstruídos do banco novo. Chame só depois da confirmação do usuário
 /// (`ImportFlow`). Arquivo inválido: `AppError::Validation(Backup(..))`.
 pub fn import_backup(app: &App) -> AppResult<ImportResult> {
+    let pending = start_import(app);
+    let picked = app.platform().open_backup_file(pending.temp());
+    finish_import(app, pending, picked)
+}
+
+/// Importação no meio do caminho: o temporário onde o seletor de arquivos deve copiar o arquivo
+/// escolhido. Como `PendingExport`, para o seletor poder rodar fora da thread da UI.
+#[derive(Debug)]
+pub struct PendingImport {
+    temp: PathBuf,
+}
+
+impl PendingImport {
+    /// Onde o seletor copia o arquivo escolhido.
+    pub fn temp(&self) -> &Path {
+        &self.temp
+    }
+}
+
+/// Etapa 1 da importação: reserva o temporário. Chame só depois da confirmação do usuário.
+pub fn start_import(app: &App) -> PendingImport {
     let temp = scratch_file(app, "import");
     remove_scratch(&temp);
-    let imported = match app.platform().open_backup_file(&temp) {
+    PendingImport { temp }
+}
+
+/// Etapa 2 da importação, com a resposta do seletor (`Ok(true)` copiado, `Ok(false)` cancelado):
+/// valida e importa o arquivo, apaga o temporário e reconstrói os alarmes.
+pub fn finish_import(
+    app: &App,
+    pending: PendingImport,
+    picked: AppResult<bool>,
+) -> AppResult<ImportResult> {
+    let PendingImport { temp } = pending;
+    let imported = match picked {
         Ok(true) => app
             .store()
             .import_from(&temp)
@@ -126,9 +205,12 @@ pub fn import_backup(app: &App) -> AppResult<ImportResult> {
 
     let result = imported?;
     if result == ImportResult::Imported {
-        // A cópia pela API de backup não dispara os triggers: o cache veio do arquivo e
-        // pode estar desatualizado. Limpo, o próximo acesso recalcula.
-        analytics::clear_aggregates(app)?;
+        // O banco já foi trocado: daqui em diante nada pode virar erro, senão a tela diria
+        // "falhou" com os dados novos já no lugar. O armazenamento já descarta o cache de
+        // agregados do arquivo antes de trocar o banco; esta limpeza é só reforço.
+        if let Err(error) = analytics::clear_aggregates(app) {
+            eprintln!("importar backup: não limpou o cache de agregados: {error}");
+        }
         reminders::refresh(app);
     }
     Ok(result)
@@ -266,6 +348,91 @@ mod tests {
         );
     }
 
+    // Em duas etapas, com o seletor em outra thread (Android: Platform::background_picker).
+
+    #[test]
+    fn export_in_two_steps_lets_the_picker_run_on_another_thread() {
+        let env = test_env();
+        let scratch = Scratch::new(&env);
+        let pending = start_export(&env.app).expect("prepara");
+        assert_eq!(pending.suggested_name(), "ritmo-backup-2026-11-30.sqlite");
+        assert_eq!(scratch.files(), 1, "a cópia espera o seletor");
+
+        let temp = pending.temp().to_path_buf();
+        let delivered = std::thread::spawn(move || Ok::<bool, AppError>(temp.exists()))
+            .join()
+            .expect("a thread do seletor termina");
+
+        assert_eq!(
+            finish_export(&env.app, pending, delivered),
+            Ok(ExportResult::Saved)
+        );
+        assert_eq!(scratch.files(), 0, "o temporário foi apagado");
+        assert_eq!(
+            last_backup_at(&env.app).expect("lê"),
+            Some(at(date(2026, 11, 30), 10, 0))
+        );
+    }
+
+    #[test]
+    fn export_in_two_steps_keeps_the_last_backup_when_the_picker_fails() {
+        let env = test_env();
+        let scratch = Scratch::new(&env);
+        let pending = start_export(&env.app).expect("prepara");
+        let result = finish_export(
+            &env.app,
+            pending,
+            Err(AppError::Platform("sem espaço".to_string())),
+        );
+        assert_eq!(result, Err(AppError::Platform("sem espaço".to_string())));
+        assert_eq!(last_backup_at(&env.app).expect("lê"), None);
+        assert_eq!(scratch.files(), 0);
+    }
+
+    #[test]
+    fn import_in_two_steps_imports_what_the_picker_copied_on_another_thread() {
+        let env = test_env();
+        let scratch = Scratch::new(&env);
+        env.platform.set_save_response(SaveResponse::Save);
+        export_backup(&env.app).expect("exporta");
+        let bytes = env.platform.saved_backups()[0].bytes.clone();
+        let before = env.platform.schedule_calls();
+
+        let pending = start_import(&env.app);
+        let dest = pending.temp().to_path_buf();
+        let picked = std::thread::spawn(move || {
+            fs::write(&dest, bytes)
+                .map(|()| true)
+                .map_err(|error| AppError::Platform(error.to_string()))
+        })
+        .join()
+        .expect("a thread do seletor termina");
+
+        assert_eq!(
+            finish_import(&env.app, pending, picked),
+            Ok(ImportResult::Imported)
+        );
+        assert!(
+            env.platform.schedule_calls() > before,
+            "alarmes reconstruídos"
+        );
+        assert_eq!(scratch.files(), 0, "o temporário foi apagado");
+    }
+
+    #[test]
+    fn import_in_two_steps_cancelled_changes_nothing() {
+        let env = test_env();
+        let scratch = Scratch::new(&env);
+        let before = env.platform.schedule_calls();
+        let pending = start_import(&env.app);
+        assert_eq!(
+            finish_import(&env.app, pending, Ok(false)),
+            Ok(ImportResult::Cancelled)
+        );
+        assert_eq!(env.platform.schedule_calls(), before);
+        assert_eq!(scratch.files(), 0);
+    }
+
     // Importar (casos 4 e 5: a confirmação é da tela; aqui, o que acontece depois dela).
 
     #[test]
@@ -289,6 +456,32 @@ mod tests {
             scratch.files(),
             1,
             "só o arquivo escolhido pelo teste sobrou"
+        );
+    }
+
+    #[test]
+    fn import_succeeds_even_if_clearing_the_cache_fails_afterwards() {
+        let store = crate::memory::MemoryStore::new();
+        let failure = store.clear_aggregates_failure();
+        let env = test_env();
+        let app = App::new(
+            Box::new(store),
+            Box::new(env.clock.clone()),
+            Box::new(env.platform.clone()),
+        );
+        let scratch = Scratch::new(&env);
+        env.platform.set_save_response(SaveResponse::Save);
+        export_backup(&app).expect("exporta");
+        let backup = scratch.0.join("escolhido.sqlite");
+        fs::write(&backup, &env.platform.saved_backups()[0].bytes).expect("grava o escolhido");
+        env.platform.set_open_response(OpenResponse::Pick(backup));
+        failure.store(true, Ordering::Relaxed);
+        let before = env.platform.schedule_calls();
+
+        assert_eq!(import_backup(&app), Ok(ImportResult::Imported));
+        assert!(
+            env.platform.schedule_calls() > before,
+            "os alarmes são reconstruídos mesmo assim"
         );
     }
 

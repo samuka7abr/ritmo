@@ -64,10 +64,10 @@ Todos os da estrutura: `Novo hábito`, `Escolha o tipo. Você ajusta tudo no pr�
 
 ## Divergências / Em aberto
 
-Os pontos abaixo seguem o plano da onda 2. Todos estão **PROVISÓRIOS** até o usuário confirmar.
+Os pontos abaixo seguem o plano da onda 2. Todos estão **[PROVISÓRIO](../pendencias.md#area-formulario)S** até o usuário confirmar.
 
-- **Destino ao fechar.** O `.dc.html` volta ao Dashboard. **PROVISÓRIO (P-S3):** segue a pilha ([navegacao.md](navegacao.md)): ✕, scrim e voltar do Android fecham o sheet e voltam à aba de onde veio o (+). Ação que leva a outra tela fecha o sheet e a tela entra na pilha sobre essa aba, então voltar cai nela.
-- **Cartões `Alimentação` e `Hidratação` com o hábito já criado.** Só pode existir um hábito de cada tipo (decisão D4). **PROVISÓRIO (P-S1):** o cartão leva ao mesmo destino do Registro rápido: `Alimentação` abre o sheet Nova refeição e `Hidratação` abre a tela Hidratação. Hábito pausado ou arquivado conta como existente (só excluir libera o tipo). Sem o hábito, abre o formulário de criação pré-preenchido (hidratação com 3.000 ml).
-- **Retorno do Registro rápido.** **PROVISÓRIO (P-S3):** depois de salvar uma refeição ou fechar Hidratação, o usuário volta para a aba de origem (a pilha decide, [navegacao.md](navegacao.md)).
-- **Toque no scrim.** **PROVISÓRIO (P-S2):** fecha o sheet.
-- **Descrição de `Usar template`.** **PROVISÓRIO (P-S4):** o texto do design (`Rotinas salvas por você`) fica como está e o toque abre a aba Hábitos. Rolar até a seção Templates fica por conta da tela Hábitos; a lista de templates embutidos também (não é desta tela).
+- **Destino ao fechar.** O `.dc.html` volta ao Dashboard. **[PROVISÓRIO](../pendencias.md#sheet-destino-pilha) (P-S3):** segue a pilha ([navegacao.md](navegacao.md)): ✕, scrim e voltar do Android fecham o sheet e voltam à aba de onde veio o (+). Ação que leva a outra tela fecha o sheet e a tela entra na pilha sobre essa aba, então voltar cai nela.
+- **Cartões `Alimentação` e `Hidratação` com o hábito já criado.** Só pode existir um hábito de cada tipo (decisão D4). **[PROVISÓRIO](../pendencias.md#registro-rapido-cartao-existente) (P-S1):** o cartão leva ao mesmo destino do Registro rápido: `Alimentação` abre o sheet Nova refeição e `Hidratação` abre a tela Hidratação. Hábito pausado ou arquivado conta como existente (só excluir libera o tipo). Sem o hábito, abre o formulário de criação pré-preenchido (hidratação com 3.000 ml).
+- **Retorno do Registro rápido.** **[PROVISÓRIO](../pendencias.md#sheet-destino-pilha) (P-S3):** depois de salvar uma refeição ou fechar Hidratação, o usuário volta para a aba de origem (a pilha decide, [navegacao.md](navegacao.md)).
+- **Toque no scrim.** **[PROVISÓRIO](../pendencias.md#scrim-fecha) (P-S2):** fecha o sheet.
+- **Descrição de `Usar template`.** **[PROVISÓRIO](../pendencias.md#sheet-usar-template) (P-S4):** o texto do design (`Rotinas salvas por você`) fica como está e o toque abre a aba Hábitos. Rolar até a seção Templates fica por conta da tela Hábitos; a lista de templates embutidos também (não é desta tela).

@@ -89,8 +89,8 @@ export global DashboardState {
     in property <string> week-variation;
     in property <bool> week-variation-positive: false;
 
-    // Sem hábitos: o AppWindow mostra o Vazio no lugar deste Dashboard (estado especial,
-    // de outra sessão; o Dashboard em si renderiza normalmente com zero hábitos).
+    // Sem nenhum hábito: o AppWindow mostra o Vazio no lugar deste Dashboard. O Rust liga a
+    // `day_complete::is_first_use` (screens/dashboard.rs).
     in-out property <bool> empty: false;
 
     // Toque no check da linha. Devolve true quando a ação concluiu o último hábito

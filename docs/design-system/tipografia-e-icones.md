@@ -66,7 +66,7 @@ Image { source: @image-url("../assets/icons/check.svg"); colorize: Theme.on-acce
 | Ações | `check`, `edit`, `copy`, `trash`, `archive`, `pause`, `skip`, `undo`, `download`, `upload`, `search`, `filter`, `link`, `grip` |
 | Informação | `bell`, `bookmark`, `clock`, `database`, `flame`, `info`, `template`, `trophy` |
 | Só no projeto | `lock` (hábito bloqueado, decisão D11), em `assets/icons/lock.svg` |
-| Seletor de ícone do formulário de hábito | `cat-workout` (Halter), `flame` (Chama), `heart` (Coração), `cat-generic` (Alvo), `zap` (Raio), `timer` (Cronômetro). `heart`, `zap` e `timer` são do projeto, com os traços do `HabitForm.dc.html` (PROVISÓRIO, ver [formulario-de-habito.md](../telas/formulario-de-habito.md)) |
+| Seletor de ícone do formulário de hábito | `cat-workout` (Halter), `flame` (Chama), `heart` (Coração), `cat-generic` (Alvo), `zap` (Raio), `timer` (Cronômetro). `heart`, `zap` e `timer` são do projeto, com os traços do `HabitForm.dc.html` ([PROVISÓRIO](../pendencias.md#form-icones-cores), ver [formulario-de-habito.md](../telas/formulario-de-habito.md)) |
 
 Categorias e mecanismos têm ícone próprio; não reaproveitar um no lugar do outro.
 
@@ -118,7 +118,7 @@ Não existe `mark-bold-dark` nem `mark-bold-brand`. Abaixo de 32 px sobre fundo 
 Vale o DESIGN.md.
 
 1. **Tracking do título de sheet:** DESIGN.md §2.2 aplica −2% a todo título Space Grotesk; `tokens.json` define −1% em `sheet-title`. Usar −2%.
-2. **Escala fora do DESIGN.md:** o esqueleto e as telas usam 13/600 (Chip, Segmented, DayCell), 12/600 (botão +250 ml) e 14/700 (ação do Snackbar), combinações que não existem na escala. Em aberto: formalizar um token de controle 13/600 ou normalizar para a escala. **PROVISÓRIO (onda 1):** `Theme.type-control` (13/600) em Chip, Segmented, DayCell e no botão +250 ml, e `Theme.type-action` (14/700) na ação do Snackbar, nos blocos de água e no `TextButton`.
-3. **Rótulo da navegação:** `NavBar.dc.html` e `components.slint` usam 11/500 (inativo) e 11/700 (ativo); o DESIGN.md define `micro` 11/600. **PROVISÓRIO (onda 1):** 11 px com peso 700 no ativo e 500 no inativo (o peso reforça o estado, que não depende só de cor). Em aberto.
+2. **Escala fora do DESIGN.md:** o esqueleto e as telas usam 13/600 (Chip, Segmented, DayCell), 12/600 (botão +250 ml) e 14/700 (ação do Snackbar), combinações que não existem na escala. Em aberto: formalizar um token de controle 13/600 ou normalizar para a escala. **[PROVISÓRIO](../pendencias.md#type-control-action):** `Theme.type-control` (13/600) em Chip, Segmented, DayCell e no botão +250 ml, e `Theme.type-action` (14/700) na ação do Snackbar, nos blocos de água e no `TextButton`.
+3. **Rótulo da navegação:** `NavBar.dc.html` e `components.slint` usam 11/500 (inativo) e 11/700 (ativo); o DESIGN.md define `micro` 11/600. **[PROVISÓRIO](../pendencias.md#nav-label-peso):** 11 px com peso 700 no ativo e 500 no inativo (o peso reforça o estado, que não depende só de cor). Em aberto.
 4. **Espessura de traço dos ícones:** os SVGs têm traço 2 fixo. As telas de referência desenham com 1,9 (ícones de categoria), 2,2/1,8 (navegação ativa/inativa), 2,4 (FAB) e 2,6–3 (check e ×). O DESIGN.md não especifica. Usar os SVGs como estão; `colorize` não muda espessura.
 5. **Cor do cadeado:** o ícone existe (`assets/icons/lock.svg`, decisão D11), mas a cor no hábito bloqueado não está definida. Usar `text-muted` até decisão ([estados-visuais.md](estados-visuais.md)).

@@ -13,7 +13,7 @@ use ritmo_domain::analytics::HabitDayFact;
 use ritmo_domain::nutrition::Nutrient;
 
 use super::MemoryStore;
-use crate::error::AppResult;
+use crate::error::{AppError, AppResult};
 use crate::ports::aggregates::{AggregateRepo, DayAggregate};
 use crate::ports::nutrition::NutritionRepo;
 
@@ -39,6 +39,11 @@ impl AggregateRepo for MemoryStore {
     }
 
     fn clear_aggregates(&self) -> AppResult<()> {
+        if self.clear_aggregates_fails() {
+            return Err(AppError::Storage(
+                "falha simulada ao limpar o cache".to_string(),
+            ));
+        }
         Ok(())
     }
 

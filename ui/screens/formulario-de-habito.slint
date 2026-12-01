@@ -13,7 +13,8 @@ import { Nav } from "../nav.slint";
 
 export global FormularioDeHabitoState {
     // ---------- Barra e rodapé ----------
-    // "Novo hábito", "Editar hábito", "Duplicar hábito" ou "Novo a partir de template".
+    // "Novo hábito", "Editar hábito" ou "Novo a partir de template" (Duplicar não abre o
+    // Formulário, D14).
     in property <string> title;
     // "Tipo: Treino".
     in property <string> subtitle;
@@ -370,7 +371,7 @@ component IconChoice inherits Rectangle {
     border-radius: Theme.radius-item;
     border-width: Theme.border-strong;
     border-color: root.selected ? root.tint : Theme.line;
-    background: root.selected ? root.tint.with-alpha(Theme.dark ? 0.15 : 0.10) : Theme.surface-2;
+    background: root.selected ? Theme.tint-soft(root.tint) : Theme.surface-2;
     accessible-role: button;
     accessible-label: root.label;
     accessible-checkable: true;
@@ -457,7 +458,7 @@ component MechCard inherits Rectangle {
     border-radius: Theme.radius-button;
     border-width: root.selected ? Theme.border-strong : Theme.border-thin;
     border-color: root.selected ? root.tint : Theme.line;
-    background: root.selected ? root.tint.with-alpha(Theme.dark ? 0.15 : 0.10) : Theme.surface;
+    background: root.selected ? Theme.tint-soft(root.tint) : Theme.surface;
     accessible-role: button;
     accessible-label: root.label + ". " + root.description;
     accessible-checkable: true;
@@ -1101,7 +1102,8 @@ export component FormularioDeHabitoScreen inherits Rectangle {
                 : section == 3 ? sec-recurrence.y
                 : section == 4 ? sec-period.y
                 : sec-dependencies.y;
-            flick.content-y = -max(0px, min(top - Theme.space-l, flick.content-height - flick.height));        }
+            flick.content-y = -max(0px, min(top - Theme.space-l, flick.content-height - flick.height));
+        }
     }
 
     VerticalLayout {
@@ -1175,7 +1177,7 @@ export component FormularioDeHabitoScreen inherits Rectangle {
                                 border-radius: Theme.radius-card;
                                 icon: Icons.by-name(FormularioDeHabitoState.icon-name);
                                 tint: root.habit-color;
-                                fill: root.habit-color.with-alpha(Theme.dark ? 0.15 : 0.10);
+                                fill: Theme.tint-soft(root.habit-color);
                             }
                         }
                         Col {

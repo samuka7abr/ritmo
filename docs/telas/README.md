@@ -33,7 +33,7 @@ Os arquivos `LogoMark`, `LogoVersoes`, `LogoIcone` e `Components` do handoff nã
 - Se existir `screens/png/`, compare a tela pronta com a imagem de mesmo nome. Hoje a pasta não existe no handoff.
 - O `.slint` só exibe e emite callbacks. Percentuais, estados, sequência e totais chegam calculados do domínio ([../convencoes/slint.md](../convencoes/slint.md)). As specs apontam a regra em [../dominio/](../dominio/README.md) em vez de repeti-la.
 - Light e Dark têm o mesmo layout e trocam só tokens. Todo `.dc.html` tem a prop `dark`.
-- [`decisoes.md`](../decisoes.md) (D1–D13) vale sobre o DESIGN.md nos pontos que toca. Onde uma spec depende de uma decisão, ela cita "(decisão Dn, ver ../decisoes.md)". Leia o arquivo antes de implementar uma tela.
+- [`decisoes.md`](../decisoes.md) (D1–D14) vale sobre o DESIGN.md nos pontos que toca. Onde uma spec depende de uma decisão, ela cita "(decisão Dn, ver ../decisoes.md)". Leia o arquivo antes de implementar uma tela.
 - Quando o `.dc.html` e o DESIGN.md divergem, vale o DESIGN.md. Cada spec registra o que encontrou na seção "Divergências / Em aberto", quando houver item. Alturas: botão 52 e campo de texto 48, e as diferenças nos `.dc.html` são ignoradas (decisão D12).
 - Estados de hábito e de dia seguem a decisão D2 (dia passado abaixo da mínima é não cumprido; parcial em dia passado é mínima atingida; hoje sem progresso é pendente) e a D8 (dia sem hábito programado é neutro, com o visual de não programado). Ver [../design-system/estados-visuais.md](../design-system/estados-visuais.md).
 - Item em "Em aberto" é comportamento que o design não define. Não decida sozinho: pergunte ao usuário ([../convencoes/fluxo-de-trabalho.md](../convencoes/fluxo-de-trabalho.md)).

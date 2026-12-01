@@ -2,16 +2,16 @@
 //!
 //! Estado de cada dia, sequência, taxa, total, média, barras, mapa do mês e histórico vêm do caso
 //! de uso (`ritmo_app::usecases::habit_detail`) e do domínio (`ritmo_domain::habit_stats`); os
-//! textos são montados em [`text`]. O `.slint` só exibe. Voltar, Editar, Duplicar, ⋮ e Excluir
-//! navegam direto pelo `Nav`, no `.slint`; Pausar e Arquivar (ou Retomar e Restaurar) agem aqui
-//! e a tela recarrega.
+//! textos são montados em [`text`]. O `.slint` só exibe. Voltar, Editar, ⋮ e Excluir navegam
+//! direto pelo `Nav`, no `.slint`; Duplicar, Pausar e Arquivar (ou Retomar e Restaurar) agem
+//! aqui e a tela recarrega.
 //!
 //! PROVISÓRIO (sessão C): P3 e P10 a P17 de docs/telas/detalhe-do-habito.md (Em aberto). Duas
 //! delas mexem no fluxo:
 //! - Pausar, Arquivar, Retomar e Restaurar ficam na tela, já atualizada (no `.dc.html`
 //!   levariam a Hábitos);
-//! - Duplicar abre o Formulário em modo duplicação, como no `.dc.html` (a cópia direta da P3 é
-//!   a do sheet Ações do hábito).
+//! - Duplicar copia direto, como o sheet Ações do hábito (DESIGN.md §6.8), e fica na tela
+//!   (docs/pendencias.md#duplicar-copia-direta).
 
 mod text;
 
@@ -39,6 +39,15 @@ pub fn bind(ctx: &UiCtx) {
         return;
     };
     let state = ui.global::<DetalheDoHabitoState>();
+
+    // Cópia direta, o mesmo caso de uso do sheet de ações; a tela fica no original
+    // (PROVISÓRIO, docs/pendencias.md#duplicar-copia-direta).
+    let c = ctx.clone();
+    state.on_duplicate(move || {
+        act(&c, "duplicar o hábito", |app, id| {
+            habits::duplicate_habit(app, id).map(|_| ())
+        });
+    });
 
     // O botão mostra Pausar ou Retomar conforme o status; o que o toque faz vem do status de
     // agora (P17). Pausado arquiva direto (P2).

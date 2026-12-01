@@ -8,8 +8,8 @@ Onde está no código: máquinas de confirmação e regra de `backup.last_at` em
 
 ## Exportar
 
-- **PROVISÓRIO — formato:** o resultado é uma cópia do arquivo SQLite (não um dump JSON), gerada com `VACUUM INTO`. Ela lê pela conexão do app, então inclui o que ainda está no WAL, e sai como um arquivo que abre sozinho (sem `-wal`/`-shm`).
-- O destino é escolhido pelo usuário no seletor de arquivos do Android. O app não grava num local que o usuário não escolheu. Como o seletor é assíncrono e passa por content URI, o app exporta para um arquivo temporário na pasta de temporários da plataforma (`Platform::scratch_dir`) e o entrega a `Platform::save_backup_file` (`true` = salvo, `false` = o usuário cancelou). O temporário é apagado em todos os caminhos. Nome sugerido (PROVISÓRIO): `ritmo-backup-AAAA-MM-DD.sqlite`.
+- **[PROVISÓRIO](../pendencias.md#backup-formato) — formato:** o resultado é uma cópia do arquivo SQLite (não um dump JSON), gerada com `VACUUM INTO`. Ela lê pela conexão do app, então inclui o que ainda está no WAL, e sai como um arquivo que abre sozinho (sem `-wal`/`-shm`).
+- O destino é escolhido pelo usuário no seletor de arquivos do Android. O app não grava num local que o usuário não escolheu. Como o seletor é assíncrono e passa por content URI, o app exporta para um arquivo temporário na pasta de temporários da plataforma (`Platform::scratch_dir`) e o entrega a `Platform::save_backup_file` (`true` = salvo, `false` = o usuário cancelou). O temporário é apagado em todos os caminhos. Nome sugerido ([PROVISÓRIO](../pendencias.md#backup-nome-sugerido)): `ritmo-backup-AAAA-MM-DD.sqlite`.
 - O arquivo exportado leva tudo o que está no banco: hábitos, períodos de status, registros, refeições, água, templates e configurações.
 - Depois de exportar com sucesso, gravar a data e a hora da exportação (timestamp ISO-8601) na chave `backup.last_at` de `setting` (decisão D7, ver ../decisoes.md). É o que o campo "último backup" de Configurações (§5.6) mostra. A regra é do domínio (`last_backup_after`).
 - Se o usuário cancela o seletor ou a gravação falha, nada muda no banco e `backup.last_at` não é atualizado.
@@ -25,9 +25,9 @@ Onde está no código: máquinas de confirmação e regra de `backup.last_at` em
 
 ## Apagar todos os dados
 
-- **PROVISÓRIO:** pede confirmação **dupla**, em dois diálogos seguidos (`WipeFlow`: `Idle → FirstConfirm → SecondConfirm → Confirmed`). Cancelar em qualquer passo volta ao início sem efeito.
+- **[PROVISÓRIO](../pendencias.md#backup-apagar-dupla):** pede confirmação **dupla**, em dois diálogos seguidos (`WipeFlow`: `Idle → FirstConfirm → SecondConfirm → Confirmed`). Cancelar em qualquer passo volta ao início sem efeito.
 - Sem a confirmação completa, nada é apagado.
-- **PROVISÓRIO — o que apaga**, numa transação: hábitos (com subtarefas, períodos de status, dependências, lembretes e registros, pelo cascade), registros de água, refeições e seus nutrientes, refeições salvas, metas de nutrição, templates do usuário, `backup.last_at` e `ui.day_complete_shown_on`. **Mantém:** o esquema e a versão (`PRAGMA user_version`), o catálogo `nutrient_def`, os templates embutidos e as demais configurações de `setting` (tema, unidades, avisos...).
+- **[PROVISÓRIO](../pendencias.md#backup-apagar-escopo) — o que apaga**, numa transação: hábitos (com subtarefas, períodos de status, dependências, lembretes e registros, pelo cascade), registros de água, refeições e seus nutrientes, refeições salvas, metas de nutrição, templates do usuário, `backup.last_at` e `ui.day_complete_shown_on`. **Mantém:** o esquema e a versão (`PRAGMA user_version`), o catálogo `nutrient_def`, os templates embutidos e as demais configurações de `setting` (tema, unidades, avisos...).
 - Depois de apagar, os alarmes de lembrete devem ser cancelados ([lembretes.md](lembretes.md)) (`reminders::cancel_all`). O cache de agregados também é limpo (`analytics::clear_aggregates`).
 - É a ação em vermelho de "Dados locais" (§5.6).
 
@@ -52,14 +52,14 @@ Validação do arquivo importado (`ritmo-storage/tests/backup.rs`): arquivo de t
 
 ## Divergências com o schema
 
-- **"Tamanho" e "nº de registros".** O §5.6 mostra os dois em Dados locais. O handoff não define quais tabelas entram na contagem de registros. **PROVISÓRIO:** tamanho = páginas × tamanho da página; registros = `habit_log` + `subtask_log` + `water_entry` + `meal`.
+- **"Tamanho" e "nº de registros".** O §5.6 mostra os dois em Dados locais. O handoff não define quais tabelas entram na contagem de registros. **[PROVISÓRIO](../pendencias.md#config-dados-locais):** tamanho = páginas × tamanho da página; registros = `habit_log` + `subtask_log` + `water_entry` + `meal`.
 
 ## Em aberto
 
 Escolhas provisórias implementadas (valem até o usuário decidir; ao decidir, remova a marca e o item):
 
-1. **Formato do export.** O §6.10 diz "cópia do arquivo SQLite (ou dump JSON)". **PROVISÓRIO:** cópia do arquivo SQLite. Um dump JSON também exigiria definir o que ele contém e como importá-lo.
-2. **Confirmação de apagar tudo.** O §6.10 diz "confirmação digitada ou dupla". **PROVISÓRIO:** dupla. Se for digitada, falta o texto que o usuário digita.
-3. **O que "todos os dados" inclui.** **PROVISÓRIO:** como descrito em "Apagar todos os dados": as configurações (`setting`) não voltam aos valores iniciais e os templates embutidos ficam; refeições salvas e metas de nutrição são apagadas.
-4. **Validação do arquivo importado.** **PROVISÓRIO:** como descrito em "Importar". `user_version` 0 conta como "não é do Ritmo". O banco atual é preservado quando a importação falha em qualquer etapa.
+1. **Formato do export.** O §6.10 diz "cópia do arquivo SQLite (ou dump JSON)". **[PROVISÓRIO](../pendencias.md#backup-formato):** cópia do arquivo SQLite. Um dump JSON também exigiria definir o que ele contém e como importá-lo.
+2. **Confirmação de apagar tudo.** O §6.10 diz "confirmação digitada ou dupla". **[PROVISÓRIO](../pendencias.md#backup-apagar-dupla):** dupla. Se for digitada, falta o texto que o usuário digita.
+3. **O que "todos os dados" inclui.** **[PROVISÓRIO](../pendencias.md#backup-apagar-escopo):** como descrito em "Apagar todos os dados": as configurações (`setting`) não voltam aos valores iniciais e os templates embutidos ficam; refeições salvas e metas de nutrição são apagadas.
+4. **Validação do arquivo importado.** **[PROVISÓRIO](../pendencias.md#backup-validacao-importar):** como descrito em "Importar". `user_version` 0 conta como "não é do Ritmo". O banco atual é preservado quando a importação falha em qualquer etapa.
 5. **Textos.** Os diálogos e as mensagens de resultado de [configuracoes.md](../telas/configuracoes.md) não estão no handoff.

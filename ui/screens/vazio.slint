@@ -68,48 +68,50 @@ component RingTrack inherits Rectangle {
 
 // Ilustração de 148 px: três anéis concêntricos incompletos (treino, hidratação, accent) com
 // um check no centro. Geometria do EmptyState.dc.html (viewBox 148, raios 66/48/30, traço 10,
-// check de 3,5): é desenho, não token; as cores vêm do Theme.
+// check de 3,5) nos tokens `empty-*`; as cores vêm do Theme. Exceção: as coordenadas do check
+// ficam na string de `commands` (unidades do viewBox, não px), e os ângulos dos arcos são o
+// progresso desenhado.
 component EmptyRings inherits Rectangle {
-    width: 148px;
-    height: 148px;
+    width: Theme.empty-rings-size;
+    height: Theme.empty-rings-size;
     accessible-role: image;
     accessible-label: "Três anéis ainda incompletos";
 
     RingTrack {
         side: root.width;
-        radius: 66px;
-        thickness: 10px;
+        radius: Theme.empty-ring-outer-radius;
+        thickness: Theme.empty-ring-stroke;
     }
     Arc {
         side: root.width;
-        radius: 66px;
-        thickness: 10px;
+        radius: Theme.empty-ring-outer-radius;
+        thickness: Theme.empty-ring-stroke;
         start: -90deg;
         sweep: 34.7deg;
         tint: Theme.category-color(Category.workout);
     }
     RingTrack {
         side: root.width;
-        radius: 48px;
-        thickness: 10px;
+        radius: Theme.empty-ring-middle-radius;
+        thickness: Theme.empty-ring-stroke;
     }
     Arc {
         side: root.width;
-        radius: 48px;
-        thickness: 10px;
+        radius: Theme.empty-ring-middle-radius;
+        thickness: Theme.empty-ring-stroke;
         start: -20deg;
         sweep: 35.8deg;
         tint: Theme.category-color(Category.water);
     }
     RingTrack {
         side: root.width;
-        radius: 30px;
-        thickness: 10px;
+        radius: Theme.empty-ring-inner-radius;
+        thickness: Theme.empty-ring-stroke;
     }
     Arc {
         side: root.width;
-        radius: 30px;
-        thickness: 10px;
+        radius: Theme.empty-ring-inner-radius;
+        thickness: Theme.empty-ring-stroke;
         start: 60deg;
         sweep: 42deg;
         tint: Theme.accent;
@@ -117,11 +119,11 @@ component EmptyRings inherits Rectangle {
     Path {
         width: parent.width;
         height: parent.height;
-        viewbox-width: 148;
-        viewbox-height: 148;
+        viewbox-width: root.width / 1px;
+        viewbox-height: root.height / 1px;
         commands: "M 68 74 L 73 79 L 82 69";
         stroke: Theme.accent;
-        stroke-width: 3.5px;
+        stroke-width: Theme.empty-check-stroke;
         stroke-line-cap: round;
         stroke-line-join: round;
     }
@@ -176,7 +178,7 @@ component TemplateRow inherits Rectangle {
     callback used();
 
     // Medida do EmptyState.dc.html (min-height 62).
-    min-height: 62px;
+    min-height: Theme.template-row-min-height;
     accessible-role: button;
     accessible-label: "Usar " + root.template.name;
     accessible-action-default => {
@@ -273,7 +275,7 @@ export component VazioScreen inherits Rectangle {
                         alignment: center;
                         Label {
                             // Medida do EmptyState.dc.html (max-width 300).
-                            max-width: 300px;
+                            max-width: Theme.empty-text-max-width;
                             text: "Crie um hábito, uma rotina de treino ou uma meta de água. O progresso aparece neste painel assim que você registrar algo.";
                             text-style: Theme.type-body;
                             color: Theme.text-muted;

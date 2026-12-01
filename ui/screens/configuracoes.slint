@@ -83,42 +83,42 @@ export global ConfiguracoesState {
 // ---------------------------------------------------------------- aparência
 
 // Painel da miniatura de tema, desenhado com a paleta dada. Geometria do Settings.dc.html
-// (barra 40% × 6, duas linhas de 16, ponto de 8): ilustração, não token.
+// (barra 40% × 6, duas linhas de 16, ponto de 8), nos tokens `theme-preview-*`.
 component PreviewPanel inherits Rectangle {
     in property <color> card;
     in property <color> ink;
     in property <color> accent;
 
     Rectangle {
-        x: 8px;
-        y: 8px;
-        width: parent.width * 40%;
-        height: 6px;
-        border-radius: 3px;
+        x: Theme.space-s;
+        y: Theme.space-s;
+        width: parent.width * Theme.theme-preview-title-ratio;
+        height: Theme.theme-preview-title-height;
+        border-radius: self.height / 2;
         background: root.ink;
     }
     Rectangle {
-        x: 8px;
-        y: 20px;
-        width: parent.width - 16px;
-        height: 16px;
-        border-radius: 5px;
+        x: Theme.space-s;
+        y: Theme.theme-preview-line-1-y;
+        width: parent.width - 2 * Theme.space-s;
+        height: Theme.theme-preview-line-height;
+        border-radius: Theme.theme-preview-line-radius;
         background: root.card;
     }
     Rectangle {
-        x: 8px;
-        y: 40px;
-        width: parent.width - 16px;
-        height: 16px;
-        border-radius: 5px;
+        x: Theme.space-s;
+        y: Theme.theme-preview-line-2-y;
+        width: parent.width - 2 * Theme.space-s;
+        height: Theme.theme-preview-line-height;
+        border-radius: Theme.theme-preview-line-radius;
         background: root.card;
     }
     Rectangle {
-        x: parent.width - 20px;
-        y: 24px;
-        width: 8px;
-        height: 8px;
-        border-radius: 4px;
+        x: parent.width - Theme.theme-preview-dot-inset;
+        y: Theme.theme-preview-dot-y;
+        width: Theme.dot;
+        height: Theme.dot;
+        border-radius: self.width / 2;
         background: root.accent;
     }
 }
@@ -128,7 +128,7 @@ component PreviewPanel inherits Rectangle {
 component ThemePreview inherits Rectangle {
     in property <int> kind;
 
-    height: 62px;
+    height: Theme.theme-preview-height;
     border-radius: Theme.radius-chip;
     clip: true;
     background: root.kind == 1 ? Theme.preview-dark-bg : Theme.preview-light-bg;
@@ -236,7 +236,7 @@ component SettingsRow inherits Rectangle {
     callback clicked();
 
     // Medida do Settings.dc.html (min-height 58).
-    min-height: 58px;
+    min-height: Theme.settings-row-min-height;
 
     if root.tappable: Rectangle {
         accessible-role: button;
@@ -299,8 +299,8 @@ component UnitSegment inherits Rectangle {
         spacing: Theme.space-xxs;
         for option[i] in root.options: Rectangle {
             // Medidas do Settings.dc.html: item de 48 de largura mínima.
-            min-width: 48px;
-            height: 32px;
+            min-width: Theme.unit-segment-item-width;
+            height: Theme.unit-segment-item-height;
             border-radius: Theme.radius-chip;
             background: i == root.current ? Theme.segmented-active : transparent;
             animate background { duration: Theme.motion-control; easing: ease-out; }
@@ -435,7 +435,7 @@ export component ConfiguracoesScreen inherits Rectangle {
         ? ConfiguracoesState.week-first-day
         : ConfiguracoesState.home-screen;
     // Medida do Settings.dc.html (min-height 58 das linhas) para a altura do seletor.
-    property <length> option-height: 58px;
+    property <length> option-height: Theme.settings-row-min-height;
 
     VerticalLayout {
         // Cabeçalho do .dc.html: padding 16 12 0.

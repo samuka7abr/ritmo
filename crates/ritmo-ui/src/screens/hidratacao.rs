@@ -274,7 +274,7 @@ fn view_of(
             .collect(),
         average_label: average_label(evolution.average_ml, unit),
         goal_days_label: goal_days_label(evolution),
-        bars: bars(evolution, day.ideal_ml),
+        bars: bars(evolution),
         goal_fraction: share(day.ideal_ml, evolution.chart_max_ml),
         chart_label: format!("Barras de consumo diário de água com linha de meta em {goal}"),
     }
@@ -314,7 +314,7 @@ fn quick_amounts() -> Vec<QuickAmount> {
 
 /// Barras da evolução: altura relativa à escala, lacuna para dia sem registro, e o último
 /// dia (hoje) marcado.
-fn bars(evolution: &Evolution, ideal_ml: i64) -> Vec<HidratacaoBar> {
+fn bars(evolution: &Evolution) -> Vec<HidratacaoBar> {
     let last = evolution.days.len().saturating_sub(1);
     evolution
         .days
@@ -325,7 +325,7 @@ fn bars(evolution: &Evolution, ideal_ml: i64) -> Vec<HidratacaoBar> {
                 .total_ml
                 .map_or(0.0, |ml| share(ml, evolution.chart_max_ml)),
             has_data: day.total_ml.is_some(),
-            met: day.total_ml.is_some_and(|ml| ml >= ideal_ml),
+            met: day.met,
             today: index == last,
             label: axis_label(evolution.range, index, day.date).into(),
         })

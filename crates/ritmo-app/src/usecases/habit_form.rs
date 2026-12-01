@@ -15,9 +15,7 @@
 use ritmo_domain::habit::{Habit, HabitKind, HabitStatus};
 use ritmo_domain::habit_form::{FormField, FormFields, SubtaskDraft, ValidForm};
 use ritmo_domain::ids::{HabitId, TemplateId};
-use ritmo_domain::lifecycle::{
-    HabitSnapshot, LifecycleError, SubtaskSnapshot, TemplateSnapshot, duplicate_name,
-};
+use ritmo_domain::lifecycle::{HabitSnapshot, LifecycleError, SubtaskSnapshot, TemplateSnapshot};
 use ritmo_domain::nutrition::KcalGoals;
 use ritmo_domain::subtasks::DependencyError;
 
@@ -64,32 +62,6 @@ pub fn load_draft(app: &App, id: HabitId) -> AppResult<FormDraft> {
         fields: FormFields::from_habit(&detail.habit, subtask_drafts(&detail)),
         reminders: detail.reminders.iter().map(ReminderDraft::from).collect(),
         dependencies: detail.dependencies,
-    })
-}
-
-/// Duplicar abre o formulário (PROVISÓRIO, navegacao.md): criação com a
-/// configuração e as subtarefas do original, nome `<nome> (cópia)`, começando
-/// hoje, sem lembretes nem dependências (como `habits::duplicate_habit`) e sem
-/// término já passado.
-pub fn duplicate_draft(app: &App, id: HabitId) -> AppResult<FormDraft> {
-    let detail = habits::get_habit(app, id)?;
-    let today = app.today();
-    let mut fields = FormFields::from_habit(
-        &detail.habit,
-        subtask_drafts(&detail)
-            .into_iter()
-            .map(|s| SubtaskDraft { id: None, ..s })
-            .collect(),
-    );
-    fields.name = duplicate_name(&detail.habit.name);
-    fields.start_date = ritmo_domain::habit_form::format_date(today);
-    if detail.habit.end_date.is_none_or(|end| end < today) {
-        fields.end_date = String::new();
-    }
-    Ok(FormDraft {
-        fields,
-        reminders: Vec::new(),
-        dependencies: Vec::new(),
     })
 }
 
@@ -357,9 +329,7 @@ mod tests {
     use ritmo_domain::reminders::ReminderSchedule;
 
     use super::*;
-    use crate::testing::{
-        TestEnv, checkbox, date, food_habit, test_env, time, water_habit, workout,
-    };
+    use crate::testing::{TestEnv, checkbox, food_habit, test_env, time, water_habit, workout};
 
     fn named_draft(env: &TestEnv, kind: HabitKind, name: &str) -> FormDraft {
         let mut draft = new_draft(&env.app, kind);
@@ -1035,47 +1005,6 @@ mod tests {
         let env = test_env();
         save(&env, &named_draft(&env, HabitKind::Water, "Hidratação"));
         assert!(save_template(&env.app, &named_draft(&env, HabitKind::Water, "Água")).is_ok());
-    }
-
-    // Duplicar.
-
-    #[test]
-    fn duplicate_draft_copies_the_habit_without_ids_reminders_or_dependencies() {
-        let env = test_env();
-        let a = habits::create_habit(&env.app, checkbox("A")).expect("cria");
-        let mut write = workout("Upper", &["Supino", "Remada"]);
-        write.config.start_date = date(2026, 8, 16);
-        write.config.end_date = Some(date(2026, 9, 1));
-        write.reminders = vec![ReminderDraft::at(time(8, 0))];
-        write.dependencies = vec![a];
-        let id = habits::create_habit(&env.app, write).expect("cria");
-
-        let draft = duplicate_draft(&env.app, id).expect("carrega");
-        assert_eq!(draft.fields.name, "Upper (cópia)");
-        assert_eq!(draft.fields.start_date, "30/11/2026");
-        assert_eq!(draft.fields.end_date, "", "término passado não vai");
-        assert!(draft.fields.subtasks.iter().all(|s| s.id.is_none()));
-        assert_eq!(draft.fields.subtasks.len(), 2);
-        assert!(draft.reminders.is_empty() && draft.dependencies.is_empty());
-
-        let copy = save(&env, &draft);
-        assert_ne!(copy, id);
-        assert_eq!(detail(&env, copy).subtasks.len(), 2);
-    }
-
-    #[test]
-    fn duplicate_draft_keeps_a_future_end_date() {
-        let env = test_env();
-        let mut write = checkbox("A");
-        write.config.end_date = Some(date(2027, 1, 31));
-        let id = habits::create_habit(&env.app, write).expect("cria");
-        assert_eq!(
-            duplicate_draft(&env.app, id)
-                .expect("carrega")
-                .fields
-                .end_date,
-            "31/01/2027"
-        );
     }
 
     // Registro rápido e cartões do sheet (D4, P-S1).

@@ -269,23 +269,11 @@ component WeekCard inherits Card {
     accessible-role: AccessibleRole.groupbox;
     accessible-label: "Semana";
 
-    // Coluna do nome do hábito, medida do design (Calendar.dc.html), sem token. PROVISÓRIO
-    // (sessão C): com ela, cada cabeçalho de dia tem ~32 de largura (44 de altura); o design
-    // não deixa 44 de largura em sete colunas.
-    property <length> label-column: 104px;
-
+    // PROVISÓRIO (docs/pendencias.md#calendario-semana-alvo): o design põe o nome do hábito
+    // numa coluna de 104 à esquerda, o que deixa ~32 de largura para cada cabeçalho de dia.
+    // Para o alvo de toque chegar a 44×44 (regra 5 do CLAUDE.md), os dias usam a largura toda
+    // do card (~46 cada) e o nome do hábito vai numa linha acima dos marcadores.
     HorizontalLayout {
-        Rectangle {
-            width: root.label-column;
-            Label {
-                width: parent.width;
-                height: parent.height;
-                text: "Hábito";
-                text-style: Theme.type-micro;
-                color: Theme.text-muted;
-                vertical-alignment: bottom;
-            }
-        }
         for head in CalendarioState.heads: Rectangle {
             horizontal-stretch: 1;
             min-height: Theme.touch-min;
@@ -323,36 +311,33 @@ component WeekCard inherits Card {
         }
     }
     VerticalLayout {
-        for row in CalendarioState.rows: Rectangle {
-            height: Theme.touch-min;
+        for row in CalendarioState.rows: VerticalLayout {
             Rectangle {
-                y: 0px;
                 height: Theme.border-thin;
                 background: Theme.line;
             }
             HorizontalLayout {
-                Rectangle {
-                    width: root.label-column;
-                    HorizontalLayout {
-                        spacing: Theme.space-s;
-                        VerticalLayout {
-                            alignment: center;
-                            Rectangle {
-                                width: Theme.dot;
-                                height: Theme.dot;
-                                border-radius: self.height / 2;
-                                background: Theme.category-color(row.category);
-                            }
-                        }
-                        Label {
-                            horizontal-stretch: 1;
-                            text: row.name;
-                            text-style: Theme.type-micro;
-                            vertical-alignment: center;
-                            overflow: elide;
-                        }
+                padding-top: Theme.space-xs;
+                spacing: Theme.space-s;
+                VerticalLayout {
+                    alignment: center;
+                    Rectangle {
+                        width: Theme.dot;
+                        height: Theme.dot;
+                        border-radius: self.height / 2;
+                        background: Theme.category-color(row.category);
                     }
                 }
+                Label {
+                    horizontal-stretch: 1;
+                    text: row.name;
+                    text-style: Theme.type-micro;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+            }
+            HorizontalLayout {
+                height: Theme.touch-min;
                 for mark in row.marks: Rectangle {
                     horizontal-stretch: 1;
                     StatusMarker {

@@ -45,8 +45,8 @@ Tabela: `water_entry(id, habit_id, date, time, ml, created_at)`, com `ml INTEGER
 ## Evolução (Analytics e tela de Hidratação)
 
 - "Dias com meta cumprida" = dias com total `>= meta ideal`.
-- A média diária e o tratamento de dias sem registro estão em Em aberto 2 (PROVISÓRIO H7: dia sem registro fica de fora, nunca vira zero).
-- Janela da tela de Hidratação (PROVISÓRIO H7): Semana = 7 dias e Mês = 30 dias, terminando hoje. Funções puras em `water.rs`: `range_dates`, `average_ml`, `goal_days`, `chart_max_ml` e `evolution`.
+- A média diária e o tratamento de dias sem registro estão em Em aberto 2 ([PROVISÓRIO](../pendencias.md#hidratacao-dias-sem-registro) H7: dia sem registro fica de fora, nunca vira zero).
+- Janela da tela de Hidratação ([PROVISÓRIO](../pendencias.md#hidratacao-dias-sem-registro) H7): Semana = 7 dias e Mês = 30 dias, terminando hoje. Funções puras em `water.rs`: `range_dates`, `average_ml`, `goal_days`, `chart_max_ml` e `evolution`.
 
 ## Lembrete
 
@@ -82,11 +82,11 @@ Meta ideal 3000 ml, mínima 2400 ml (seed). Hoje, salvo indicação. O dado vem 
 
 Escolhas provisórias implementadas em `water.rs` e `units.rs` (numeração dos itens abaixo). Valem até o usuário decidir; ao decidir, remova a marca e o item.
 
-- **PROVISÓRIO (onda 1) — item 1:** oz digitado vira ml inteiro arredondado ao mais próximo (8 oz = 237 ml); resultado menor que 1 ml é rejeitado. Os botões rápidos ficam em ml (100, 250, 500, 1000) e só o rótulo é convertido para oz.
-- **PROVISÓRIO (onda 1) — item 3:** o toque inline usa `habit.step_value` quando for pelo menos 1, senão 250 ml (`inline_step_ml`). Os botões da sheet de hidratação são fixos.
-- **PROVISÓRIO (onda 2, H7) — item 2:** a média diária é a média dos totais dos dias **com registro** no período (7 ou 30 dias terminando hoje), arredondada ao ml mais próximo (`average_ml`). Dia sem nenhum registro fica de fora da média e vira lacuna no gráfico, nunca um zero inventado. Sem nenhum dia com registro, não há média (a tela mostra `—`). `Meta cumprida` (`goal_days`) conta os dias com total na meta ideal ou acima; dia sem registro não conta.
-- **PROVISÓRIO (onda 2, H6):** o percentual da meta é arredondado ao mais próximo e passa de 100 com a meta superada (`percent_of_goal`); o copo para em 100% (`fill_fraction`).
-- **PROVISÓRIO (onda 2):** a quantidade digitada ignora tudo que não é dígito (`digits_only`); vazio ou zero não grava; número que não cabe em `i64` é `AmountTooLarge` (`parse_ml_input`). Não há teto menor.
+- **[PROVISÓRIO](../pendencias.md#hidratacao-entrada) — item 1:** oz digitado vira ml inteiro arredondado ao mais próximo (8 oz = 237 ml); resultado menor que 1 ml é rejeitado. Os botões rápidos ficam em ml (100, 250, 500, 1000) e só o rótulo é convertido para oz.
+- **[PROVISÓRIO](../pendencias.md#hidratacao-entrada) — item 3:** o toque inline usa `habit.step_value` quando for pelo menos 1, senão 250 ml (`inline_step_ml`). Os botões da sheet de hidratação são fixos.
+- **[PROVISÓRIO](../pendencias.md#hidratacao-dias-sem-registro) (onda 2, H7) — item 2:** a média diária é a média dos totais dos dias **com registro** no período (7 ou 30 dias terminando hoje), arredondada ao ml mais próximo (`average_ml`). Dia sem nenhum registro fica de fora da média e vira lacuna no gráfico, nunca um zero inventado. Sem nenhum dia com registro, não há média (a tela mostra `—`). `Meta cumprida` (`goal_days`) conta os dias com total na meta ideal ou acima; dia sem registro não conta.
+- **[PROVISÓRIO](../pendencias.md#hidratacao-meta-superada) (onda 2, H6):** o percentual da meta é arredondado ao mais próximo e passa de 100 com a meta superada (`percent_of_goal`); o copo para em 100% (`fill_fraction`).
+- **[PROVISÓRIO](../pendencias.md#hidratacao-entrada):** a quantidade digitada ignora tudo que não é dígito (`digits_only`); vazio ou zero não grava; número que não cabe em `i64` é `AmountTooLarge` (`parse_ml_input`). Não há teto menor.
 
 1. **Arredondamento de oz para ml.** `water_entry.ml` é inteiro. 8 oz = 236,588 ml. O handoff não diz se arredonda, trunca ou aceita decimal. Também não diz como ficam os botões rápidos quando a unidade é oz.
 2. **Média diária com dia sem registro.** O princípio 4 do §1 proíbe dado inventado. Um dia sem nenhuma entrada de água pode contar como 0 ml na média ou ficar de fora. O handoff define a regra só para nutrientes.
