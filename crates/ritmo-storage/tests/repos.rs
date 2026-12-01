@@ -723,6 +723,54 @@ fn habit_logs_are_upserted_per_day(store: &dyn Store) {
     );
 }
 
+fn habit_log_times_follow_the_last_write_of_each_day(store: &dyn Store) {
+    let h = create(store, checkbox("A"));
+    let other = create(store, checkbox("B"));
+    let log = HabitLog {
+        value: Some(1.0),
+        ..HabitLog::default()
+    };
+    store
+        .save_habit_log(h, day(28), &log, at(day(28), 21, 48))
+        .expect("grava");
+    store
+        .save_habit_log(h, day(29), &log, at(day(29), 7, 5))
+        .expect("grava");
+    store
+        .save_habit_log(other, day(28), &log, at(day(28), 9, 0))
+        .expect("grava");
+    // Gravar de novo no mesmo dia troca a hora.
+    store
+        .save_habit_log(h, day(29), &log, at(day(29), 22, 10))
+        .expect("grava");
+
+    // Só o hábito pedido, por data, e o intervalo é inclusivo.
+    assert_eq!(
+        store.habit_log_times(h, day(28), day(30)).expect("lê"),
+        [
+            (day(28), at(day(28), 21, 48)),
+            (day(29), at(day(29), 22, 10))
+        ]
+    );
+    assert_eq!(
+        store.habit_log_times(h, day(29), day(29)).expect("lê"),
+        [(day(29), at(day(29), 22, 10))]
+    );
+    assert!(
+        store
+            .habit_log_times(h, day(30), day(30))
+            .expect("lê")
+            .is_empty()
+    );
+
+    // Apagar a linha apaga a hora.
+    store.delete_habit_log(h, day(28)).expect("apaga");
+    assert_eq!(
+        store.habit_log_times(h, day(28), day(30)).expect("lê"),
+        [(day(29), at(day(29), 22, 10))]
+    );
+}
+
 fn subtask_logs_are_one_per_subtask_and_day(store: &dyn Store) {
     let train = create(store, workout("Treino", &["A", "B", "C"]));
     let subs = store.subtasks(train).expect("lê");
@@ -1287,6 +1335,7 @@ contract!(
     status_periods_follow_the_open_one,
     habit_order_is_set_by_position,
     habit_logs_are_upserted_per_day,
+    habit_log_times_follow_the_last_write_of_each_day,
     subtask_logs_are_one_per_subtask_and_day,
     water_entries_are_rows_per_tap,
     meals_hold_only_the_informed_nutrients,

@@ -252,7 +252,10 @@ fn monthly_days(days: &[u8]) -> String {
         [only] => format!("dia {only}"),
         many => format!(
             "dias {}",
-            many.iter().map(u8::to_string).collect::<Vec<_>>().join(", ")
+            many.iter()
+                .map(u8::to_string)
+                .collect::<Vec<_>>()
+                .join(", ")
         ),
     }
 }
@@ -316,7 +319,11 @@ fn date_with_year(date: NaiveDate) -> String {
 /// Linha `Período`: `12 mar 2026 · sem término` ou `12 mar 2026 – 30 nov 2026` (P16).
 pub fn period_text(habit: &Habit) -> String {
     match habit.end_date {
-        Some(end) => format!("{} – {}", date_with_year(habit.start_date), date_with_year(end)),
+        Some(end) => format!(
+            "{} – {}",
+            date_with_year(habit.start_date),
+            date_with_year(end)
+        ),
         None => format!("{} · sem término", date_with_year(habit.start_date)),
     }
 }
@@ -328,7 +335,7 @@ fn minutes_of_day(time: NaiveTime) -> i64 {
 }
 
 fn interval_text(minutes: u32) -> String {
-    if minutes > 0 && minutes % 60 == 0 {
+    if minutes > 0 && minutes.is_multiple_of(60) {
         format!("{} h", minutes / 60)
     } else {
         format!("{minutes} min")
@@ -436,11 +443,21 @@ fn tone_of_delta(delta: i32) -> Tone {
     }
 }
 
+/// `+5`, `-3` e `0`: o sinal só aparece quando há diferença.
+fn signed(delta: i32) -> String {
+    if delta == 0 {
+        "0".to_owned()
+    } else {
+        format!("{delta:+}")
+    }
+}
+
 fn rate_tile(view: &HabitDetailView) -> Tile {
     let (legend, tone) = match view.rate.delta {
         Some(delta) => (
             format!(
-                "{delta:+} p.p. vs {}",
+                "{} p.p. vs {}",
+                signed(delta),
                 format::month_name(view.rate.previous_month.month())
             ),
             tone_of_delta(delta),
@@ -515,10 +532,10 @@ fn average_tile(view: &HabitDetailView, prefs: &AppSettings) -> Tile {
             let (legend, tone) = comparison_legend(view.average_vs_goals);
             Tile {
                 label: "Média diária".to_owned(),
-                value: view
-                    .totals
-                    .average()
-                    .map_or_else(|| "—".to_owned(), |average| value_text(view, average, prefs)),
+                value: view.totals.average().map_or_else(
+                    || "—".to_owned(),
+                    |average| value_text(view, average, prefs),
+                ),
                 legend: legend.to_owned(),
                 tone,
             }
@@ -565,15 +582,15 @@ pub fn chart_title(view: &HabitDetailView, prefs: &AppSettings) -> String {
 
 /// `ideal 20` e `mín. 10`.
 pub fn ideal_label(view: &HabitDetailView, prefs: &AppSettings) -> String {
-    view.chart
-        .ideal
-        .map_or_else(String::new, |v| format!("ideal {}", goal_number(view, v, prefs)))
+    view.chart.ideal.map_or_else(String::new, |v| {
+        format!("ideal {}", goal_number(view, v, prefs))
+    })
 }
 
 pub fn minimum_label(view: &HabitDetailView, prefs: &AppSettings) -> String {
-    view.chart
-        .minimum
-        .map_or_else(String::new, |v| format!("mín. {}", goal_number(view, v, prefs)))
+    view.chart.minimum.map_or_else(String::new, |v| {
+        format!("mín. {}", goal_number(view, v, prefs))
+    })
 }
 
 /// Texto do dia para leitor de tela e legenda: `Ideal`, `Mínima`, `Não cumprido`...
@@ -611,7 +628,10 @@ pub fn bar_label(
 
 /// Resumo do gráfico para leitor de tela.
 pub fn chart_summary(view: &HabitDetailView, prefs: &AppSettings) -> String {
-    let mut text = format!("Gráfico de barras, {}, últimos 14 dias", chart_title(view, prefs));
+    let mut text = format!(
+        "Gráfico de barras, {}, últimos 14 dias",
+        chart_title(view, prefs)
+    );
     for label in [ideal_label(view, prefs), minimum_label(view, prefs)] {
         if !label.is_empty() {
             text.push_str(", ");
@@ -646,7 +666,11 @@ pub fn cell_label(date: NaiveDate, mark: MonthMark) -> String {
         MonthMark::TodayPending => "hoje, pendente",
         MonthMark::Dashed => "não programado",
     };
-    format!("{} de {}: {state}", date.day(), format::month_name(date.month()))
+    format!(
+        "{} de {}: {state}",
+        date.day(),
+        format::month_name(date.month())
+    )
 }
 
 // ---------- Histórico (P15) ----------
@@ -698,9 +722,7 @@ pub fn history_summary(date: &str, time: &str, value: &str, seal: &str) -> Strin
 
 #[cfg(test)]
 mod tests {
-    use ritmo_app::usecases::habit_detail::{
-        ActionsView, Chart, ChartBar, MonthMap, RateView,
-    };
+    use ritmo_app::usecases::habit_detail::{ActionsView, Chart, ChartBar, MonthMap, RateView};
     use ritmo_domain::calendar::GoalsMetCount;
     use ritmo_domain::day::Streaks;
     use ritmo_domain::habit_stats::Totals;
@@ -864,7 +886,10 @@ mod tests {
         assert_eq!(frequency_text(&habit()), "Diária · todos os dias");
         assert_eq!(frequency_text(&weekly(62)), "Semanal · Seg a Sex");
         assert_eq!(frequency_text(&weekly(2)), "Semanal · Seg");
-        assert_eq!(frequency_text(&weekly(2 + 8 + 32)), "Semanal · Seg, Qua, Sex");
+        assert_eq!(
+            frequency_text(&weekly(2 + 8 + 32)),
+            "Semanal · Seg, Qua, Sex"
+        );
         assert_eq!(frequency_text(&weekly(64 + 1)), "Semanal · Sáb e Dom");
         assert_eq!(recurrence_badge(&weekly(62)), "Semanal · Seg a Sex");
         let monthly = Habit {
@@ -900,9 +925,15 @@ mod tests {
         assert_eq!(reminders_text(&[at(21, 30)], Some(t(21, 30))), "21:30");
         assert_eq!(reminders_text(&[at(22, 0)], Some(t(21, 30))), "22:00");
         assert_eq!(reminders_text(&[at(8, 0)], None), "08:00");
+        // P16 à letra: todo lembrete anterior ao horário do hábito diz quantos minutos antes.
         assert_eq!(
             reminders_text(&[at(21, 0), at(8, 0)], Some(t(21, 30))),
-            "21:00 · 30 min antes, 08:00"
+            "21:00 · 30 min antes, 08:00 · 810 min antes"
+        );
+        assert_eq!(
+            reminders_text(&[at(21, 0), at(8, 0)], None),
+            "21:00, 08:00",
+            "sem horário do hábito, só o horário do lembrete"
         );
     }
 
@@ -1034,7 +1065,7 @@ mod tests {
         assert_eq!(tile.legend, "-3 p.p. vs outubro");
         assert_eq!(tile.tone, Tone::Missed);
         v.rate.delta = Some(0);
-        assert_eq!(rate_tile(&v).legend, "+0 p.p. vs outubro");
+        assert_eq!(rate_tile(&v).legend, "0 p.p. vs outubro");
         assert_eq!(rate_tile(&v).tone, Tone::Neutral);
         v.rate.delta = None;
         assert_eq!(rate_tile(&v).legend, "");
@@ -1050,7 +1081,10 @@ mod tests {
             record: 1,
         };
         let tile = streak_tile(&v);
-        assert_eq!((tile.value.as_str(), tile.legend.as_str()), ("1 dia", "Recorde: 1 dia"));
+        assert_eq!(
+            (tile.value.as_str(), tile.legend.as_str()),
+            ("1 dia", "Recorde: 1 dia")
+        );
         v.streaks = Streaks {
             current: 0,
             record: 0,
@@ -1246,7 +1280,10 @@ mod tests {
         };
         let v = view();
         assert_eq!(history_value(&v, &row(0.0, None), &prefs()), "—");
-        assert_eq!(history_value(&v, &row(8.0, Some(t(23, 40))), &prefs()), "8 págs");
+        assert_eq!(
+            history_value(&v, &row(8.0, Some(t(23, 40))), &prefs()),
+            "8 págs"
+        );
         let mut checkbox = view();
         checkbox.mechanism = Mechanism::Checkbox;
         assert_eq!(

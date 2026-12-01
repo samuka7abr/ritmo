@@ -1,31 +1,688 @@
 // Ritmo · Detalhe do hábito. Tela empilhada (seta de voltar). Spec: docs/telas/detalhe-do-habito.md.
-// PLACEHOLDER (onda 1.5): cabeçalho (✎ e ⋮) e botões de navegação. Conteúdo real da sessão S2.
+//
+// Só exibe: números, textos, estados (DayStatus) e alturas das barras chegam prontos do Rust
+// (crates/ritmo-ui/src/screens/detalhe_do_habito.rs). Medidas de HabitDetail.dc.html.
+//
+// PROVISÓRIO (sessão C): as medidas locais abaixo (altura do gráfico, célula do mapa, selo do
+// histórico, botão de ação) vêm do .dc.html e não têm token; ver "Em aberto" da spec.
 
 import { Theme } from "../theme.slint";
 import { Icons } from "../icons.slint";
-import { Category, HeaderLeading } from "../types.slint";
-import { Label, Card, CategoryIcon, SecondaryButton, IconButton, ScreenHeader } from "../components.slint";
+import { Category, DayStatus, BadgeTone, HeaderLeading } from "../types.slint";
+import { Label, Card, IconButton, ScreenHeader, CategoryIcon, DashedBorder, Icon } from "../components.slint";
 import { Nav } from "../nav.slint";
+
+// Um dos quatro tiles 2×2. `legend-tone` só reforça a cor da legenda; o texto diz o resto.
+export struct DetalheTile {
+    label: string,
+    value: string,
+    legend: string,
+    legend-tone: BadgeTone,
+}
+
+// Uma barra do gráfico: altura relativa (0..1), estado (forma e cor), número do dia e rótulo
+// acessível ("17 nov: 22 págs, Ideal").
+export struct DetalheBar {
+    ratio: float,
+    status: DayStatus,
+    day: string,
+    label: string,
+}
+
+// Célula do mapa do mês. `day` = 0 é vaga vazia (completa a última linha de 10).
+export struct DetalheCell {
+    day: int,
+    status: DayStatus,
+    label: string,
+}
+
+export struct DetalheMonthRow {
+    cells: [DetalheCell],
+}
+
+// Linha do histórico. O selo diz o estado em texto; `tone` só reforça.
+export struct DetalheHistory {
+    date: string,
+    time: string,
+    value: string,
+    seal: string,
+    tone: BadgeTone,
+    label: string,
+}
+
+export struct DetalheConfig {
+    key: string,
+    value: string,
+}
 
 export global DetalheDoHabitoState {
     in property <int> habit-id;
-    in property <string> name;
-    in property <string> subtitle;
-    in property <Category> category;
 
-    // Pausar e Arquivar levam a Hábitos (PROVISÓRIO, ver navegacao.md).
+    // Identidade.
+    in property <string> name;
+    in property <string> description;
+    // Nome do ícone do hábito (assets/icons, sem .svg).
+    in property <string> icon;
+    in property <Category> category;
+    in property <string> mechanism-badge;
+    in property <string> recurrence-badge;
+    in property <string> category-badge;
+    // Só pausado e arquivado têm selo de status. Vazio = não mostra.
+    in property <string> status-badge;
+
+    in property <[DetalheTile]> tiles;
+
+    // Gráfico dos últimos 14 dias. Razão negativa = sem linha (checkbox não tem metas).
+    in property <string> chart-title;
+    in property <string> chart-range;
+    in property <string> chart-label;
+    in property <[DetalheBar]> bars;
+    in property <float> ideal-ratio: -1;
+    in property <string> ideal-label;
+    in property <float> minimum-ratio: -1;
+    in property <string> minimum-label;
+
+    // Mapa do mês.
+    in property <string> month-title;
+    in property <string> month-subtitle;
+    in property <[DetalheMonthRow]> month-rows;
+
+    in property <[DetalheHistory]> history;
+    // Texto da lista vazia (hábito sem dia programado). Vazio = não mostra.
+    in property <string> history-empty;
+
+    in property <[DetalheConfig]> config;
+
+    // Ações. Pausar vira Retomar e Arquivar vira Restaurar conforme o status (P17); o Rust
+    // decide o que o toque faz. Duplicar não existe para água e alimentação (D4).
+    in property <bool> can-duplicate;
+    in property <string> pause-label: "Pausar";
+    in property <bool> pause-enabled;
+    in property <string> archive-label: "Arquivar";
+    in property <bool> archive-enabled;
+
     callback pause();
     callback archive();
+}
+
+// Tile: rótulo, valor em Space Grotesk e legenda.
+component StatTile inherits Rectangle {
+    in property <DetalheTile> tile;
+
+    background: Theme.surface;
+    border-radius: Theme.radius-row;
+    border-width: Theme.border-thin;
+    border-color: Theme.line;
+    accessible-role: AccessibleRole.text;
+    accessible-label: root.tile.label + ": " + root.tile.value + (root.tile.legend != "" ? ", " + root.tile.legend : "");
+
+    VerticalLayout {
+        padding: Theme.space-m + Theme.space-xxs;
+        spacing: Theme.space-xs;
+        Label {
+            text: root.tile.label;
+            text-style: Theme.type-caption;
+            color: Theme.text-muted;
+            overflow: elide;
+        }
+        Label {
+            text: root.tile.value;
+            text-style: Theme.type-stat;
+            overflow: elide;
+        }
+        Label {
+            text: root.tile.legend;
+            text-style: Theme.type-caption;
+            font-weight: Theme.weight-semibold;
+            color: root.tile.legend-tone == BadgeTone.accent ? Theme.accent
+                : root.tile.legend-tone == BadgeTone.partial ? Theme.partial
+                : root.tile.legend-tone == BadgeTone.missed ? Theme.missed
+                : Theme.text-muted;
+            overflow: elide;
+        }
+    }
+}
+
+// Selo de informação da identidade (mecanismo, recorrência, categoria, status).
+component Pill inherits Rectangle {
+    in property <string> text;
+    in property <color> tint: Theme.text;
+    in property <color> fill: Theme.surface;
+    in property <bool> bordered: true;
+
+    background: root.fill;
+    border-radius: Theme.radius-chip;
+    border-width: root.bordered ? Theme.border-thin : 0px;
+    border-color: Theme.line;
+    accessible-role: AccessibleRole.text;
+    accessible-label: root.text;
+
+    HorizontalLayout {
+        padding-left: Theme.space-s + Theme.space-xxs;
+        padding-right: Theme.space-s + Theme.space-xxs;
+        padding-top: Theme.space-xs + Theme.space-xxs;
+        padding-bottom: Theme.space-xs + Theme.space-xxs;
+        Label {
+            text: root.text;
+            text-style: Theme.type-caption;
+            font-weight: Theme.weight-semibold;
+            color: root.tint;
+            overflow: elide;
+        }
+    }
+}
+
+// Linha horizontal tracejada (linhas de meta do gráfico). Só aceita literais no traço (D10).
+component DashedLine inherits Path {
+    in property <color> tint;
+
+    height: Theme.border-strong;
+    viewbox-width: self.width / 1px;
+    viewbox-height: Theme.border-strong / 1px;
+    commands: "M 0 \{Theme.border-strong / 2px} L \{self.width / 1px} \{Theme.border-strong / 2px}";
+    stroke: root.tint;
+    stroke-width: Theme.border-thin + Theme.border-thin / 2;
+    stroke-dash-array: [4px, 3px];
+}
+
+// Rótulo de uma linha de meta (`ideal 20`, `mín. 10`), sobre o fundo do card. Fora de um
+// layout o Rectangle preencheria o pai: o tamanho vem do texto.
+component LineLabel inherits Rectangle {
+    in property <string> text;
+    in property <color> tint;
+
+    width: caption.preferred-width + 2 * Theme.space-xs;
+    height: caption.preferred-height;
+    background: Theme.surface;
+    caption := Label {
+        x: Theme.space-xs;
+        text: root.text;
+        text-style: Theme.type-micro;
+        color: root.tint;
+    }
+}
+
+// Gráfico de barras dos últimos 14 dias. Cheia = meta ideal, clara = entre a mínima e a ideal,
+// `missed` = abaixo da mínima, `text-muted` = em andamento. Dia não programado não tem barra.
+component ChartCard inherits Card {
+    // PROVISÓRIO (sessão C): medidas do HabitDetail.dc.html, sem token.
+    property <length> plot-height: 150px;
+    property <length> bar-gap: 6px;
+    property <length> bar-radius-top: 6px;
+    property <length> bar-radius-bottom: 3px;
+    // Altura do rótulo da linha de meta, que fica logo acima da linha.
+    property <length> label-height: 16px;
+
+    accessible-role: AccessibleRole.groupbox;
+    accessible-label: DetalheDoHabitoState.chart-title;
+
+    HorizontalLayout {
+        Label {
+            horizontal-stretch: 1;
+            text: DetalheDoHabitoState.chart-title;
+            text-style: Theme.type-card-title;
+            overflow: elide;
+        }
+        Label {
+            text: DetalheDoHabitoState.chart-range;
+            text-style: Theme.type-caption;
+            color: Theme.text-muted;
+            vertical-alignment: bottom;
+        }
+    }
+    Rectangle {
+        height: root.plot-height;
+        accessible-role: AccessibleRole.image;
+        accessible-label: DetalheDoHabitoState.chart-label;
+
+        if DetalheDoHabitoState.minimum-ratio >= 0: DashedLine {
+            y: parent.height * (1 - DetalheDoHabitoState.minimum-ratio) - self.height / 2;
+            width: parent.width;
+            tint: Theme.text-muted;
+        }
+        if DetalheDoHabitoState.ideal-ratio >= 0: DashedLine {
+            y: parent.height * (1 - DetalheDoHabitoState.ideal-ratio) - self.height / 2;
+            width: parent.width;
+            tint: Theme.category-color(DetalheDoHabitoState.category);
+        }
+        HorizontalLayout {
+            spacing: root.bar-gap;
+            for bar in DetalheDoHabitoState.bars: Rectangle {
+                horizontal-stretch: 1;
+                Rectangle {
+                    // Dia abaixo da mínima sem registro ainda deixa um toco: a falha aparece
+                    // pela forma, não só pela cor.
+                    height: max(parent.height * bar.ratio, bar.status == DayStatus.missed ? Theme.bar-height-thin : 0px);
+                    y: parent.height - self.height;
+                    background: bar.status == DayStatus.done ? Theme.category-color(DetalheDoHabitoState.category)
+                        : bar.status == DayStatus.partial ? Theme.category-color(DetalheDoHabitoState.category).with-alpha(Theme.opacity-spark-partial)
+                        : bar.status == DayStatus.missed ? Theme.missed
+                        : Theme.text-muted;
+                    border-top-left-radius: root.bar-radius-top;
+                    border-top-right-radius: root.bar-radius-top;
+                    border-bottom-left-radius: root.bar-radius-bottom;
+                    border-bottom-right-radius: root.bar-radius-bottom;
+                    accessible-role: AccessibleRole.image;
+                    accessible-label: bar.label;
+                }
+            }
+        }
+        if DetalheDoHabitoState.minimum-ratio >= 0: LineLabel {
+            x: parent.width - self.width;
+            y: max(0px, parent.height * (1 - DetalheDoHabitoState.minimum-ratio) - root.label-height);
+            text: DetalheDoHabitoState.minimum-label;
+            tint: Theme.text-muted;
+        }
+        if DetalheDoHabitoState.ideal-ratio >= 0: LineLabel {
+            x: parent.width - self.width;
+            y: max(0px, parent.height * (1 - DetalheDoHabitoState.ideal-ratio) - root.label-height);
+            text: DetalheDoHabitoState.ideal-label;
+            tint: Theme.category-color(DetalheDoHabitoState.category);
+        }
+    }
+    HorizontalLayout {
+        spacing: root.bar-gap;
+        for bar in DetalheDoHabitoState.bars: Label {
+            horizontal-stretch: 1;
+            text: bar.day;
+            text-style: Theme.type-micro;
+            color: Theme.text-muted;
+            horizontal-alignment: center;
+        }
+    }
+}
+
+// Célula do mapa do mês (e marcador da legenda). Forma + cor, sem depender só da cor:
+// ideal = cheia; mínima = fundo suave e borda na cor do hábito; não cumprido = chapada
+// `surface-2`; hoje pendente = só borda `text-muted`; não programado ou futuro = tracejada.
+component MapCell inherits Rectangle {
+    in property <DayStatus> status;
+    in property <Category> category;
+    in property <string> text;
+
+    border-radius: Theme.radius-chip;
+    background: root.status == DayStatus.done ? Theme.category-color(root.category)
+        : root.status == DayStatus.partial ? Theme.category-soft(root.category)
+        : root.status == DayStatus.missed ? Theme.surface-2
+        : transparent;
+    border-width: (root.status == DayStatus.partial || root.status == DayStatus.pending) ? Theme.border-strong : 0px;
+    border-color: root.status == DayStatus.partial ? Theme.category-color(root.category) : Theme.text-muted;
+
+    if root.status == DayStatus.unscheduled: DashedBorder {
+        width: parent.width;
+        height: parent.height;
+        radius: root.border-radius;
+        thickness: Theme.border-thin;
+        tint: Theme.line;
+    }
+    Label {
+        width: parent.width;
+        height: parent.height;
+        text: root.text;
+        text-style: Theme.type-micro;
+        color: root.status == DayStatus.done ? Theme.on-accent
+            : (root.status == DayStatus.missed || root.status == DayStatus.unscheduled) ? Theme.text-muted
+            : Theme.text;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+}
+
+component MapLegendItem inherits Rectangle {
+    in property <DayStatus> status;
+    in property <string> text;
+
+    accessible-role: AccessibleRole.text;
+    accessible-label: root.text;
+
+    HorizontalLayout {
+        spacing: Theme.space-xs + Theme.space-xxs;
+        VerticalLayout {
+            alignment: center;
+            MapCell {
+                width: Theme.icon-s;
+                height: Theme.icon-s;
+                status: root.status;
+                category: DetalheDoHabitoState.category;
+            }
+        }
+        Label {
+            text: root.text;
+            text-style: Theme.type-caption;
+            color: Theme.text-muted;
+            vertical-alignment: center;
+        }
+    }
+}
+
+// Mapa do mês atual: grade de 10 colunas, uma célula por dia com o número.
+component MonthCard inherits Card {
+    // PROVISÓRIO (sessão C): altura da célula do HabitDetail.dc.html, sem token.
+    property <length> cell-height: 28px;
+    property <length> cell-gap: Theme.space-xs + Theme.space-xxs;
+
+    accessible-role: AccessibleRole.groupbox;
+    accessible-label: DetalheDoHabitoState.month-title;
+
+    HorizontalLayout {
+        Label {
+            horizontal-stretch: 1;
+            text: DetalheDoHabitoState.month-title;
+            text-style: Theme.type-card-title;
+            overflow: elide;
+        }
+        Label {
+            text: DetalheDoHabitoState.month-subtitle;
+            text-style: Theme.type-caption;
+            color: Theme.text-muted;
+            vertical-alignment: bottom;
+        }
+    }
+    VerticalLayout {
+        spacing: root.cell-gap;
+        for row in DetalheDoHabitoState.month-rows: HorizontalLayout {
+            spacing: root.cell-gap;
+            for cell in row.cells: Rectangle {
+                horizontal-stretch: 1;
+                height: root.cell-height;
+                if cell.day > 0: MapCell {
+                    width: parent.width;
+                    height: parent.height;
+                    status: cell.status;
+                    category: DetalheDoHabitoState.category;
+                    text: "\{cell.day}";
+                    accessible-role: AccessibleRole.image;
+                    accessible-label: cell.label;
+                }
+            }
+        }
+    }
+    HorizontalLayout {
+        spacing: Theme.space-l;
+        alignment: start;
+        accessible-role: AccessibleRole.groupbox;
+        accessible-label: "Legenda";
+        MapLegendItem {
+            status: DayStatus.done;
+            text: "Ideal";
+        }
+        MapLegendItem {
+            status: DayStatus.partial;
+            text: "Mínima";
+        }
+        MapLegendItem {
+            status: DayStatus.missed;
+            text: "Não cumprido";
+        }
+    }
+}
+
+// Selo de 76 de largura. O texto diz o estado; o tom só reforça.
+component Seal inherits Rectangle {
+    in property <string> text;
+    in property <BadgeTone> tone;
+
+    // PROVISÓRIO (sessão C): largura do selo do HabitDetail.dc.html, sem token.
+    width: 76px;
+    border-radius: Theme.radius-chip;
+    background: root.tone == BadgeTone.accent ? Theme.accent-soft
+        : root.tone == BadgeTone.partial ? Theme.partial-soft
+        : root.tone == BadgeTone.missed ? Theme.missed-soft
+        : Theme.surface-2;
+
+    Label {
+        width: parent.width;
+        height: parent.height;
+        text: root.text;
+        text-style: Theme.type-micro;
+        font-weight: Theme.weight-bold;
+        color: root.tone == BadgeTone.accent ? Theme.accent
+            : root.tone == BadgeTone.partial ? Theme.partial
+            : root.tone == BadgeTone.missed ? Theme.missed
+            : Theme.text-muted;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+}
+
+component HistoryRow inherits Rectangle {
+    in property <DetalheHistory> entry;
+
+    // PROVISÓRIO (sessão C): altura mínima da linha do HabitDetail.dc.html, sem token.
+    min-height: 52px;
+    accessible-role: AccessibleRole.text;
+    accessible-label: root.entry.label;
+
+    Rectangle {
+        y: 0px;
+        height: Theme.border-thin;
+        background: Theme.line;
+    }
+    HorizontalLayout {
+        padding-left: Theme.space-s;
+        padding-right: Theme.space-s;
+        padding-top: Theme.space-s;
+        padding-bottom: Theme.space-s;
+        spacing: Theme.space-m;
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            spacing: Theme.space-xxs;
+            Label {
+                text: root.entry.date;
+                text-style: Theme.type-body;
+                font-weight: Theme.weight-semibold;
+                overflow: elide;
+            }
+            Label {
+                text: root.entry.time;
+                text-style: Theme.type-caption;
+                color: Theme.text-muted;
+                overflow: elide;
+            }
+        }
+        Label {
+            text: root.entry.value;
+            text-style: Theme.type-body;
+            font-weight: Theme.weight-semibold;
+            horizontal-alignment: right;
+            vertical-alignment: center;
+        }
+        VerticalLayout {
+            alignment: center;
+            Seal {
+                height: Theme.icon-l + Theme.space-xs;
+                text: root.entry.seal;
+                tone: root.entry.tone;
+            }
+        }
+    }
+}
+
+component HistoryCard inherits Card {
+    content-padding: Theme.space-s;
+    content-spacing: 0px;
+    accessible-role: AccessibleRole.groupbox;
+    accessible-label: "Histórico de execução";
+
+    VerticalLayout {
+        padding-left: Theme.space-s;
+        padding-top: Theme.space-s;
+        padding-bottom: Theme.space-xs;
+        Label {
+            text: "Histórico";
+            text-style: Theme.type-card-title;
+        }
+    }
+    for item in DetalheDoHabitoState.history: HistoryRow {
+        entry: item;
+    }
+    if DetalheDoHabitoState.history.length == 0 && DetalheDoHabitoState.history-empty != "": Label {
+        text: DetalheDoHabitoState.history-empty;
+        text-style: Theme.type-body;
+        color: Theme.text-muted;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        min-height: Theme.touch-min;
+    }
+}
+
+component ConfigCard inherits Card {
+    content-padding: Theme.space-s;
+    content-spacing: 0px;
+    accessible-role: AccessibleRole.groupbox;
+    accessible-label: "Configuração";
+
+    VerticalLayout {
+        padding-left: Theme.space-s;
+        padding-top: Theme.space-s;
+        padding-bottom: Theme.space-xs;
+        Label {
+            text: "Configuração";
+            text-style: Theme.type-card-title;
+        }
+    }
+    for entry in DetalheDoHabitoState.config: Rectangle {
+        // PROVISÓRIO (sessão C): altura mínima da linha do HabitDetail.dc.html, sem token.
+        min-height: 46px;
+        accessible-role: AccessibleRole.text;
+        accessible-label: entry.key + ": " + entry.value;
+        Rectangle {
+            y: 0px;
+            height: Theme.border-thin;
+            background: Theme.line;
+        }
+        HorizontalLayout {
+            padding-left: Theme.space-s;
+            padding-right: Theme.space-s;
+            padding-top: Theme.space-s;
+            padding-bottom: Theme.space-s;
+            spacing: Theme.space-m;
+            Label {
+                text: entry.key;
+                text-style: Theme.type-control;
+                font-weight: Theme.weight-regular;
+                color: Theme.text-muted;
+                vertical-alignment: center;
+            }
+            Label {
+                horizontal-stretch: 1;
+                text: entry.value;
+                text-style: Theme.type-control;
+                horizontal-alignment: right;
+                vertical-alignment: center;
+                wrap: word-wrap;
+            }
+        }
+    }
+}
+
+// Botão da grade de ações: ícone e rótulo. Desabilitado fica em `text-muted` e não responde.
+component ActionTile inherits Rectangle {
+    in property <string> text;
+    in property <image> icon;
+    in property <bool> enabled: true;
+    callback clicked();
+
+    // PROVISÓRIO (sessão C): altura do botão do HabitDetail.dc.html, sem token. Largura
+    // preferida zero: a grade de quatro divide a linha por igual, e não pelo texto de cada um.
+    min-height: 64px;
+    preferred-width: 0px;
+    border-radius: Theme.radius-button;
+    border-width: Theme.border-thin;
+    border-color: Theme.line;
+    background: (touch.pressed && root.enabled) ? Theme.surface-2 : Theme.surface;
+    animate background { duration: Theme.motion-fast; easing: ease-out; }
+    accessible-role: AccessibleRole.button;
+    accessible-label: root.text;
+    accessible-enabled: root.enabled;
+    accessible-action-default => {
+        if (root.enabled) {
+            root.clicked();
+        }
+    }
+
+    touch := TouchArea {
+        enabled: root.enabled;
+        clicked => {
+            root.clicked();
+        }
+    }
+    VerticalLayout {
+        alignment: center;
+        spacing: Theme.space-xs + Theme.space-xxs;
+        HorizontalLayout {
+            alignment: center;
+            Icon {
+                source: root.icon;
+                tint: root.enabled ? Theme.text : Theme.text-muted;
+                size: Theme.tile-icon;
+            }
+        }
+        Label {
+            text: root.text;
+            text-style: Theme.type-caption;
+            font-weight: Theme.weight-semibold;
+            color: root.enabled ? Theme.text : Theme.text-muted;
+            horizontal-alignment: center;
+            overflow: elide;
+        }
+    }
+}
+
+// Excluir hábito: ícone e texto em `missed`, borda `missed-soft`. Altura 52 (D12: botão 52).
+component DeleteButton inherits Rectangle {
+    callback clicked();
+
+    height: Theme.button-height;
+    border-radius: Theme.radius-input;
+    border-width: Theme.border-thin;
+    border-color: Theme.missed-soft;
+    background: touch.pressed ? Theme.missed-soft : transparent;
+    animate background { duration: Theme.motion-fast; easing: ease-out; }
+    accessible-role: AccessibleRole.button;
+    accessible-label: "Excluir hábito";
+    accessible-action-default => {
+        root.clicked();
+    }
+
+    touch := TouchArea {
+        clicked => {
+            root.clicked();
+        }
+    }
+    HorizontalLayout {
+        alignment: center;
+        spacing: Theme.space-s;
+        VerticalLayout {
+            alignment: center;
+            Icon {
+                source: Icons.trash;
+                tint: Theme.missed;
+                size: Theme.tile-icon;
+            }
+        }
+        Label {
+            text: "Excluir hábito";
+            text-style: Theme.type-card-title;
+            color: Theme.missed;
+            vertical-alignment: center;
+        }
+    }
 }
 
 export component DetalheDoHabitoScreen inherits Rectangle {
     background: Theme.bg;
 
+    // dc: 18 entre as seções.
+    property <length> section-gap: Theme.space-l + Theme.space-xxs;
+
     VerticalLayout {
         padding-left: Theme.page-x;
         padding-right: Theme.page-x;
         padding-top: Theme.space-xl;
-        spacing: Theme.space-l;
+        spacing: Theme.space-s;
 
         ScreenHeader {
             title: "Detalhes do hábito";
@@ -49,20 +706,32 @@ export component DetalheDoHabitoScreen inherits Rectangle {
                 }
             }
         }
-        Flickable {
+        // Área de rolagem. O Flickable fica num Rectangle (sem layout) com o tamanho do pai: solto
+        // num layout, ele herda do conteúdo o `max-width` (o menor máximo dos filhos) e, sem dados
+        // que alarguem o conteúdo, a coluna toda encolhe, com o cabeçalho de fora.
+        Rectangle {
             vertical-stretch: 1;
-            VerticalLayout {
-                padding-bottom: Theme.space-xxl;
-                alignment: start;
-                spacing: Theme.space-l;
+            Flickable {
+                width: parent.width;
+                height: parent.height;
+                // Só rola na vertical, com ou sem dados.
+                content-width: self.width;
+                VerticalLayout {
+                    padding-bottom: Theme.space-xxl;
+                    alignment: start;
+                    spacing: root.section-gap;
 
-                Card {
+                    // Identidade.
                     HorizontalLayout {
-                        spacing: Theme.space-m;
+                        spacing: Theme.space-l;
                         VerticalLayout {
                             alignment: center;
                             CategoryIcon {
+                                width: Theme.category-icon + Theme.space-xl;
+                                height: Theme.category-icon + Theme.space-xl;
+                                border-radius: Theme.radius-row;
                                 category: DetalheDoHabitoState.category;
+                                icon: Icons.by-name(DetalheDoHabitoState.icon);
                             }
                         }
                         VerticalLayout {
@@ -71,44 +740,122 @@ export component DetalheDoHabitoScreen inherits Rectangle {
                             spacing: Theme.space-xs;
                             Label {
                                 text: DetalheDoHabitoState.name;
-                                text-style: Theme.type-section;
+                                text-style: Theme.type-screen-title;
+                                wrap: word-wrap;
                             }
-                            Label {
-                                text: DetalheDoHabitoState.subtitle;
-                                text-style: Theme.type-caption;
+                            if DetalheDoHabitoState.description != "": Label {
+                                text: DetalheDoHabitoState.description;
+                                text-style: Theme.type-body;
                                 color: Theme.text-muted;
+                                wrap: word-wrap;
                             }
                         }
                     }
-                }
-                Label {
-                    text: "AÇÕES";
-                    text-style: Theme.type-label-caps;
-                    color: Theme.text-muted;
-                }
-                SecondaryButton {
-                    text: "Duplicar";
-                    clicked => {
-                        Nav.open-form-duplicate(DetalheDoHabitoState.habit-id);
+                    // Selos. Sem quebra de linha no Slint: o status vai numa linha própria.
+                    VerticalLayout {
+                        spacing: Theme.space-s;
+                        HorizontalLayout {
+                            spacing: Theme.space-xs + Theme.space-xxs;
+                            alignment: start;
+                            Pill {
+                                text: DetalheDoHabitoState.mechanism-badge;
+                            }
+                            Pill {
+                                text: DetalheDoHabitoState.recurrence-badge;
+                            }
+                            Pill {
+                                text: DetalheDoHabitoState.category-badge;
+                                tint: Theme.category-color(DetalheDoHabitoState.category);
+                                fill: Theme.category-soft(DetalheDoHabitoState.category);
+                                bordered: false;
+                            }
+                        }
+                        if DetalheDoHabitoState.status-badge != "": HorizontalLayout {
+                            alignment: start;
+                            Pill {
+                                text: DetalheDoHabitoState.status-badge;
+                                tint: Theme.partial;
+                                fill: Theme.partial-soft;
+                                bordered: false;
+                            }
+                        }
                     }
-                }
-                SecondaryButton {
-                    text: "Pausar";
-                    clicked => {
-                        DetalheDoHabitoState.pause();
+
+                    // Tiles 2×2.
+                    VerticalLayout {
+                        spacing: Theme.space-s + Theme.space-xxs;
+                        HorizontalLayout {
+                            spacing: Theme.space-s + Theme.space-xxs;
+                            StatTile {
+                                horizontal-stretch: 1;
+                                tile: DetalheDoHabitoState.tiles[0];
+                            }
+                            StatTile {
+                                horizontal-stretch: 1;
+                                tile: DetalheDoHabitoState.tiles[1];
+                            }
+                        }
+                        HorizontalLayout {
+                            spacing: Theme.space-s + Theme.space-xxs;
+                            StatTile {
+                                horizontal-stretch: 1;
+                                tile: DetalheDoHabitoState.tiles[2];
+                            }
+                            StatTile {
+                                horizontal-stretch: 1;
+                                tile: DetalheDoHabitoState.tiles[3];
+                            }
+                        }
                     }
-                }
-                SecondaryButton {
-                    text: "Arquivar";
-                    clicked => {
-                        DetalheDoHabitoState.archive();
+
+                    ChartCard { }
+                    MonthCard { }
+                    HistoryCard { }
+                    ConfigCard { }
+
+                    // Ações: Editar, Duplicar, Pausar (ou Retomar), Arquivar (ou Restaurar).
+                    HorizontalLayout {
+                        spacing: Theme.space-s;
+                        ActionTile {
+                            horizontal-stretch: 1;
+                            text: "Editar";
+                            icon: Icons.edit;
+                            clicked => {
+                                Nav.open-form-edit(DetalheDoHabitoState.habit-id);
+                            }
+                        }
+                        ActionTile {
+                            horizontal-stretch: 1;
+                            text: "Duplicar";
+                            icon: Icons.copy;
+                            enabled: DetalheDoHabitoState.can-duplicate;
+                            clicked => {
+                                Nav.open-form-duplicate(DetalheDoHabitoState.habit-id);
+                            }
+                        }
+                        ActionTile {
+                            horizontal-stretch: 1;
+                            text: DetalheDoHabitoState.pause-label;
+                            icon: Icons.pause;
+                            enabled: DetalheDoHabitoState.pause-enabled;
+                            clicked => {
+                                DetalheDoHabitoState.pause();
+                            }
+                        }
+                        ActionTile {
+                            horizontal-stretch: 1;
+                            text: DetalheDoHabitoState.archive-label;
+                            icon: Icons.archive;
+                            enabled: DetalheDoHabitoState.archive-enabled;
+                            clicked => {
+                                DetalheDoHabitoState.archive();
+                            }
+                        }
                     }
-                }
-                SecondaryButton {
-                    text: "Excluir hábito";
-                    destructive: true;
-                    clicked => {
-                        Nav.confirm-delete(DetalheDoHabitoState.habit-id);
+                    DeleteButton {
+                        clicked => {
+                            Nav.confirm-delete(DetalheDoHabitoState.habit-id);
+                        }
                     }
                 }
             }
