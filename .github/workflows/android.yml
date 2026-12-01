@@ -10,9 +10,10 @@ on:
 permissions:
   contents: read
 
+# Ver ci.yml: grupo por evento e ref; re-run manual não cancela o run mais novo.
 concurrency:
-  group: android-${{ github.ref }}
-  cancel-in-progress: true
+  group: android-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.run_attempt == 1 }}
 
 env:
   CARGO_TERM_COLOR: always

@@ -9,9 +9,11 @@ on:
 permissions:
   contents: read
 
+# Um push novo cancela o run anterior do mesmo ref e evento. Push e pull_request ficam em
+# grupos separados. Re-run manual (run_attempt > 1) não cancela o run mais novo.
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.run_attempt == 1 }}
 
 env:
   CARGO_TERM_COLOR: always
