@@ -20,6 +20,17 @@ pub mod background;
 #[cfg(any(target_os = "android", feature = "host-check"))]
 mod native;
 
+#[cfg(target_os = "android")]
+mod logcat;
+
+/// Erro que não impede o app de seguir: logcat no Android, stderr fora dele.
+fn log_error(message: &str) {
+    #[cfg(target_os = "android")]
+    logcat::error(message);
+    #[cfg(not(target_os = "android"))]
+    eprintln!("{message}");
+}
+
 /// Onde ficam os dados do app.
 #[derive(Debug, Clone)]
 pub enum DataSource {
@@ -98,7 +109,9 @@ pub fn run(source: &DataSource) -> Result<(), RunError> {
     // a lista agendada cobre só 24 horas. O reinício do aparelho e cada mudança de estado também
     // reagendam. Falha não impede abrir o app, como em `reminders::refresh`.
     if let Err(error) = reminders::reschedule(&app) {
-        eprintln!("ritmo: não reagendou os lembretes ao abrir: {error}");
+        log_error(&format!(
+            "ritmo: não reagendou os lembretes ao abrir: {error}"
+        ));
     }
     ritmo_ui::run(Rc::new(app)).map_err(RunError::Ui)
 }
@@ -108,17 +121,22 @@ pub fn run(source: &DataSource) -> Result<(), RunError> {
 #[cfg(target_os = "android")]
 #[unsafe(no_mangle)]
 fn android_main(app: slint::android::AndroidApp) {
+    logcat::install_panic_hook();
     let db = app
         .internal_data_path()
         .map(|dir| dir.join("ritmo.sqlite"))
         .unwrap_or_else(|| PathBuf::from("ritmo.sqlite"));
+    logcat::info(&format!("ritmo: android_main, banco em {}", db.display()));
     if let Err(error) = slint::android::init(app) {
-        eprintln!("ritmo: falha ao iniciar o backend Android do Slint: {error}");
+        logcat::error(&format!(
+            "ritmo: falha ao iniciar o backend Android do Slint: {error}"
+        ));
         return;
     }
     if let Err(error) = run(&DataSource::File(db)) {
-        eprintln!("ritmo: o app terminou com erro: {error}");
+        logcat::error(&format!("ritmo: o app terminou com erro: {error}"));
     }
+    logcat::info("ritmo: android_main terminou");
 }
 
 #[cfg(test)]
