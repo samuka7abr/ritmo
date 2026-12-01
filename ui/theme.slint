@@ -380,9 +380,15 @@ export global Theme {
              : (dark ? #3DD68C : #0B7A53);
     }
 
-    // Fundo do quadrado de ícone da categoria: cor com alpha 10% (Light) ou 15% (Dark).
+    // Fundo suave de qualquer cor (cor da categoria, do hábito, swatch): a cor com alpha
+    // 10% (Light) ou 15% (Dark). É a regra única de `category-soft`.
+    public pure function tint-soft(c: color) -> color {
+        return c.with-alpha(dark ? 0.15 : 0.10);
+    }
+
+    // Fundo do quadrado de ícone da categoria: `tint-soft` da cor da categoria.
     public pure function category-soft(c: Category) -> color {
-        return category-color(c).with-alpha(dark ? 0.15 : 0.10);
+        return tint-soft(category-color(c));
     }
 
     // Cor de nível do heatmap; fora de 0..4 é limitado.

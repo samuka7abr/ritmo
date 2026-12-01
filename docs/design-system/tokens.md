@@ -27,6 +27,7 @@ Rectangle { background: Theme.surface; border-color: Theme.line; border-radius: 
 - Nomes em kebab-case, iguais em `tokens.json` e em `Theme`: `surface-2`, `text-muted`, `on-accent`, `radius-card`, `space-l`.
 - No Rust, o Slint expõe os nomes em snake_case: `ui.global::<Theme>().set_dark(true)`.
 - Cor de categoria: `Theme.category-color(c)` (ícone, barra, gráfico) e `Theme.category-soft(c)` (fundo do quadrado do ícone: a cor com alpha 10% no Light e 15% no Dark).
+- Fundo suave de uma cor que não é de categoria (cor do hábito, swatch do formulário): `Theme.tint-soft(cor)`, a mesma regra de alpha (10% Light, 15% Dark). `category-soft(c)` é `tint-soft(category-color(c))`. Nunca repetir `with-alpha(Theme.dark ? 0.15 : 0.10)` numa tela. Função de `Theme`, sem entrada em `tokens.json` (como `category-soft`).
 - Cor de estado do dia: `Theme.status-color(s)`. Pendente e não programado caem em `text-muted`.
 - Nunca escrever `#RRGGBB`, nome de fonte, `px` de espaço/raio ou `ms` de animação direto numa tela. Os componentes de `ui/components/` seguem isso; restam só os literais que o compilador exige (curva de `animate`, padrão de `stroke-dash-array`), listados em [componentes.md](componentes.md).
 
