@@ -61,9 +61,9 @@ O design desenha estes links e o §4 não os lista. Trate como parte do desenho,
 | Treino | ⋮ | Sheet Ações do hábito | [Workout](../ritmo-design-handoff/screens/Workout.dc.html) |
 | Analytics | toca hábito em "Taxa por hábito" | Detalhe do hábito | [Analytics](../ritmo-design-handoff/screens/Analytics.dc.html) |
 | Hábitos | toca card de template ou "Novo template" | Formulário (?) | [Habits](../ritmo-design-handoff/screens/Habits.dc.html) |
-| Detalhe | Duplicar | Formulário (?) | [HabitDetail](../ritmo-design-handoff/screens/HabitDetail.dc.html) |
+| Detalhe | Duplicar | fica no Detalhe (cópia direta, [D14](../decisoes.md#d14-duplicar-é-cópia-direta-provisório); o `.dc.html` abre o Formulário) | [HabitDetail](../ritmo-design-handoff/screens/HabitDetail.dc.html) |
 | Detalhe | Pausar, Arquivar | Hábitos | [HabitDetail](../ritmo-design-handoff/screens/HabitDetail.dc.html) |
-| Sheet Ações | Duplicar | Formulário (?) | [HabitMenu](../ritmo-design-handoff/screens/HabitMenu.dc.html) |
+| Sheet Ações | Duplicar | o sheet fecha (cópia direta, [D14](../decisoes.md#d14-duplicar-é-cópia-direta-provisório); o `.dc.html` abre o Formulário) | [HabitMenu](../ritmo-design-handoff/screens/HabitMenu.dc.html) |
 | Sheet Ações | Ver histórico | Detalhe do hábito | [HabitMenu](../ritmo-design-handoff/screens/HabitMenu.dc.html) |
 | Sheet Ações | Salvar como template, Pausar, Arquivar | Hábitos | [HabitMenu](../ritmo-design-handoff/screens/HabitMenu.dc.html) |
 | Alimentação | "Editar metas" | Formulário (?) | [Nutrition](../ritmo-design-handoff/screens/Nutrition.dc.html) |
@@ -115,7 +115,6 @@ Voltar de uma tela empilhada devolve o usuário à tela de onde ele veio (aba ou
 - Nova refeição aberta a partir do sheet (+): depois de Adicionar, o usuário fica na aba de origem ou vai para Alimentação? Não definido.
 - Dia completo disparado fora do Dashboard: se o último hábito é concluído em Treino, Hidratação (+250 ml), Detalhe ou sheet de ações, a tela abre na hora ou ao voltar ao Dashboard? O §4 só cita o Dashboard.
 - Fechar o Formulário (✕ ou voltar) com alterações não salvas: descartar direto ou confirmar? Não definido.
-- Duplicar abre o Formulário no `.dc.html`. O §6.8 descreve a duplicação como cópia imediata com nome "<nome> (cópia)". Confirmar qual vale ([ciclo-de-vida.md](../dominio/ciclo-de-vida.md)).
 - Cards de template e "Novo template" levam ao Formulário no `.dc.html`. O §6.8 diz que "Usar" cria hábitos a partir do template. Confirmar o que acontece com template de vários hábitos.
 - "Editar metas" na Alimentação leva ao Formulário, mas o Formulário não tem campos de metas de macronutrientes. Confirmar o destino real.
 - Treino tem ⋮ no cabeçalho no `.dc.html`, e o §4 só lista Hábitos e Detalhe. Seguir o `.dc.html`, salvo decisão em contrário.
@@ -136,7 +135,7 @@ Voltar de uma tela empilhada devolve o usuário à tela de onde ele veio (aba ou
 | Registro rápido › Água | Fecha o sheet e abre Hidratação sobre a aba de origem |
 | `Usar template` no sheet Novo hábito | Fecha o sheet e vai à aba Hábitos (limpa a pilha) |
 | Dia completo fora do Dashboard | `show-day-complete` empilha em qualquer origem; quem decide o gatilho e "uma vez por dia" é o Rust (S1). Voltar volta à tela de baixo. `Voltar ao início` e ✕ vão ao Dashboard (limpam a pilha); `Ver resumo do dia` abre o Calendário em foco no dia de hoje (visão Dia) |
-| Duplicar (Detalhe, sheet de ações) | Abre o Formulário em modo duplicação (`open-form-duplicate`), como no `.dc.html`. A cópia imediata do §6.8 fica em aberto |
+| Duplicar (Detalhe, sheet de ações) | Cópia direta do §6.8 nos dois, sem Formulário: o sheet fecha e o Detalhe fica onde está ([D14](../decisoes.md#d14-duplicar-é-cópia-direta-provisório)) |
 | Card de template, `Novo template`, `Usar` | Abre o Formulário em modo template (`open-form-template(id)`, 0 = novo template), como no `.dc.html` |
 | `Editar metas` na Alimentação | Abre o Formulário em edição do hábito de Alimentação |
 | Excluir, Arquivar, Pausar, Salvar como template, Salvar o Formulário | Vão à aba Hábitos e limpam a pilha (destinos do `.dc.html`), mesmo quando a origem é o Dashboard ou Analytics |

@@ -6,7 +6,8 @@ use std::rc::Rc;
 
 use ritmo_app::testing::{checkbox, counter, test_env, water_habit};
 use ritmo_app::usecases::checkin::set_value;
-use ritmo_app::usecases::habits::{create_habit, delete_habit};
+use ritmo_app::usecases::habits::{create_habit, delete_habit, list_habits};
+use ritmo_domain::habit::HabitStatus;
 use ritmo_domain::ids::HabitId;
 use ritmo_ui::{BadgeTone, DayStatus, DetalheDoHabitoState, Nav, Screen, Ui};
 use slint::{ComponentHandle, Model};
@@ -196,6 +197,18 @@ fn detail_screen_shows_the_habit_and_follows_pause_and_archive() {
         "Pendente"
     );
 
+    // Duplicar copia direto, como o sheet de ações (DESIGN.md §6.8), e a tela fica no original.
+    state.invoke_duplicate();
+    assert_eq!(nav.get_screen(), Screen::HabitDetail);
+    assert_eq!(state.get_habit_id(), id_of(meditate));
+    assert_eq!(state.get_name(), "Meditar");
+    let names: Vec<String> = list_habits(ui.ctx().app.as_ref(), HabitStatus::Active)
+        .expect("lê")
+        .into_iter()
+        .map(|h| h.name)
+        .collect();
+    assert!(names.iter().any(|n| n == "Meditar (cópia)"), "{names:?}");
+
     // Hidratação não duplica (D4).
     nav.invoke_open_habit(id_of(water));
     assert_eq!(state.get_name(), "Hidratação");
@@ -203,7 +216,7 @@ fn detail_screen_shows_the_habit_and_follows_pause_and_archive() {
     assert_eq!(state.get_mechanism_badge(), "Contador · ml");
     assert_eq!(state.get_chart_title(), "Água por dia");
 
-    // Editar, Duplicar e Excluir só pedem ao Nav; o Navigator decide.
+    // Editar e Excluir só pedem ao Nav; o Navigator decide.
     nav.invoke_open_form_edit(id_of(water));
     assert_eq!(nav.get_screen(), Screen::HabitForm);
     nav.invoke_back();

@@ -273,13 +273,6 @@ fn the_create_sheet_and_the_form_create_and_edit_every_mechanism() {
     assert_eq!(templates.len(), 1);
     assert_eq!(templates[0].name, "Treino de perna");
 
-    // Duplicar abre uma criação com `(cópia)`; sair não grava nada.
-    nav.invoke_open_form_duplicate(i32::try_from(upper.id.0).expect("id"));
-    assert_eq!(form.get_name(), "Upper Body (cópia)");
-    assert_eq!(form.get_title(), "Duplicar hábito");
-    nav.invoke_back();
-    assert_eq!(active().len(), before);
-
     // Hábito inexistente: o formulário abre com aviso e não quebra.
     nav.invoke_open_form_edit(999);
     assert_eq!(nav.get_screen(), Screen::HabitForm);

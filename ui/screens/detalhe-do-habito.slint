@@ -101,6 +101,8 @@ export global DetalheDoHabitoState {
     in property <string> archive-label: "Arquivar";
     in property <bool> archive-enabled;
 
+    // Duplicar copia direto (mesmo caso de uso do sheet de ações) e a tela fica onde está.
+    callback duplicate();
     callback pause();
     callback archive();
 }
@@ -830,7 +832,7 @@ export component DetalheDoHabitoScreen inherits Rectangle {
                             icon: Icons.copy;
                             enabled: DetalheDoHabitoState.can-duplicate;
                             clicked => {
-                                Nav.open-form-duplicate(DetalheDoHabitoState.habit-id);
+                                DetalheDoHabitoState.duplicate();
                             }
                         }
                         ActionTile {

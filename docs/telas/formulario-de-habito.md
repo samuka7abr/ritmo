@@ -14,9 +14,8 @@ Fonte: [DESIGN.md §5.8, §6.1, §6.5, §6.8](../ritmo-design-handoff/DESIGN.md)
 |---|---|---|
 | Criar | cartão de tipo do [Sheet Novo hábito](sheet-novo-habito.md) | pré-preenchido pelo tipo (tabela abaixo) |
 | Editar | ✎ do [Detalhe](detalhe-do-habito.md), `Editar` do sheet de ações | valores do hábito |
-| Duplicar | `Duplicar` (ver Em aberto) | valores do hábito, nome `<nome> (cópia)`, sem registros ([ciclo-de-vida.md](../dominio/ciclo-de-vida.md)) |
 
-O `.dc.html` só desenha o modo criar. Título, subtítulo e texto do botão no modo editar não estão desenhados.
+`Duplicar` não abre o Formulário: é cópia direta ([D14](../decisoes.md#d14-duplicar-é-cópia-direta-provisório)). O `.dc.html` só desenha o modo criar. Título, subtítulo e texto do botão no modo editar não estão desenhados.
 
 ## Estrutura (de cima para baixo)
 
@@ -140,7 +139,7 @@ Todos os campos mapeiam para `habit`, `subtask`, `habit_dependency` e `reminder`
 
 - Tela: `ui/screens/formulario-de-habito.slint` e `crates/ritmo-ui/src/screens/formulario_de_habito.rs`. O Rust guarda o rascunho (uma sessão por thread de UI) e reescreve o `FormularioDeHabitoState` a cada intenção; os campos de texto têm ligação de mão dupla com o estado e são lidos ao agir.
 - Regras puras (pré-preenchimento por tipo, troca de mecanismo e de recorrência, leitura de `HH:MM`, `dd/mm/aaaa` e números, validação): `crates/ritmo-domain/src/habit_form.rs`, com teste unitário.
-- Casos de uso (rascunho, carregar, duplicar, template, candidatos de dependência, salvar, salvar template, destino dos cartões do sheet): `crates/ritmo-app/src/usecases/habit_form.rs`. Gravar passa por `habits::create_habit` / `update_habit`, que ainda validam ciclo de dependência, um hábito por tipo (D4) e metas de hidratação.
+- Casos de uso (rascunho, carregar, template, candidatos de dependência, salvar, salvar template, destino dos cartões do sheet): `crates/ritmo-app/src/usecases/habit_form.rs`. Gravar passa por `habits::create_habit` / `update_habit`, que ainda validam ciclo de dependência, um hábito por tipo (D4) e metas de hidratação.
 - Teste de ponta a ponta pelos callbacks: `crates/ritmo-ui/tests/habit_form.rs`.
 
 ## Divergências / Em aberto
@@ -160,7 +159,7 @@ Os pontos abaixo seguem o plano da onda 2 (P-F1 a P-F16). Todos estão **PROVIS�
 - **Erro.** **PROVISÓRIO (P-F10):** borda `missed` no campo e o texto em `missed` embaixo; todos os erros aparecem de uma vez, a tela rola até a seção do primeiro e uma linha `Corrija os campos destacados.` fica sempre à vista acima dos botões do rodapé (texto não desenhado). Um hábito por tipo (`Já existe um hábito de hidratação.` / `de alimentação.`) e erro de armazenamento aparecem nessa linha. Nada grava com erro.
 - **Mudar o mecanismo de um hábito com histórico.** **PROVISÓRIO (P-F12):** permitido; os registros ficam como estão. Fora do mecanismo de subtarefas, as subtarefas que já existem continuam gravadas (com os registros delas); as digitadas e abandonadas não viram configuração.
 - **Descartar alterações.** **PROVISÓRIO (P-F13):** ✕ e voltar do Android saem sem confirmar.
-- **Duplicar.** **PROVISÓRIO:** `Duplicar` abre o formulário (navegacao.md) como criação pré-preenchida: nome `<nome> (cópia)`, subtarefas novas, início hoje, sem lembretes nem dependências, sem registros. Template (`Usar` na tela Hábitos) abre a criação a partir do primeiro hábito do snapshot, e `Novo template` abre um formulário em branco; a tela Hábitos pode decidir outro caminho.
+- **Template.** **PROVISÓRIO:** template (`Usar` na tela Hábitos) abre a criação a partir do primeiro hábito do snapshot, e `Novo template` abre um formulário em branco; a tela Hábitos pode decidir outro caminho.
 - **`Salvar template`.** **PROVISÓRIO (P-F14):** exige formulário válido, grava só o template (nome = nome do hábito, descrição = a do hábito; snapshot da configuração e das subtarefas) e volta para Hábitos. Não cria o hábito e não olha D4 (o tipo só é checado ao usar o template).
 - **Mapeamento dos 6 ícones.** **PROVISÓRIO (P-F16):** `habit.icon` guarda o nome do arquivo sem `.svg`. Halter = `cat-workout`, Chama = `flame`, Coração = `heart`, Alvo = `cat-generic`, Raio = `zap`, Cronômetro = `timer`. `heart`, `zap` e `timer` são arquivos novos em `assets/icons` (traços do `HabitForm.dc.html`) e entram no `Icons` do Slint. Ícone e cor iniciais de um tipo seguem o seed (`cat-<tipo>` e a cor da categoria); se o ícone do hábito não é um dos seis (ex.: `cat-sleep`), nenhum fica selecionado e o ícone grande mostra o do hábito.
 - **Cores.** **PROVISÓRIO:** os índices seguem `habit-color-picker` (`Rosa` = 6), gravados em `habit.color_index`. O círculo selecionado ganha anel e check, para não depender só da cor.

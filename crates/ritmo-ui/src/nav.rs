@@ -43,8 +43,6 @@ pub enum FormMode {
     Create(String),
     /// Editar o hábito.
     Edit(HabitId),
-    /// PROVISÓRIO: duplicar abre o Formulário (como no .dc.html; "Em aberto").
-    Duplicate(HabitId),
     /// PROVISÓRIO: a partir de um template (`None` = novo template). "Em aberto".
     Template(Option<TemplateId>),
 }
@@ -401,10 +399,6 @@ pub fn bind(ctx: &UiCtx) {
     });
     let c = ctx.clone();
     nav.on_open_form_edit(move |id| c.navigate(|n| n.open_form(FormMode::Edit(habit_id(id)))));
-    let c = ctx.clone();
-    nav.on_open_form_duplicate(move |id| {
-        c.navigate(|n| n.open_form(FormMode::Duplicate(habit_id(id))));
-    });
     let c = ctx.clone();
     nav.on_open_form_template(move |id| {
         c.navigate(|n| n.open_form(FormMode::Template(template_id(id))));

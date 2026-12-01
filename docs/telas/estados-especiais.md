@@ -172,12 +172,12 @@ Ainda em aberto (do Dashboard e da navegação, não desta tela):
 
 Sheet de ações:
 
-- **`Duplicar`** abre o Formulário no `.dc.html`. O §6.8 descreve cópia direta.
+- **`Duplicar`** abre o Formulário no `.dc.html`. O §6.8 descreve cópia direta, e vale o §6.8 (precedência do DESIGN.md sobre o `.dc.html`): o sheet e o [Detalhe](detalhe-do-habito.md) fazem a mesma cópia direta ([D14](../decisoes.md#d14-duplicar-é-cópia-direta-provisório)).
 - **`Salvar como template`** não pede nome nem confirma. O `.dc.html` leva a Hábitos.
 - **Hábito pausado ou arquivado.** `Pausar` e `Arquivar` viram `Retomar` e `Restaurar`? `Concluir hoje` e `Pular hoje` valem para hábito não programado hoje, pausado ou arquivado? Não desenhado.
 - **Feedback.** Há snackbar após `Concluir hoje`, `Pular hoje`, `Pausar` ou `Arquivar` (com `Desfazer`)? Não desenhado.
 - **Toque no scrim.** Fecha o sheet? Ver [navegacao.md](navegacao.md).
-- **PROVISÓRIO (sessão C): P3, Duplicar.** Cópia direta, sem Formulário: configuração e subtarefas (nome, detalhe, posição), sem lembretes, dependências nem registros; ativo, `start_date` = hoje, no fim da lista, nome `<nome> (cópia)`. Indisponível para água e alimentação (D4).
+- **PROVISÓRIO (sessão C): P3, Duplicar.** Cópia direta, sem Formulário: configuração e subtarefas (nome, detalhe, posição), sem lembretes, dependências nem registros; ativo, `start_date` = hoje, no fim da lista, nome `<nome> (cópia)`. Indisponível para água e alimentação (D4). O sheet fecha, sem snackbar; o `Duplicar` do Detalhe usa o mesmo caso de uso (`habits::duplicate_habit`).
 - **PROVISÓRIO (sessão C): P18, Salvar como template e feedback.** Grava o snapshot com o nome do hábito, sem pedir nome. Nenhuma ação do sheet mostra snackbar. Tocar no scrim fecha o sheet.
 - **PROVISÓRIO (sessão C): P17, hábito pausado ou arquivado.** Pausado: `Retomar` e `Arquivar`. Arquivado: `Restaurar`. `Concluir hoje` e `Pular hoje` só valem se o hábito é programado hoje (`is_scheduled`): ficam desligados em pausado, arquivado, antes do início, depois do fim e em dia fora da recorrência. Os subtítulos de `Retomar` (`Volta ao dia a partir de hoje`) e `Restaurar` (`Volta para a lista de ativos`) não estão no desenho.
 - **PROVISÓRIO (sessão C): P2, arquivar um pausado.** Vale direto, sem retomar antes. Ver [ciclo-de-vida.md](../dominio/ciclo-de-vida.md).
