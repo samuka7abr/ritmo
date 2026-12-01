@@ -19,9 +19,10 @@ import java.util.concurrent.CountDownLatch
  *
  * **Não chame da thread da UI do Rust** (a do `android_main`): o `android-activity` faz a thread Java
  * principal esperar, em `onPause`/`onStop`, a thread do app confirmar o novo estado; se essa thread
- * estiver parada aqui, a principal nunca entrega o resultado. Impasse. Por isso `AndroidPlatform` hoje
- * recusa o seletor na thread da UI (`BLOCKING_PICKER_ON_UI_THREAD`). Para funcionar, a exportação e a
- * importação precisam rodar fora dessa thread, ou o seletor virar assíncrono. Ver android.md.
+ * estiver parada aqui, a principal nunca entrega o resultado. Impasse. Por isso o Rust chama o seletor
+ * numa thread própria (`Platform::background_picker`, `ritmo-seletor`) e devolve a resposta à UI por
+ * `slint::invoke_from_event_loop`; se algo ainda o chamar na thread da UI, `AndroidPlatform` recusa
+ * (`BLOCKING_PICKER_ON_UI_THREAD`). Ver android.md, "O seletor roda fora da thread da UI".
  */
 object Picker {
     private const val REQUEST_SAVE = 0x5201
