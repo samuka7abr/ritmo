@@ -138,6 +138,8 @@ export component DayCell inherits Rectangle {
 // Botão inline da linha de hábito (+250 ml). Visual 36 de altura, toque com 44.
 component QuickAddButton inherits Rectangle {
     in property <string> text;
+    // Rótulo de acessibilidade ("Adicionar 250 ml de água"); vazio = o próprio texto.
+    in property <string> a11y-label;
     callback clicked();
 
     height: Theme.chip-height;
@@ -148,7 +150,7 @@ component QuickAddButton inherits Rectangle {
     border-color: Theme.line;
     opacity: touch.pressed ? Theme.opacity-pressed : 1;
     accessible-role: button;
-    accessible-label: root.text;
+    accessible-label: root.a11y-label != "" ? root.a11y-label : root.text;
     accessible-action-default => {
         root.clicked();
     }
@@ -189,6 +191,10 @@ export component HabitRow inherits Rectangle {
     in property <bool> locked: false;
     in property <bool> show-quick-add: false;
     in property <string> quick-add-label;
+    // Rótulos de acessibilidade do botão inline e do check ("Concluir <hábito>" /
+    // "Desmarcar <hábito>"); vazios = comportamento anterior.
+    in property <string> quick-add-a11y-label;
+    in property <string> check-label;
     callback opened();
     // Valor pedido para a conclusão (o inverso de `done`).
     callback toggled(bool);
@@ -245,6 +251,7 @@ export component HabitRow inherits Rectangle {
             alignment: center;
             QuickAddButton {
                 text: root.quick-add-label;
+                a11y-label: root.quick-add-a11y-label;
                 clicked => {
                     root.quick-add();
                 }
@@ -255,6 +262,7 @@ export component HabitRow inherits Rectangle {
             CheckCircle {
                 checked: root.done;
                 locked: root.locked;
+                accessible-label: root.check-label;
                 toggled(value) => {
                     root.toggled(value);
                 }

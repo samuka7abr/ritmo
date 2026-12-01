@@ -1,42 +1,367 @@
 // Ritmo · Dashboard (Início). Aba. Spec: docs/telas/dashboard.md.
-// PLACEHOLDER (onda 1.5): esqueleto com a lista de hábitos de hoje vinda do Rust e os
-// botões de navegação da tabela de navegacao.md. O conteúdo real é da sessão S1.
+//
+// O .slint só exibe: percentuais, textos, estados e modelos chegam calculados do Rust
+// (crates/ritmo-ui/src/screens/dashboard.rs). As interações são callbacks de intenção do
+// `DashboardState` e do `Nav`; depois de cada ação o Rust recalcula e preenche tudo de novo.
 
 import { Theme } from "../theme.slint";
 import { Icons } from "../icons.slint";
-import { Category, Tab, HeaderLeading } from "../types.slint";
-import { Label, Card, HeroCard, HabitRow, SecondaryButton, TextButton, IconButton, ScreenHeader } from "../components.slint";
+import { Category, Tab, RingSize, HeatCell, QuickAmount } from "../types.slint";
+import { Label, Icon, Card, HeroCard, MetricTile, HabitRow, ProgressRing, ProgressBar, Heatmap, DashedBorder, TextButton, IconButton, ScreenHeader } from "../components.slint";
 import { Nav } from "../nav.slint";
 
-// Linha de hábito de hoje. `kind` decide o destino do toque (treino, alimentação,
-// hidratação ou detalhe); `category` decide cor e ícone.
+// Linha de "Hábitos de hoje". `kind` decide o destino do toque (treino, alimentação,
+// hidratação ou detalhe); `category` decide cor e ícone (`icon` é o nome do arquivo em
+// assets/icons). `quick-add-ml` > 0 mostra o botão inline (`+250 ml`).
 export struct DashboardHabit {
     id: int,
     name: string,
     subtitle: string,
     kind: Category,
     category: Category,
+    icon: string,
     progress: float,
     done: bool,
     locked: bool,
+    quick-add-ml: int,
+    quick-add-label: string,
+}
+
+// Um dos 7 dias da faixa do topo e da Taxa semanal. `fraction` é a % do dia de 0 a 1.
+// `neutral` = nenhum hábito programado (anel tracejado, `percent-label` vazio de %: "—").
+export struct DashboardDay {
+    iso: string,
+    initial: string,
+    number: string,
+    percent-label: string,
+    fraction: float,
+    neutral: bool,
+    today: bool,
+    description: string,
+}
+
+// Um macronutriente do card Nutrição. `key`: protein, carbs ou fat (decide a cor).
+export struct DashboardMacro {
+    key: string,
+    letter: string,
+    fraction: float,
+    label: string,
 }
 
 export global DashboardState {
-    // Data por extenso e saudação por período (format.rs).
+    // Cabeçalho: data por extenso e saudação por período.
     in property <string> date-label;
     in property <string> greeting;
-    // Resumo do dia, calculado pelo Rust.
+
+    // Resumo do dia. Sem hábito programado hoje (dia neutro) `has-percent` é false.
+    in property <bool> has-percent: false;
     in property <int> percent;
     in property <int> done-count;
+    in property <int> pending-count;
     in property <int> total-count;
+    in property <string> streak-value;
+    in property <string> streak-unit;
+    in property <string> record-value;
+    in property <string> record-unit;
+    in property <string> week-value;
+
+    // Faixa dos últimos 7 dias, hoje por último.
+    in property <[DashboardDay]> week;
+
     in-out property <[DashboardHabit]> habits;
-    // Sem hábitos: o AppWindow mostra o Vazio no lugar deste Dashboard.
+
+    // Cards (só existem com o hábito de água ou de alimentação ativo).
+    in property <bool> has-water: false;
+    in property <string> water-value;
+    in property <string> water-caption;
+    in property <float> water-fraction;
+    in property <[QuickAmount]> water-amounts;
+    in property <bool> has-nutrition: false;
+    in property <string> kcal-value;
+    in property <string> kcal-caption;
+    in property <[DashboardMacro]> macros;
+
+    // Heatmap de 16 semanas: índice = coluna (semana) × 7 + linha (dom a sáb).
+    in property <[HeatCell]> heatmap;
+    in property <string> goals-met-label;
+
+    // Taxa semanal: a linha da variação some quando vazia.
+    in property <string> week-variation;
+    in property <bool> week-variation-positive: false;
+
+    // Sem hábitos: o AppWindow mostra o Vazio no lugar deste Dashboard (estado especial,
+    // de outra sessão; o Dashboard em si renderiza normalmente com zero hábitos).
     in-out property <bool> empty: false;
 
-    // Valor pedido para a conclusão do hábito.
-    callback toggle-habit(int, bool);
-    // PLACEHOLDER (debug): mostra o estado vazio.
-    callback preview-empty();
+    // Toque no check da linha. Devolve true quando a ação concluiu o último hábito
+    // pendente e o "Dia completo" deve abrir (o Rust decide, uma vez por dia).
+    callback toggle-habit(int) -> bool;
+    // Soma água (ml) em hoje. Devolve true como `toggle-habit`.
+    callback add-water(int) -> bool;
+}
+
+// Dia da faixa de 7 dias: letra, anel de 40 com a % do dia e o número do dia. Hoje é um
+// círculo accent cheio; dia neutro, anel tracejado sem arco. Alvo 44 de largura.
+component WeekDayItem inherits Rectangle {
+    in property <DashboardDay> day;
+    callback clicked();
+
+    width: Theme.touch-min;
+    accessible-role: button;
+    accessible-label: root.day.description;
+    accessible-action-default => {
+        root.clicked();
+    }
+
+    TouchArea {
+        clicked => {
+            root.clicked();
+        }
+    }
+    VerticalLayout {
+        alignment: start;
+        spacing: Theme.space-xs;
+        Label {
+            text: root.day.initial;
+            text-style: Theme.type-micro;
+            color: root.day.today ? Theme.accent : Theme.text-muted;
+            horizontal-alignment: center;
+        }
+        HorizontalLayout {
+            alignment: center;
+            if root.day.today: Rectangle {
+                width: Theme.ring-small;
+                height: Theme.ring-small;
+                border-radius: self.width / 2;
+                background: Theme.accent;
+                Label {
+                    text: root.day.number;
+                    text-style: Theme.type-control;
+                    color: Theme.on-accent;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+            }
+            if !root.day.today && !root.day.neutral: ProgressRing {
+                ring-size: RingSize.small;
+                value: root.day.fraction;
+                Label {
+                    text: root.day.number;
+                    text-style: Theme.type-control;
+                    horizontal-alignment: center;
+                }
+            }
+            if !root.day.today && root.day.neutral: Rectangle {
+                width: Theme.ring-small;
+                height: Theme.ring-small;
+                DashedBorder {
+                    width: parent.width;
+                    height: parent.height;
+                    radius: parent.width / 2;
+                    tint: Theme.line;
+                }
+                Label {
+                    text: root.day.number;
+                    text-style: Theme.type-control;
+                    color: Theme.text-muted;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+            }
+        }
+    }
+}
+
+// Cabeçalho tocável dos cards Água e Nutrição: ícone da categoria, título e seta.
+component CardHeader inherits Rectangle {
+    in property <string> title;
+    in property <image> icon;
+    in property <color> tint;
+    callback clicked();
+
+    min-height: Theme.touch-min;
+    accessible-role: button;
+    accessible-label: root.title;
+    accessible-action-default => {
+        root.clicked();
+    }
+
+    TouchArea {
+        clicked => {
+            root.clicked();
+        }
+    }
+    HorizontalLayout {
+        spacing: Theme.space-s;
+        VerticalLayout {
+            alignment: center;
+            Icon {
+                source: root.icon;
+                tint: root.tint;
+                size: Theme.tile-icon;
+            }
+        }
+        Label {
+            horizontal-stretch: 1;
+            text: root.title;
+            text-style: Theme.type-control;
+            vertical-alignment: center;
+        }
+        VerticalLayout {
+            alignment: center;
+            Icon {
+                source: Icons.chevron-right;
+                tint: Theme.text-muted;
+                size: Theme.icon-s;
+            }
+        }
+    }
+}
+
+// Botão `+250` / `+500` do card Água: fundo e texto na cor da hidratação (D12). Visual de
+// 36 de altura, área de toque de 44.
+component WaterAddButton inherits Rectangle {
+    in property <string> text;
+    in property <string> a11y-label;
+    callback clicked();
+
+    height: Theme.chip-height;
+    border-radius: Theme.radius-item;
+    background: Theme.category-soft(Category.water);
+    opacity: touch.pressed ? Theme.opacity-pressed : 1;
+    accessible-role: button;
+    accessible-label: root.a11y-label;
+    accessible-action-default => {
+        root.clicked();
+    }
+
+    touch := TouchArea {
+        width: max(parent.width, Theme.touch-min);
+        height: max(parent.height, Theme.touch-min);
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        clicked => {
+            root.clicked();
+        }
+    }
+    Label {
+        text: root.text;
+        text-style: Theme.type-action;
+        color: Theme.category-color(Category.water);
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+}
+
+// Card Água: valor em litros, meta e restante, barra e dois botões de adição rápida.
+component WaterCard inherits Card {
+    content-spacing: Theme.space-m;
+
+    CardHeader {
+        title: "Água";
+        icon: Icons.cat-water;
+        tint: Theme.category-color(Category.water);
+        clicked => {
+            Nav.open-hydration();
+        }
+    }
+    VerticalLayout {
+        spacing: Theme.space-xxs;
+        Label {
+            text: DashboardState.water-value;
+            text-style: Theme.type-stat;
+        }
+        Label {
+            text: DashboardState.water-caption;
+            text-style: Theme.type-caption;
+            color: Theme.text-muted;
+            overflow: elide;
+        }
+    }
+    ProgressBar {
+        thickness: Theme.bar-height-thick;
+        value: DashboardState.water-fraction;
+        tint: Theme.category-color(Category.water);
+    }
+    HorizontalLayout {
+        spacing: Theme.space-s;
+        for amount in DashboardState.water-amounts: WaterAddButton {
+            horizontal-stretch: 1;
+            min-width: 0px;
+            preferred-width: 0px;
+            text: amount.label;
+            a11y-label: "Adicionar \{amount.ml} ml de água";
+            clicked => {
+                if (DashboardState.add-water(amount.ml)) {
+                    Nav.show-day-complete();
+                }
+            }
+        }
+    }
+}
+
+// Card Nutrição: kcal do dia, meta e uma barra por macro informado (P, C, G).
+component NutritionCard inherits Card {
+    // Coluna do valor `98/160g`, igual em todas as linhas para as barras alinharem.
+    property <length> value-column: Theme.touch-min + Theme.space-m;
+    property <length> letter-column: Theme.space-l;
+    content-spacing: Theme.space-m;
+
+    CardHeader {
+        title: "Nutrição";
+        icon: Icons.cat-food;
+        tint: Theme.category-color(Category.food);
+        clicked => {
+            Nav.open-nutrition();
+        }
+    }
+    VerticalLayout {
+        spacing: Theme.space-xxs;
+        Label {
+            text: DashboardState.kcal-value;
+            text-style: Theme.type-stat;
+        }
+        Label {
+            text: DashboardState.kcal-caption;
+            text-style: Theme.type-caption;
+            color: Theme.text-muted;
+            overflow: elide;
+        }
+    }
+    VerticalLayout {
+        spacing: Theme.space-s;
+        for macro in DashboardState.macros: HorizontalLayout {
+            spacing: Theme.space-s;
+            Label {
+                width: root.letter-column;
+                text: macro.letter;
+                text-style: Theme.type-micro;
+                font-weight: Theme.weight-bold;
+                color: Theme.text-muted;
+                vertical-alignment: center;
+            }
+            VerticalLayout {
+                horizontal-stretch: 1;
+                alignment: center;
+                ProgressBar {
+                    thickness: Theme.bar-height-thin;
+                    value: macro.fraction;
+                    tint: macro.key == "protein" ? Theme.macro-protein
+                        : macro.key == "carbs" ? Theme.macro-carbs
+                        : Theme.macro-fat;
+                }
+            }
+            Label {
+                width: root.value-column;
+                text: macro.label;
+                text-style: Theme.type-micro;
+                font-weight: Theme.weight-regular;
+                color: Theme.text-muted;
+                horizontal-alignment: right;
+                vertical-alignment: center;
+            }
+        }
+    }
 }
 
 export component DashboardScreen inherits Rectangle {
@@ -45,8 +370,8 @@ export component DashboardScreen inherits Rectangle {
     VerticalLayout {
         padding-left: Theme.page-x;
         padding-right: Theme.page-x;
-        padding-top: Theme.space-xl;
-        spacing: Theme.space-l;
+        padding-top: Theme.space-xxl;
+        spacing: Theme.space-xl;
 
         ScreenHeader {
             overline: DashboardState.date-label;
@@ -64,27 +389,154 @@ export component DashboardScreen inherits Rectangle {
             VerticalLayout {
                 padding-bottom: Theme.space-xxl;
                 alignment: start;
-                spacing: Theme.space-section;
+                spacing: Theme.space-xxl;
 
-                HeroCard {
-                    Label {
-                        text: "HOJE";
-                        text-style: Theme.type-label-caps;
-                        color: Theme.text-muted;
-                    }
-                    Label {
-                        text: "\{DashboardState.done-count} de \{DashboardState.total-count} hábitos · \{DashboardState.percent}%";
-                        text-style: Theme.type-section;
-                    }
-                    SecondaryButton {
-                        text: "Últimos 7 dias · abrir Calendário";
+                // Faixa dos últimos 7 dias: toque abre o Calendário no dia tocado.
+                HorizontalLayout {
+                    alignment: space-between;
+                    for day in DashboardState.week: WeekDayItem {
+                        day: day;
                         clicked => {
-                            Nav.open-calendar-day("");
+                            Nav.open-calendar-day(day.iso);
                         }
                     }
                 }
 
+                // Resumo do dia.
+                HeroCard {
+                    content-padding: Theme.space-xl;
+                    content-spacing: Theme.space-l;
+
+                    HorizontalLayout {
+                        spacing: Theme.space-xl;
+                        ProgressRing {
+                            ring-size: RingSize.large;
+                            value: DashboardState.percent / 100;
+                            accessible-label: DashboardState.has-percent ? "\{DashboardState.percent}% dos hábitos de hoje concluídos" : "Nenhum hábito programado para hoje";
+                            VerticalLayout {
+                                alignment: center;
+                                Label {
+                                    text: DashboardState.has-percent ? "\{DashboardState.percent}%" : "—";
+                                    text-style: Theme.type-display-l;
+                                    horizontal-alignment: center;
+                                }
+                                if DashboardState.has-percent: Label {
+                                    text: "concluído";
+                                    text-style: Theme.type-micro;
+                                    color: Theme.text-muted;
+                                    horizontal-alignment: center;
+                                }
+                            }
+                        }
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            alignment: center;
+                            spacing: Theme.space-m;
+                            VerticalLayout {
+                                spacing: Theme.space-xxs;
+                                Label {
+                                    text: "HOJE";
+                                    text-style: Theme.type-label-caps;
+                                    color: Theme.text-muted;
+                                }
+                                Label {
+                                    text: "\{DashboardState.done-count} de \{DashboardState.total-count} hábitos";
+                                    text-style: Theme.type-section;
+                                    overflow: elide;
+                                }
+                            }
+                            VerticalLayout {
+                                spacing: Theme.space-s;
+                                HorizontalLayout {
+                                    spacing: Theme.space-s;
+                                    VerticalLayout {
+                                        alignment: center;
+                                        Rectangle {
+                                            width: Theme.dot;
+                                            height: Theme.dot;
+                                            border-radius: self.width / 2;
+                                            background: Theme.accent;
+                                        }
+                                    }
+                                    Label {
+                                        horizontal-stretch: 1;
+                                        text: "Concluídos";
+                                        text-style: Theme.type-control;
+                                        font-weight: Theme.weight-regular;
+                                    }
+                                    Label {
+                                        text: "\{DashboardState.done-count}";
+                                        text-style: Theme.type-control;
+                                        font-weight: Theme.weight-bold;
+                                    }
+                                }
+                                HorizontalLayout {
+                                    spacing: Theme.space-s;
+                                    VerticalLayout {
+                                        alignment: center;
+                                        Rectangle {
+                                            width: Theme.dot;
+                                            height: Theme.dot;
+                                            border-radius: self.width / 2;
+                                            border-width: Theme.border-strong;
+                                            border-color: Theme.text-muted;
+                                        }
+                                    }
+                                    Label {
+                                        horizontal-stretch: 1;
+                                        text: "Pendentes";
+                                        text-style: Theme.type-control;
+                                        font-weight: Theme.weight-regular;
+                                    }
+                                    Label {
+                                        text: "\{DashboardState.pending-count}";
+                                        text-style: Theme.type-control;
+                                        font-weight: Theme.weight-bold;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    HorizontalLayout {
+                        spacing: Theme.space-s;
+                        MetricTile {
+                            horizontal-stretch: 1;
+                            min-width: 0px;
+                            preferred-width: 0px;
+                            wrap-label: true;
+                            label: "Sequência atual";
+                            value: DashboardState.streak-value;
+                            unit: DashboardState.streak-unit;
+                            icon: Icons.flame;
+                            icon-tint: Theme.category-color(Category.workout);
+                        }
+                        MetricTile {
+                            horizontal-stretch: 1;
+                            min-width: 0px;
+                            preferred-width: 0px;
+                            wrap-label: true;
+                            label: "Recorde";
+                            value: DashboardState.record-value;
+                            unit: DashboardState.record-unit;
+                            icon: Icons.trophy;
+                            icon-tint: Theme.category-color(Category.food);
+                        }
+                        MetricTile {
+                            horizontal-stretch: 1;
+                            min-width: 0px;
+                            preferred-width: 0px;
+                            wrap-label: true;
+                            label: "Últimos 7 dias";
+                            value: DashboardState.week-value;
+                            icon: Icons.analytics;
+                            icon-tint: Theme.accent;
+                        }
+                    }
+                }
+
+                // Hábitos de hoje.
                 VerticalLayout {
+                    padding-top: Theme.space-xs;
                     spacing: Theme.space-m;
                     HorizontalLayout {
                         Label {
@@ -100,64 +552,211 @@ export component DashboardScreen inherits Rectangle {
                             }
                         }
                     }
-                    for habit in DashboardState.habits: HabitRow {
-                        name: habit.name;
-                        subtitle: habit.subtitle;
-                        category: habit.category;
-                        progress: habit.progress;
-                        done: habit.done;
-                        locked: habit.locked;
-                        opened => {
-                            if (habit.kind == Category.workout) {
-                                Nav.open-workout(habit.id);
-                            } else if (habit.kind == Category.food) {
-                                Nav.open-nutrition();
-                            } else if (habit.kind == Category.water) {
-                                Nav.open-hydration();
-                            } else {
-                                Nav.open-habit(habit.id);
+                    VerticalLayout {
+                        spacing: Theme.space-s;
+                        for habit in DashboardState.habits: HabitRow {
+                            name: habit.name;
+                            subtitle: habit.subtitle;
+                            category: habit.category;
+                            icon: Icons.by-name(habit.icon);
+                            progress: habit.progress;
+                            done: habit.done;
+                            locked: habit.locked;
+                            show-quick-add: habit.quick-add-ml > 0;
+                            quick-add-label: habit.quick-add-label;
+                            quick-add-a11y-label: "Adicionar \{habit.quick-add-ml} ml de água";
+                            check-label: (habit.done ? "Desmarcar " : "Concluir ") + habit.name;
+                            opened => {
+                                if (habit.kind == Category.workout) {
+                                    Nav.open-workout(habit.id);
+                                } else if (habit.kind == Category.food) {
+                                    Nav.open-nutrition();
+                                } else if (habit.kind == Category.water) {
+                                    Nav.open-hydration();
+                                } else {
+                                    Nav.open-habit(habit.id);
+                                }
+                            }
+                            toggled => {
+                                if (DashboardState.toggle-habit(habit.id)) {
+                                    Nav.show-day-complete();
+                                }
+                            }
+                            quick-add => {
+                                if (DashboardState.add-water(habit.quick-add-ml)) {
+                                    Nav.show-day-complete();
+                                }
                             }
                         }
-                        toggled(value) => {
-                            DashboardState.toggle-habit(habit.id, value);
-                        }
                     }
                 }
 
-                HorizontalLayout {
+                // Água e Nutrição lado a lado. Se só um existe, a outra coluna fica vazia.
+                if DashboardState.has-water || DashboardState.has-nutrition: HorizontalLayout {
                     spacing: Theme.space-s;
-                    SecondaryButton {
-                        text: "Água";
-                        clicked => {
-                            Nav.open-hydration();
+                    if DashboardState.has-water: WaterCard {
+                        horizontal-stretch: 1;
+                        min-width: 0px;
+                        preferred-width: 0px;
+                    }
+                    if !DashboardState.has-water: Rectangle {
+                        horizontal-stretch: 1;
+                        min-width: 0px;
+                        preferred-width: 0px;
+                    }
+                    if DashboardState.has-nutrition: NutritionCard {
+                        horizontal-stretch: 1;
+                        min-width: 0px;
+                        preferred-width: 0px;
+                    }
+                    if !DashboardState.has-nutrition: Rectangle {
+                        horizontal-stretch: 1;
+                        min-width: 0px;
+                        preferred-width: 0px;
+                    }
+                }
+
+                // Consistência: heatmap das últimas 16 semanas.
+                Card {
+                    content-spacing: Theme.space-m;
+                    HorizontalLayout {
+                        Label {
+                            horizontal-stretch: 1;
+                            text: "Consistência";
+                            text-style: Theme.type-card-title;
+                        }
+                        Label {
+                            text: "Últimas 16 semanas";
+                            text-style: Theme.type-caption;
+                            color: Theme.text-muted;
                         }
                     }
-                    SecondaryButton {
-                        text: "Nutrição";
-                        clicked => {
-                            Nav.open-nutrition();
+                    HorizontalLayout {
+                        spacing: Theme.space-s;
+                        // Rótulos de linha só em seg, qua e sex.
+                        VerticalLayout {
+                            spacing: Theme.heatmap-gap;
+                            for row in 7: Rectangle {
+                                width: Theme.heatmap-cell;
+                                height: Theme.heatmap-cell;
+                                Label {
+                                    text: row == 1 ? "S" : row == 3 ? "Q" : row == 5 ? "S" : "";
+                                    text-style: Theme.type-micro;
+                                    color: Theme.text-muted;
+                                    horizontal-alignment: center;
+                                    vertical-alignment: center;
+                                }
+                            }
+                        }
+                        Heatmap {
+                            cells: DashboardState.heatmap;
+                            accessible-label: "Mapa de calor de consistência das últimas 16 semanas, " + DashboardState.goals-met-label + " dos dias com metas cumpridas";
+                        }
+                        Rectangle {
+                            horizontal-stretch: 1;
+                        }
+                    }
+                    HorizontalLayout {
+                        spacing: Theme.space-s;
+                        HorizontalLayout {
+                            horizontal-stretch: 1;
+                            spacing: Theme.space-xs;
+                            alignment: start;
+                            Label {
+                                text: DashboardState.goals-met-label;
+                                text-style: Theme.type-caption;
+                                font-weight: Theme.weight-bold;
+                            }
+                            Label {
+                                text: "dos dias com metas cumpridas";
+                                text-style: Theme.type-caption;
+                                color: Theme.text-muted;
+                                wrap: word-wrap;
+                            }
+                        }
+                        HorizontalLayout {
+                            spacing: Theme.heatmap-gap;
+                            Label {
+                                text: "Menos";
+                                text-style: Theme.type-micro;
+                                font-weight: Theme.weight-regular;
+                                color: Theme.text-muted;
+                                vertical-alignment: center;
+                            }
+                            for level in 5: VerticalLayout {
+                                alignment: center;
+                                Rectangle {
+                                    width: Theme.heatmap-cell-compact;
+                                    height: Theme.heatmap-cell-compact;
+                                    border-radius: Theme.heatmap-radius-compact;
+                                    background: Theme.heat-color(level);
+                                }
+                            }
+                            Label {
+                                text: "Mais";
+                                text-style: Theme.type-micro;
+                                font-weight: Theme.weight-regular;
+                                color: Theme.text-muted;
+                                vertical-alignment: center;
+                            }
                         }
                     }
                 }
 
-                // PLACEHOLDER (debug): atalhos para chegar nas telas que o Dashboard abre
-                // por regra de negócio. Remover quando a sessão S1 ligar o caso de uso.
+                // Taxa semanal: 7 barras dos últimos 7 dias; a de hoje é tracejada (em andamento).
                 Card {
-                    Label {
-                        text: "PLACEHOLDER · ATALHOS";
-                        text-style: Theme.type-label-caps;
-                        color: Theme.text-muted;
-                    }
-                    SecondaryButton {
-                        text: "Concluir o último hábito (Dia completo)";
-                        clicked => {
-                            Nav.show-day-complete();
+                    content-spacing: Theme.space-m;
+                    HorizontalLayout {
+                        Label {
+                            horizontal-stretch: 1;
+                            text: "Taxa semanal";
+                            text-style: Theme.type-card-title;
+                        }
+                        if DashboardState.week-variation != "": Label {
+                            text: DashboardState.week-variation;
+                            text-style: Theme.type-caption;
+                            font-weight: Theme.weight-semibold;
+                            color: DashboardState.week-variation-positive ? Theme.accent : Theme.text-muted;
                         }
                     }
-                    SecondaryButton {
-                        text: "Ver estado vazio";
-                        clicked => {
-                            DashboardState.preview-empty();
+                    HorizontalLayout {
+                        height: Theme.chart-height;
+                        spacing: Theme.space-m;
+                        for day in DashboardState.week: VerticalLayout {
+                            horizontal-stretch: 1;
+                            min-width: 0px;
+                            preferred-width: 0px;
+                            alignment: end;
+                            spacing: Theme.space-xs;
+                            Label {
+                                text: day.percent-label;
+                                text-style: Theme.type-micro;
+                                color: Theme.text-muted;
+                                horizontal-alignment: center;
+                            }
+                            Rectangle {
+                                height: day.neutral ? Theme.bar-height-thick : max(Theme.bar-height-thick, Theme.chart-bar-max * day.fraction);
+                                border-radius: min(Theme.radius-chip, self.height / 2);
+                                background: (day.today || day.neutral) ? transparent : (day.fraction >= 1 ? Theme.accent : Theme.heat-color(3));
+                                if day.today || day.neutral: DashedBorder {
+                                    width: parent.width;
+                                    height: parent.height;
+                                    radius: parent.border-radius;
+                                    tint: day.today ? Theme.accent : Theme.line;
+                                }
+                            }
+                        }
+                    }
+                    HorizontalLayout {
+                        spacing: Theme.space-m;
+                        for day in DashboardState.week: Label {
+                            horizontal-stretch: 1;
+                            min-width: 0px;
+                            preferred-width: 0px;
+                            text: day.initial;
+                            text-style: Theme.type-micro;
+                            color: day.today ? Theme.accent : Theme.text-muted;
+                            horizontal-alignment: center;
                         }
                     }
                 }
