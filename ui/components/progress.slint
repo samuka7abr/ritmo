@@ -121,7 +121,8 @@ export component Heatmap inherits Rectangle {
         height: root.cell;
         border-radius: root.cell-radius;
         background: item.kind == HeatKind.level ? Theme.heat-color(item.level) : transparent;
-        border-width: item.today ? Theme.border-thin : 0px;
+        // Hoje: contorno de 2 px no dashboard (§5.1); 1 px no heatmap compacto (anual).
+        border-width: item.today ? (root.compact ? Theme.border-thin : Theme.border-strong) : 0px;
         border-color: Theme.text;
         if item.kind != HeatKind.level: DashedBorder {
             width: parent.width;
