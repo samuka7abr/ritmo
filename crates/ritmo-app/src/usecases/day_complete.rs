@@ -110,7 +110,8 @@ pub struct DayCompleteView {
     pub workout: Option<WorkoutProgress>,
     /// Soma de `water_entry` do dia. `None` = sem hábito de hidratação programado hoje.
     pub water_ml: Option<i64>,
-    /// Soma de kcal do dia. `None` = sem hábito de alimentação programado hoje.
+    /// Soma de kcal do dia. `None` = sem hábito de alimentação programado hoje ou nenhuma
+    /// kcal informada (ausência, nunca 0).
     pub kcal: Option<f64>,
 }
 
@@ -150,8 +151,9 @@ pub fn day_complete_view(app: &App) -> AppResult<DayCompleteView> {
     };
 
     let kcal = if rows.iter().any(|row| row.kind == HabitKind::Food) {
+        // Só dias com kcal informada voltam linha: sem kcal hoje é ausência, nunca 0.
         let totals = app.store().kcal_totals_between(date, date)?;
-        Some(totals.iter().map(|(_, kcal)| kcal).sum())
+        totals.first().map(|(_, kcal)| *kcal)
     } else {
         None
     };
@@ -381,6 +383,23 @@ mod tests {
         assert_eq!(view.workout, Some(WorkoutProgress { done: 2, total: 3 }));
         assert_eq!(view.water_ml, Some(3000));
         assert_eq!(view.kcal, Some(2380.0));
+    }
+
+    #[test]
+    fn kcal_not_informed_is_absent_not_zero() {
+        let env = test_env();
+        let today = env.app.today();
+        create(&env, food_habit());
+        let nutrients = NutrientAmounts::from_pairs(&[(Nutrient::Protein, 30.0)]).expect("valores");
+        add_meal(
+            &env.app,
+            today,
+            MealInput::new("Lanche", time(16, 0), nutrients),
+        )
+        .expect("refeição");
+
+        let view = day_complete_view(&env.app).expect("lê");
+        assert_eq!(view.kcal, None);
     }
 
     #[test]
