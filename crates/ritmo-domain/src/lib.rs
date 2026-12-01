@@ -13,6 +13,8 @@ pub mod state;
 
 // Regras de apoio.
 pub mod calendar;
+pub mod dashboard;
+pub mod habit_form;
 pub mod habit_stats;
 pub mod lifecycle;
 pub mod nutrition;

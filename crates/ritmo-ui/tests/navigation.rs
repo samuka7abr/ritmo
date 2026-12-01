@@ -8,13 +8,16 @@ use std::rc::Rc;
 use ritmo_ui::{
     CalendarioState, ConfiguracoesState, DashboardState, Dialog, Nav, Screen, Sheet, Tab, Theme, Ui,
 };
-use slint::ComponentHandle;
 use slint::platform::{Key, WindowEvent, WindowEventDispatchResult};
+use slint::{ComponentHandle, Model};
 
 #[test]
 fn nav_callbacks_reach_every_screen_and_back_unwinds() {
     i_slint_backend_testing::init_no_event_loop();
     let env = ritmo_app::testing::test_env();
+    // Um hábito para o Dashboard ter o que marcar.
+    ritmo_app::usecases::habits::create_habit(&env.app, ritmo_app::testing::checkbox("Meditar"))
+        .expect("cria o hábito");
     let ui = Ui::new(Rc::new(env.app)).expect("janela");
     let app = ui.window();
     let nav = app.global::<Nav>();
@@ -141,13 +144,14 @@ fn nav_callbacks_reach_every_screen_and_back_unwinds() {
     assert_eq!(press(Key::Back), WindowEventDispatchResult::Rejected);
     assert_eq!(nav.get_tab(), Tab::Dashboard);
 
-    // Dashboard: marcar hábito atualiza o resumo; estado vazio e volta.
+    // Dashboard: marcar o hábito atualiza o resumo na hora; concluir o último pendente pede o
+    // "Dia completo" (o callback devolve true, uma vez por dia). Detalhes em tests/dashboard.rs.
     let dashboard = app.global::<DashboardState>();
-    let done_before = dashboard.get_done_count();
-    dashboard.invoke_toggle_habit(1, true);
-    assert_eq!(dashboard.get_done_count(), done_before + 1);
-    dashboard.invoke_preview_empty();
-    assert!(dashboard.get_empty());
+    assert_eq!(dashboard.get_total_count(), 1);
+    assert_eq!(dashboard.get_done_count(), 0);
+    let habit = dashboard.get_habits().row_data(0).expect("hábito na lista");
+    assert!(dashboard.invoke_toggle_habit(habit.id));
+    assert_eq!(dashboard.get_done_count(), 1);
 
     // Configurações: escolher Escuro liga o Dark; Claro desliga.
     nav.invoke_open_settings();

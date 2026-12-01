@@ -24,7 +24,7 @@ import { DetalheDoHabitoScreen, DetalheDoHabitoState } from "screens/detalhe-do-
 import { ConfiguracoesScreen, ConfiguracoesState } from "screens/configuracoes.slint";
 import { FormularioDeHabitoScreen, FormularioDeHabitoState } from "screens/formulario-de-habito.slint";
 import { TreinoScreen, TreinoState } from "screens/treino.slint";
-import { AlimentacaoScreen, AlimentacaoState, AlimentacaoMeal } from "screens/alimentacao.slint";
+import { AlimentacaoScreen, AlimentacaoState } from "screens/alimentacao.slint";
 import { HidratacaoScreen, HidratacaoState } from "screens/hidratacao.slint";
 import { DiaCompletoScreen, DiaCompletoState } from "screens/dia-completo.slint";
 import { SheetNovoHabitoScreen, SheetNovoHabitoState } from "screens/sheet-novo-habito.slint";
@@ -36,7 +36,7 @@ import { ConfirmarExclusaoScreen, ConfirmarExclusaoState } from "screens/confirm
 export { Theme } from "theme.slint";
 export { Category, DayStatus, Tab, BadgeTone, HeaderLeading, RingSize, HeatKind, HeatCell, QuickAmount, TextStyle } from "types.slint";
 export { Nav, Screen, Sheet, Dialog } from "nav.slint";
-export { DashboardState, DashboardHabit } from "screens/dashboard.slint";
+export { DashboardState, DashboardHabit, DashboardDay, DashboardMacro } from "screens/dashboard.slint";
 export { VazioState, VazioTemplate } from "screens/vazio.slint";
 export { CalendarioState, CalendarioDay, CalendarioWeek, CalendarioHead, CalendarioMark, CalendarioRow, CalendarioEntry } from "screens/calendario.slint";
 export { HabitosState, HabitosItem, HabitosTemplate } from "screens/habitos.slint";
@@ -44,12 +44,12 @@ export { AnalyticsState, AnalyticsRate } from "screens/analytics.slint";
 export { DetalheDoHabitoState, DetalheTile, DetalheBar, DetalheCell, DetalheMonthRow, DetalheHistory, DetalheConfig } from "screens/detalhe-do-habito.slint";
 export { ConfiguracoesState } from "screens/configuracoes.slint";
 export { FormularioDeHabitoState } from "screens/formulario-de-habito.slint";
-export { TreinoState } from "screens/treino.slint";
-export { AlimentacaoState, AlimentacaoMeal } from "screens/alimentacao.slint";
-export { HidratacaoState } from "screens/hidratacao.slint";
+export { TreinoState, TreinoExercise, TreinoSession } from "screens/treino.slint";
+export { AlimentacaoState, AlimentacaoMacro, AlimentacaoChip, AlimentacaoMeal, AlimentacaoNutrient, AlimentacaoShare, AlimentacaoSaved, AlimentacaoDay, AlimentacaoHistory } from "screens/alimentacao.slint";
+export { HidratacaoState, HidratacaoEntry, HidratacaoBar } from "screens/hidratacao.slint";
 export { DiaCompletoState } from "screens/dia-completo.slint";
 export { SheetNovoHabitoState } from "screens/sheet-novo-habito.slint";
-export { SheetNovaRefeicaoState } from "screens/sheet-nova-refeicao.slint";
+export { SheetNovaRefeicaoState, SheetSavedMeal } from "screens/sheet-nova-refeicao.slint";
 export { MenuDoHabitoState } from "screens/menu-do-habito.slint";
 export { ConfirmarExclusaoState } from "screens/confirmar-exclusao.slint";
 

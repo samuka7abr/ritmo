@@ -8,6 +8,7 @@ pub mod checkin;
 pub mod dashboard;
 mod engine;
 pub mod habit_detail;
+pub mod habit_form;
 pub mod habits;
 pub mod nutrition;
 pub mod reminders;

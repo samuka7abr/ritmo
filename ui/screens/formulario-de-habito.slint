@@ -1,64 +1,1813 @@
-// Ritmo · Formulário de hábito (criar, editar, duplicar). Tela empilhada com ✕ (`Fechar sem
-// salvar`). Spec: docs/telas/formulario-de-habito.md.
-// PLACEHOLDER (onda 1.5): título conforme o modo e o botão Salvar. Conteúdo real da sessão S2.
+// Ritmo · Formulário de hábito (criar e editar). Tela empilhada com ✕ (`Fechar sem salvar`).
+// Spec: docs/telas/formulario-de-habito.md. Medidas e textos: HabitForm.dc.html.
+//
+// O Rust guarda o rascunho (crates/ritmo-ui/src/screens/formulario_de_habito.rs) e escreve aqui o
+// que a tela mostra. Os campos de texto são `in-out` com ligação de mão dupla: o Rust lê o que o
+// usuário digitou ao agir e pode reescrever (ex.: unidade sugerida ao trocar o mecanismo). Os
+// editores embutidos (dia do mês, lembrete, dependência) guardam o próprio estado aqui.
 
 import { Theme } from "../theme.slint";
-import { HeaderLeading } from "../types.slint";
-import { Label, Card, PrimaryButton, ScreenHeader } from "../components.slint";
+import { Icons } from "../icons.slint";
+import { Label, Icon, Card, PrimaryButton, IconButton, TextButton, Toggle, Chip, Segmented, TextField, DashedBorder } from "../components.slint";
 import { Nav } from "../nav.slint";
 
 export global FormularioDeHabitoState {
+    // ---------- Barra e rodapé ----------
     // "Novo hábito", "Editar hábito", "Duplicar hábito" ou "Novo a partir de template".
     in property <string> title;
-    // Resumo do que o Rust abriu (tipo, id do hábito de origem, template).
-    in property <string> detail;
+    // "Tipo: Treino".
+    in property <string> subtitle;
+    // "Criar hábito" na criação, "Salvar" na edição.
+    in property <string> primary-label;
 
-    // O .dc.html leva a Hábitos depois de salvar (PROVISÓRIO).
+    // ---------- Identidade, ícone e cor, categoria ----------
+    in-out property <string> name;
+    in-out property <string> description;
+    // `habit.icon`: nome do arquivo em assets/icons (o ícone grande mostra este).
+    in property <string> icon-name;
+    // Posição entre os seis ícones do seletor; -1 = o ícone do hábito não é um dos seis.
+    in property <int> icon-index: -1;
+    in property <int> color-index: 0;
+    in property <int> category-index: 0;
+
+    // ---------- Acompanhamento ----------
+    // 0 Checkbox, 1 Subtarefas, 2 Contador, 3 Duração, 4 Quantidade.
+    in property <int> tracking-index: 0;
+    // Água e alimentação têm o mecanismo fixo (PROVISÓRIO).
+    in property <bool> tracking-locked: false;
+    in property <[string]> subtask-names;
+    in property <[string]> subtask-details;
+    // "Subtarefas · 5 exercícios".
+    in property <string> subtasks-title;
+    in property <bool> auto-complete: true;
+    // Contador, duração e quantidade (menos alimentação): `Valor por registro` e `Unidade`.
+    in property <bool> show-value-fields: false;
+    in-out property <string> step;
+    in-out property <string> unit;
+    in property <bool> unit-locked: false;
+
+    // ---------- Metas ----------
+    // 0 Concluído (checkbox), 1 `N de M` (subtarefas), 2 valor e unidade, 3 só leitura
+    // (alimentação, vem de nutrition_goal).
+    in property <int> goals-mode: 0;
+    in-out property <string> goal-min;
+    in-out property <string> goal-ideal;
+    // "de M" ao lado da mínima (modo 1). No modo 2 a unidade ao lado do valor é `unit`.
+    in property <string> goal-total;
+    // Modo 1: a ideal é "M de M". Modo 3: valores de nutrition_goal ("—" sem meta).
+    in property <string> goal-ideal-label;
+    in property <string> goal-min-label;
+
+    // ---------- Recorrência ----------
+    // 0 Diária, 1 Semanal, 2 Mensal.
+    in property <int> frequency-index: 0;
+    // Domingo primeiro: D S T Q Q S S.
+    in property <[bool]> weekdays;
+    in property <[int]> month-days;
+    in-out property <string> time;
+
+    // ---------- Lembretes locais ----------
+    in property <[string]> reminder-titles;
+    in property <[string]> reminder-details;
+    in property <[bool]> reminder-enabled;
+
+    // ---------- Período ----------
+    in-out property <string> start-date;
+    in-out property <string> end-date;
+
+    // ---------- Dependências ----------
+    in property <[string]> dependency-names;
+    in property <[string]> dependency-details;
+    // Hábitos que `Adicionar dependência` oferece.
+    in property <[string]> dependency-option-names;
+    in property <[string]> dependency-option-details;
+
+    // ---------- Erros de validação (vazio = sem erro) ----------
+    in property <string> error-name;
+    in property <string> error-subtasks;
+    in property <string> error-step;
+    in property <string> error-unit;
+    in property <string> error-goal-min;
+    in property <string> error-goal-ideal;
+    in property <string> error-weekdays;
+    in property <string> error-month-days;
+    in property <string> error-time;
+    in property <string> error-start;
+    in property <string> error-end;
+    in property <string> error-dependencies;
+    // Sem campo próprio (um hábito por tipo, erro de armazenamento) ou o resumo
+    // "Corrija os campos destacados.".
+    in property <string> error-general;
+    // Pedido para rolar até a seção do primeiro erro: `scroll-token` muda a cada pedido;
+    // 0 identidade, 1 acompanhamento, 2 metas, 3 recorrência, 4 período, 5 dependências.
+    in property <int> scroll-token: 0;
+    in property <int> scroll-section: 0;
+
+    // ---------- Intenções ----------
+    callback pick-icon(int);
+    callback pick-color(int);
+    callback pick-category(int);
+    callback pick-tracking(int);
+    // Nome e detalhe da linha de subtarefa, depois de editar.
+    callback subtask-edited(int, string, string);
+    callback add-subtask();
+    callback remove-subtask(int);
+    callback set-auto-complete(bool);
+    callback pick-frequency(int);
+    callback toggle-weekday(int);
+    // Devolvem o texto de erro do editor embutido; vazio = deu certo.
+    callback add-month-day(string) -> string;
+    callback remove-month-day(int);
+    callback add-reminder(string, bool) -> string;
+    callback toggle-reminder(int, bool);
+    callback add-dependency(int);
+    callback remove-dependency(int);
+    // `Salvar` (barra) e `Criar hábito` (rodapé) são equivalentes (PROVISÓRIO).
     callback save();
+    callback save-template();
 }
+
+// ---------------------------------------------------------------- blocos de uso único
+
+// Quadrado de ícone: fundo `fill`, ícone `tint` com metade do lado.
+component IconBox inherits Rectangle {
+    in property <image> icon;
+    in property <color> tint;
+    in property <color> fill;
+
+    background: root.fill;
+    Icon {
+        source: root.icon;
+        tint: root.tint;
+        size: min(parent.width, parent.height) / 2;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+    }
+}
+
+// Texto de erro sob o campo (nunca só cor: a borda missed vem junto, no campo).
+component ErrorText inherits Label {
+    text-style: Theme.type-caption;
+    color: Theme.missed;
+    wrap: word-wrap;
+}
+
+// Rótulo de seção em caixa alta.
+component SectionTitle inherits Label {
+    text-style: Theme.type-label-caps;
+    color: Theme.text-muted;
+}
+
+// Rótulo pequeno de bloco (12/600).
+component FieldLabel inherits Label {
+    text-style: Theme.type-caption;
+    font-weight: Theme.weight-semibold;
+    color: Theme.text-muted;
+}
+
+// Seção da tela: título e conteúdo empilhados. É um Rectangle (e não só um layout) para a
+// rolagem até o primeiro erro ler a posição `y`.
+component Section inherits Rectangle {
+    in property <length> content-spacing: Theme.space-s + Theme.space-xxs;
+
+    VerticalLayout {
+        spacing: root.content-spacing;
+        @children
+    }
+}
+
+// Coluna que divide a largura em partes iguais e não estica na vertical.
+component Col inherits VerticalLayout {
+    alignment: start;
+    horizontal-stretch: 1;
+    min-width: 0px;
+    preferred-width: 0px;
+}
+
+// Descrição: duas linhas, `Descrição (opcional)`.
+component MultilineField inherits Rectangle {
+    in-out property <string> text;
+    in property <string> label;
+
+    VerticalLayout {
+        spacing: Theme.space-xs;
+        alignment: start;
+        Label {
+            text: root.label;
+            text-style: Theme.type-caption;
+            color: Theme.text-muted;
+        }
+        Rectangle {
+            height: Theme.input-height * 1.5;
+            border-radius: Theme.radius-input;
+            background: Theme.surface;
+            border-width: input.has-focus ? Theme.border-strong : Theme.border-thin;
+            border-color: input.has-focus ? Theme.accent : Theme.line;
+
+            input := TextInput {
+                x: Theme.space-m;
+                y: Theme.space-m;
+                width: parent.width - 2 * Theme.space-m;
+                height: parent.height - 2 * Theme.space-m;
+                text <=> root.text;
+                font-family: Theme.type-body.family;
+                font-size: Theme.type-body.size;
+                font-weight: Theme.type-body.weight;
+                color: Theme.text;
+                selection-background-color: Theme.accent-soft;
+                selection-foreground-color: Theme.text;
+                single-line: false;
+                wrap: word-wrap;
+                accessible-label: root.label;
+            }
+        }
+    }
+}
+
+// Campo numérico com a unidade (ou "de M") dentro da caixa, à direita.
+component SuffixField inherits Rectangle {
+    in-out property <string> text;
+    in property <string> suffix;
+    in property <string> placeholder;
+    in property <string> label;
+    in property <string> error;
+    // `false`: só a borda missed, o texto de erro fica por conta de quem usa.
+    in property <bool> show-error: true;
+    in property <InputType> input-type: InputType.decimal;
+
+    VerticalLayout {
+        spacing: Theme.space-xs;
+        alignment: start;
+        Rectangle {
+            height: Theme.input-height;
+            border-radius: Theme.radius-input;
+            background: Theme.surface-2;
+            border-width: (input.has-focus || root.error != "") ? Theme.border-strong : Theme.border-thin;
+            border-color: root.error != "" ? Theme.missed : input.has-focus ? Theme.accent : Theme.line;
+
+            HorizontalLayout {
+                padding-left: Theme.space-m;
+                padding-right: Theme.space-m;
+                spacing: Theme.space-s;
+                Rectangle {
+                    horizontal-stretch: 1;
+                    min-width: 0px;
+                    if input.text == "": Label {
+                        width: parent.width;
+                        height: parent.height;
+                        text: root.placeholder;
+                        text-style: Theme.type-card-title;
+                        color: Theme.text-muted;
+                        vertical-alignment: center;
+                    }
+                    input := TextInput {
+                        width: parent.width;
+                        height: parent.height;
+                        text <=> root.text;
+                        input-type: root.input-type;
+                        font-family: Theme.type-card-title.family;
+                        font-size: Theme.type-card-title.size;
+                        font-weight: Theme.weight-bold;
+                        color: Theme.text;
+                        selection-background-color: Theme.accent-soft;
+                        selection-foreground-color: Theme.text;
+                        vertical-alignment: center;
+                        single-line: true;
+                        accessible-label: root.label;
+                    }
+                }
+                if root.suffix != "": Label {
+                    text: root.suffix;
+                    text-style: Theme.type-control;
+                    color: Theme.text-muted;
+                    vertical-alignment: center;
+                }
+            }
+        }
+        if root.error != "" && root.show-error: ErrorText {
+            text: root.error;
+        }
+    }
+}
+
+// Valor só de leitura (Concluído, `5 de 5`, kcal de nutrition_goal).
+component ValueBox inherits Rectangle {
+    in property <string> text;
+    in property <bool> checked: false;
+
+    height: Theme.input-height;
+    border-radius: Theme.radius-input;
+    background: Theme.surface-2;
+    accessible-role: AccessibleRole.text;
+    accessible-label: root.text;
+
+    HorizontalLayout {
+        padding-left: Theme.space-m;
+        padding-right: Theme.space-m;
+        spacing: Theme.space-s;
+        if root.checked: VerticalLayout {
+            alignment: center;
+            Icon {
+                source: Icons.check;
+                tint: Theme.accent;
+                size: Theme.icon-s;
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            Label {
+                text: root.text;
+                text-style: Theme.type-card-title;
+                overflow: elide;
+            }
+        }
+    }
+}
+
+// Cartão de meta: título, o conteúdo (campo ou valor) e a dica.
+component GoalCard inherits Rectangle {
+    in property <string> title;
+    in property <string> hint;
+
+    min-width: 0px;
+    preferred-width: 0px;
+    horizontal-stretch: 1;
+    background: Theme.surface;
+    border-radius: Theme.radius-row;
+    border-width: Theme.border-thin;
+    border-color: Theme.line;
+
+    VerticalLayout {
+        padding: Theme.space-m + Theme.space-xxs;
+        spacing: Theme.space-s;
+        alignment: start;
+        FieldLabel {
+            text: root.title;
+        }
+        @children
+        Label {
+            text: root.hint;
+            text-style: Theme.type-micro;
+            font-weight: Theme.weight-regular;
+            color: Theme.text-muted;
+            wrap: word-wrap;
+        }
+    }
+}
+
+// Um dos seis ícones: 44 de altura, borda e fundo na cor escolhida quando selecionado.
+component IconChoice inherits Rectangle {
+    in property <image> icon;
+    in property <string> label;
+    in property <bool> selected;
+    in property <color> tint;
+    callback clicked();
+
+    min-width: 0px;
+    preferred-width: 0px;
+    horizontal-stretch: 1;
+    height: Theme.touch-min;
+    border-radius: Theme.radius-item;
+    border-width: Theme.border-strong;
+    border-color: root.selected ? root.tint : Theme.line;
+    background: root.selected ? root.tint.with-alpha(Theme.dark ? 0.15 : 0.10) : Theme.surface-2;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-checkable: true;
+    accessible-checked: root.selected;
+    accessible-action-default => {
+        root.clicked();
+    }
+
+    TouchArea {
+        clicked => {
+            root.clicked();
+        }
+    }
+    Icon {
+        source: root.icon;
+        tint: root.selected ? root.tint : Theme.text-muted;
+        size: Theme.icon-m;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+    }
+}
+
+// Círculo de cor de 36. Selecionado: anel, folga e check (forma, além da cor).
+component ColorSwatch inherits Rectangle {
+    in property <color> swatch;
+    in property <string> label;
+    in property <bool> selected;
+    callback clicked();
+
+    width: Theme.icon-box-m;
+    height: Theme.icon-box-m;
+    border-radius: self.width / 2;
+    border-width: root.selected ? Theme.border-strong : 0px;
+    border-color: root.swatch;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-checkable: true;
+    accessible-checked: root.selected;
+    accessible-action-default => {
+        root.clicked();
+    }
+
+    TouchArea {
+        width: max(parent.width, Theme.touch-min);
+        height: max(parent.height, Theme.touch-min);
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        clicked => {
+            root.clicked();
+        }
+    }
+    Rectangle {
+        x: root.selected ? Theme.space-xs : 0px;
+        y: self.x;
+        width: parent.width - 2 * self.x;
+        height: self.width;
+        border-radius: self.width / 2;
+        background: root.swatch;
+        Icon {
+            source: Icons.check;
+            tint: Theme.on-accent;
+            size: Theme.icon-s;
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            opacity: root.selected ? 1 : 0;
+        }
+    }
+}
+
+// Cartão de mecanismo (checkbox, subtarefas...). `locked`: só mostra o escolhido, com cadeado.
+component MechCard inherits Rectangle {
+    in property <string> label;
+    in property <string> description;
+    in property <image> icon;
+    in property <bool> selected;
+    in property <color> tint;
+    in property <bool> locked: false;
+    callback clicked();
+
+    min-width: 0px;
+    preferred-width: 0px;
+    horizontal-stretch: 1;
+    min-height: Theme.touch-min + Theme.space-xl;
+    border-radius: Theme.radius-button;
+    border-width: root.selected ? Theme.border-strong : Theme.border-thin;
+    border-color: root.selected ? root.tint : Theme.line;
+    background: root.selected ? root.tint.with-alpha(Theme.dark ? 0.15 : 0.10) : Theme.surface;
+    accessible-role: button;
+    accessible-label: root.label + ". " + root.description;
+    accessible-checkable: true;
+    accessible-checked: root.selected;
+    accessible-enabled: !root.locked;
+    accessible-action-default => {
+        if (!root.locked) {
+            root.clicked();
+        }
+    }
+
+    TouchArea {
+        enabled: !root.locked;
+        clicked => {
+            root.clicked();
+        }
+    }
+    HorizontalLayout {
+        padding: Theme.space-m;
+        spacing: Theme.space-s + Theme.space-xxs;
+        VerticalLayout {
+            alignment: center;
+            IconBox {
+                width: Theme.icon-box-s;
+                height: Theme.icon-box-s;
+                border-radius: Theme.radius-chip;
+                icon: root.icon;
+                tint: root.selected ? Theme.on-accent : Theme.text-muted;
+                fill: root.selected ? root.tint : Theme.surface-2;
+            }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            spacing: Theme.space-xxs;
+            Label {
+                text: root.label;
+                text-style: Theme.type-control;
+                font-weight: Theme.weight-bold;
+                overflow: elide;
+            }
+            Label {
+                text: root.description;
+                text-style: Theme.type-micro;
+                font-weight: Theme.weight-regular;
+                color: Theme.text-muted;
+                overflow: elide;
+            }
+        }
+        if root.locked: VerticalLayout {
+            alignment: center;
+            Icon {
+                source: Icons.lock;
+                tint: Theme.text-muted;
+                size: Theme.icon-s;
+            }
+        }
+    }
+}
+
+// Texto digitado direto na linha (nome e detalhe da subtarefa), sem caixa.
+component InlineInput inherits Rectangle {
+    in-out property <string> text;
+    in property <string> placeholder;
+    in property <bool> strong: false;
+    in property <string> label;
+    callback edited(string);
+    callback accepted();
+    public function focus-input() {
+        input.focus();
+    }
+
+    height: Theme.icon-box-xs;
+    if input.text == "": Label {
+        width: parent.width;
+        height: parent.height;
+        text: root.placeholder;
+        text-style: root.strong ? Theme.type-body : Theme.type-caption;
+        font-weight: root.strong ? Theme.weight-semibold : Theme.weight-regular;
+        color: Theme.text-muted;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+    input := TextInput {
+        width: parent.width;
+        height: parent.height;
+        text <=> root.text;
+        font-family: root.strong ? Theme.type-body.family : Theme.type-caption.family;
+        font-size: root.strong ? Theme.type-body.size : Theme.type-caption.size;
+        font-weight: root.strong ? Theme.weight-semibold : Theme.weight-regular;
+        color: root.strong ? Theme.text : Theme.text-muted;
+        selection-background-color: Theme.accent-soft;
+        selection-foreground-color: Theme.text;
+        vertical-alignment: center;
+        single-line: true;
+        accessible-label: root.label;
+        accessible-placeholder-text: root.placeholder;
+        edited => {
+            root.edited(self.text);
+        }
+        accepted => {
+            root.accepted();
+        }
+    }
+}
+
+// Linha de subtarefa: número, nome e detalhe editáveis, ✕ para remover.
+component SubtaskRow inherits Rectangle {
+    in property <int> number;
+    in property <string> name;
+    in property <string> detail;
+    callback edited(string, string);
+    callback removed();
+
+    min-height: Theme.touch-min + Theme.space-m;
+
+    Rectangle {
+        y: 0px;
+        height: Theme.border-thin;
+        background: Theme.line;
+    }
+    // Toque no vazio da linha foca o nome.
+    TouchArea {
+        clicked => {
+            name-input.focus-input();
+        }
+    }
+    HorizontalLayout {
+        padding-top: Theme.space-xs;
+        padding-bottom: Theme.space-xs;
+        spacing: Theme.space-m;
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: Theme.icon-box-xs;
+                height: Theme.icon-box-xs;
+                border-radius: Theme.radius-chip;
+                background: Theme.surface-2;
+                Label {
+                    width: parent.width;
+                    height: parent.height;
+                    text: root.number;
+                    text-style: Theme.type-micro;
+                    color: Theme.text-muted;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+            }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            min-width: 0px;
+            alignment: center;
+            spacing: Theme.space-xxs;
+            name-input := InlineInput {
+                text: root.name;
+                placeholder: "Novo exercício";
+                strong: true;
+                label: "Nome do exercício " + root.number;
+                edited(value) => {
+                    root.edited(value, detail-input.text);
+                }
+                accepted => {
+                    detail-input.focus-input();
+                }
+            }
+            detail-input := InlineInput {
+                text: root.detail;
+                placeholder: "Toque para definir séries";
+                label: "Detalhe do exercício " + root.number;
+                edited(value) => {
+                    root.edited(name-input.text, value);
+                }
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            IconButton {
+                icon: Icons.x;
+                bordered: false;
+                accessible-label: "Remover " + (root.name != "" ? root.name : "exercício " + root.number);
+                clicked => {
+                    root.removed();
+                }
+            }
+        }
+    }
+}
+
+// Botão tracejado do formulário (`Adicionar exercício`).
+component DashedAction inherits Rectangle {
+    in property <string> text;
+    callback clicked();
+
+    height: Theme.input-height;
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-action-default => {
+        root.clicked();
+    }
+
+    DashedBorder {
+        width: parent.width;
+        height: parent.height;
+        radius: Theme.radius-input;
+    }
+    TouchArea {
+        clicked => {
+            root.clicked();
+        }
+    }
+    HorizontalLayout {
+        alignment: center;
+        spacing: Theme.space-s;
+        VerticalLayout {
+            alignment: center;
+            Icon {
+                source: Icons.plus;
+                tint: Theme.accent;
+                size: Theme.icon-s;
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            Label {
+                text: root.text;
+                text-style: Theme.type-control;
+                font-weight: Theme.weight-bold;
+                color: Theme.accent;
+            }
+        }
+    }
+}
+
+// Ação de texto com "+" (`Adicionar lembrete`, `Adicionar dependência`).
+component AddAction inherits Rectangle {
+    in property <string> text;
+    callback clicked();
+
+    min-height: Theme.touch-min;
+    border-radius: Theme.radius-input;
+    background: touch.pressed ? Theme.surface-2 : transparent;
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-action-default => {
+        root.clicked();
+    }
+
+    touch := TouchArea {
+        clicked => {
+            root.clicked();
+        }
+    }
+    HorizontalLayout {
+        alignment: start;
+        spacing: Theme.space-s;
+        VerticalLayout {
+            alignment: center;
+            Icon {
+                source: Icons.plus;
+                tint: Theme.accent;
+                size: Theme.icon-s;
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            Label {
+                text: root.text;
+                text-style: Theme.type-control;
+                font-weight: Theme.weight-bold;
+                color: Theme.accent;
+            }
+        }
+    }
+}
+
+// Círculo de dia da semana (D S T Q Q S S): preenchido na cor escolhida quando marcado.
+component DayCircle inherits Rectangle {
+    in property <string> letter;
+    in property <string> full-name;
+    in property <bool> marked;
+    in property <color> tint;
+    callback clicked();
+
+    width: Theme.touch-min;
+    height: Theme.touch-min;
+    border-radius: self.width / 2;
+    border-width: Theme.border-strong;
+    border-color: root.marked ? root.tint : Theme.line;
+    background: root.marked ? root.tint : transparent;
+    accessible-role: button;
+    accessible-label: root.full-name;
+    accessible-checkable: true;
+    accessible-checked: root.marked;
+    accessible-action-default => {
+        root.clicked();
+    }
+
+    TouchArea {
+        clicked => {
+            root.clicked();
+        }
+    }
+    Label {
+        width: parent.width;
+        height: parent.height;
+        text: root.letter;
+        text-style: Theme.type-control;
+        font-weight: Theme.weight-bold;
+        color: root.marked ? Theme.on-accent : Theme.text;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+}
+
+// Chip de dia do mês (`Dia 15`): toque remove. 36 de altura, área de toque de 44.
+component MonthDayChip inherits Rectangle {
+    in property <string> text;
+    callback clicked();
+
+    accessible-role: button;
+    accessible-label: "Remover " + root.text;
+    accessible-action-default => {
+        root.clicked();
+    }
+
+    TouchArea {
+        clicked => {
+            root.clicked();
+        }
+    }
+    Rectangle {
+        height: Theme.chip-height;
+        y: (parent.height - self.height) / 2;
+        border-radius: Theme.radius-chip;
+        background: Theme.text;
+        HorizontalLayout {
+            alignment: center;
+            padding-left: Theme.space-s;
+            padding-right: Theme.space-s;
+            spacing: Theme.space-xs;
+            VerticalLayout {
+                alignment: center;
+                Label {
+                    text: root.text;
+                    text-style: Theme.type-control;
+                    font-weight: Theme.weight-bold;
+                    color: Theme.bg;
+                }
+            }
+            VerticalLayout {
+                alignment: center;
+                Icon {
+                    source: Icons.x;
+                    tint: Theme.bg;
+                    size: Theme.icon-xs;
+                }
+            }
+        }
+    }
+}
+
+// `+ dia`: pílula tracejada.
+component AddDayPill inherits Rectangle {
+    callback clicked();
+
+    min-width: Theme.touch-min + Theme.space-xl;
+    min-height: Theme.touch-min;
+    accessible-role: button;
+    accessible-label: "Adicionar dia do mês";
+    accessible-action-default => {
+        root.clicked();
+    }
+
+    TouchArea {
+        clicked => {
+            root.clicked();
+        }
+    }
+    Rectangle {
+        height: Theme.chip-height;
+        y: (parent.height - self.height) / 2;
+        DashedBorder {
+            width: parent.width;
+            height: parent.height;
+            radius: Theme.radius-chip;
+        }
+        HorizontalLayout {
+            alignment: center;
+            padding-left: Theme.space-m;
+            padding-right: Theme.space-m;
+            VerticalLayout {
+                alignment: center;
+                Label {
+                    text: "+ dia";
+                    text-style: Theme.type-control;
+                    color: Theme.text-muted;
+                }
+            }
+        }
+    }
+}
+
+// Linha de lembrete: sino, horário (ou intervalo), descrição e toggle.
+component ReminderRow inherits Rectangle {
+    in property <string> title;
+    in property <string> detail;
+    in property <bool> enabled;
+    callback toggled(bool);
+
+    min-height: Theme.touch-min + Theme.space-m;
+
+    Rectangle {
+        y: parent.height - self.height;
+        height: Theme.border-thin;
+        background: Theme.line;
+    }
+    HorizontalLayout {
+        spacing: Theme.space-m;
+        VerticalLayout {
+            alignment: center;
+            Icon {
+                source: Icons.bell;
+                tint: Theme.text-muted;
+                size: Theme.icon-s + Theme.border-strong;
+            }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            min-width: 0px;
+            alignment: center;
+            spacing: Theme.space-xxs;
+            Label {
+                text: root.title;
+                text-style: Theme.type-body;
+                font-weight: Theme.weight-semibold;
+                overflow: elide;
+            }
+            if root.detail != "": Label {
+                text: root.detail;
+                text-style: Theme.type-caption;
+                color: Theme.text-muted;
+                overflow: elide;
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            Toggle {
+                on: root.enabled;
+                accessible-label: "Lembrete " + root.title;
+                toggled(value) => {
+                    root.toggled(value);
+                }
+            }
+        }
+    }
+}
+
+// Linha de dependência: elo, nome, `Genérico · diário · 13:00` e ✕.
+component DependencyRow inherits Rectangle {
+    in property <string> name;
+    in property <string> detail;
+    callback removed();
+
+    background: Theme.surface-2;
+    border-radius: Theme.radius-input;
+
+    HorizontalLayout {
+        padding-left: Theme.space-m;
+        spacing: Theme.space-s + Theme.space-xxs;
+        VerticalLayout {
+            alignment: center;
+            Icon {
+                source: Icons.link;
+                tint: Theme.text-muted;
+                size: Theme.icon-s + Theme.border-strong;
+            }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            min-width: 0px;
+            alignment: center;
+            padding-top: Theme.space-s;
+            padding-bottom: Theme.space-s;
+            spacing: Theme.space-xxs;
+            Label {
+                text: root.name;
+                text-style: Theme.type-body;
+                font-weight: Theme.weight-semibold;
+                overflow: elide;
+            }
+            Label {
+                text: root.detail;
+                text-style: Theme.type-caption;
+                color: Theme.text-muted;
+                overflow: elide;
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            IconButton {
+                icon: Icons.x;
+                bordered: false;
+                accessible-label: "Remover dependência " + root.name;
+                clicked => {
+                    root.removed();
+                }
+            }
+        }
+    }
+}
+
+// Opção do seletor de dependência: o hábito inteiro é o toque.
+component DependencyOption inherits Rectangle {
+    in property <string> name;
+    in property <string> detail;
+    callback clicked();
+
+    min-height: Theme.touch-min + Theme.space-s;
+    background: touch.pressed ? Theme.line : Theme.surface-2;
+    border-radius: Theme.radius-input;
+    accessible-role: button;
+    accessible-label: root.name + ". " + root.detail;
+    accessible-action-default => {
+        root.clicked();
+    }
+
+    touch := TouchArea {
+        clicked => {
+            root.clicked();
+        }
+    }
+    HorizontalLayout {
+        padding-left: Theme.space-m;
+        padding-right: Theme.space-m;
+        VerticalLayout {
+            horizontal-stretch: 1;
+            min-width: 0px;
+            alignment: center;
+            padding-top: Theme.space-s;
+            padding-bottom: Theme.space-s;
+            spacing: Theme.space-xxs;
+            Label {
+                text: root.name;
+                text-style: Theme.type-body;
+                font-weight: Theme.weight-semibold;
+                overflow: elide;
+            }
+            Label {
+                text: root.detail;
+                text-style: Theme.type-caption;
+                color: Theme.text-muted;
+                overflow: elide;
+            }
+        }
+    }
+}
+
+// `Salvar template`: secundário com ícone de camadas, 52 de altura.
+component TemplateButton inherits Rectangle {
+    in property <string> text;
+    callback clicked();
+
+    min-width: 0px;
+    preferred-width: 0px;
+    height: Theme.button-height;
+    border-radius: Theme.radius-button;
+    border-width: Theme.border-thin;
+    border-color: Theme.line;
+    background: touch.pressed ? Theme.surface-2 : transparent;
+    animate background { duration: Theme.motion-fast; easing: ease-out; }
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-action-default => {
+        root.clicked();
+    }
+
+    touch := TouchArea {
+        clicked => {
+            root.clicked();
+        }
+    }
+    HorizontalLayout {
+        alignment: center;
+        spacing: Theme.space-s;
+        VerticalLayout {
+            alignment: center;
+            Icon {
+                source: Icons.template;
+                tint: Theme.text;
+                size: Theme.icon-s;
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            Label {
+                text: root.text;
+                text-style: Theme.type-body;
+                font-weight: Theme.weight-semibold;
+                overflow: elide;
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------- tela
 
 export component FormularioDeHabitoScreen inherits Rectangle {
     background: Theme.bg;
 
+    // Editores embutidos (estado só da tela aberta).
+    property <bool> adding-month-day: false;
+    property <string> month-day-text;
+    property <string> month-day-error;
+    property <bool> adding-reminder: false;
+    property <string> reminder-text;
+    property <bool> reminder-pending: false;
+    property <string> reminder-error;
+    property <bool> choosing-dependency: false;
+
+    // Cor escolhida e rótulos fixos.
+    property <color> habit-color: Theme.habit-colors[FormularioDeHabitoState.color-index];
+    property <[image]> choice-icons: [Icons.cat-workout, Icons.flame, Icons.heart, Icons.cat-generic, Icons.zap, Icons.timer];
+    property <[string]> choice-labels: ["Halter", "Chama", "Coração", "Alvo", "Raio", "Cronômetro"];
+    property <[string]> color-labels: ["Laranja", "Âmbar", "Verde", "Azul", "Índigo", "Roxo", "Rosa", "Ardósia"];
+    property <[string]> category-labels: ["Genérico", "Treino", "Alimentação", "Hidratação", "Leitura", "Estudos", "Sono"];
+    property <[image]> mech-icons: [Icons.mech-checkbox, Icons.mech-subtasks, Icons.mech-counter, Icons.mech-duration, Icons.mech-quantity];
+    property <[string]> mech-labels: ["Checkbox", "Subtarefas", "Contador", "Duração", "Quantidade"];
+    property <[string]> mech-descriptions: ["Feito ou não feito", "Lista de etapas", "Toques: +1, +1…", "Minutos ou horas", "Valor com unidade"];
+    property <[string]> day-letters: ["D", "S", "T", "Q", "Q", "S", "S"];
+    property <[string]> day-names: ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
+
+    // Rolagem até a seção do primeiro erro (pedido do Rust).
+    property <int> scroll-request: FormularioDeHabitoState.scroll-token;
+    changed scroll-request => {
+        if (FormularioDeHabitoState.scroll-token > 0) {
+            let section = FormularioDeHabitoState.scroll-section;
+            let top = section == 0 ? sec-identity.y
+                : section == 1 ? sec-tracking.y
+                : section == 2 ? sec-goals.y
+                : section == 3 ? sec-recurrence.y
+                : section == 4 ? sec-period.y
+                : sec-dependencies.y;
+            flick.content-y = -max(0px, min(top - Theme.space-l, flick.content-height - flick.height));        }
+    }
+
     VerticalLayout {
-        padding-left: Theme.page-x;
-        padding-right: Theme.page-x;
-        padding-top: Theme.space-xl;
-        spacing: Theme.space-l;
-
-        ScreenHeader {
-            title: FormularioDeHabitoState.title;
-            large: false;
-            leading: HeaderLeading.close;
-            close => {
-                Nav.back();
-            }
-        }
-        Flickable {
-            vertical-stretch: 1;
+        // ---------- Barra ----------
+        HorizontalLayout {
+            padding-left: Theme.space-m;
+            padding-right: Theme.space-m;
+            padding-top: Theme.space-l;
+            padding-bottom: Theme.space-s;
+            spacing: Theme.space-xs;
             VerticalLayout {
-                padding-bottom: Theme.space-xxl;
-                alignment: start;
-                spacing: Theme.space-l;
-
-                Card {
-                    Label {
-                        text: FormularioDeHabitoState.detail;
-                        text-style: Theme.type-body;
-                        wrap: word-wrap;
+                alignment: center;
+                IconButton {
+                    bordered: false;
+                    icon: Icons.x;
+                    accessible-label: "Fechar sem salvar";
+                    clicked => {
+                        Nav.back();
                     }
-                    Label {
-                        text: "Tela em construção.";
-                        text-style: Theme.type-caption;
-                        color: Theme.text-muted;
+                }
+            }
+            VerticalLayout {
+                horizontal-stretch: 1;
+                min-width: 0px;
+                alignment: center;
+                Label {
+                    text: FormularioDeHabitoState.title;
+                    text-style: Theme.type-section;
+                    overflow: elide;
+                }
+                Label {
+                    text: FormularioDeHabitoState.subtitle;
+                    text-style: Theme.type-caption;
+                    color: Theme.text-muted;
+                    overflow: elide;
+                }
+            }
+            VerticalLayout {
+                alignment: center;
+                TextButton {
+                    text: "Salvar";
+                    clicked => {
+                        FormularioDeHabitoState.save();
                     }
                 }
             }
         }
-        PrimaryButton {
-            text: "Salvar";
-            clicked => {
-                FormularioDeHabitoState.save();
+
+        // ---------- Conteúdo ----------
+        flick := Flickable {
+            vertical-stretch: 1;
+            VerticalLayout {
+                padding-left: Theme.page-x;
+                padding-right: Theme.page-x;
+                padding-top: Theme.space-s;
+                padding-bottom: Theme.space-xxl;
+                alignment: start;
+                spacing: Theme.space-xxl;
+
+                // Identidade
+                sec-identity := Section {
+                    content-spacing: Theme.space-m + Theme.space-xxs;
+                    HorizontalLayout {
+                        spacing: Theme.space-m + Theme.space-xxs;
+                        VerticalLayout {
+                            alignment: start;
+                            padding-top: Theme.space-xl - Theme.space-xs;
+                            IconBox {
+                                width: Theme.icon-box-xl;
+                                height: Theme.icon-box-xl;
+                                border-radius: Theme.radius-card;
+                                icon: Icons.by-name(FormularioDeHabitoState.icon-name);
+                                tint: root.habit-color;
+                                fill: root.habit-color.with-alpha(Theme.dark ? 0.15 : 0.10);
+                            }
+                        }
+                        Col {
+                            TextField {
+                                label: "Nome";
+                                text <=> FormularioDeHabitoState.name;
+                                error: FormularioDeHabitoState.error-name;
+                            }
+                        }
+                    }
+                    MultilineField {
+                        label: "Descrição (opcional)";
+                        text <=> FormularioDeHabitoState.description;
+                    }
+                }
+
+                // Ícone e cor
+                VerticalLayout {
+                    spacing: Theme.space-s + Theme.space-xxs;
+                    SectionTitle {
+                        text: "ÍCONE E COR";
+                    }
+                    Card {
+                        content-spacing: Theme.space-l;
+                        HorizontalLayout {
+                            spacing: Theme.space-xs + Theme.space-xxs;
+                            for choice[i] in root.choice-icons: IconChoice {
+                                icon: choice;
+                                label: root.choice-labels[i];
+                                selected: FormularioDeHabitoState.icon-index == i;
+                                tint: root.habit-color;
+                                clicked => {
+                                    FormularioDeHabitoState.pick-icon(i);
+                                }
+                            }
+                        }
+                        HorizontalLayout {
+                            alignment: space-between;
+                            for swatch-color[i] in Theme.habit-colors: ColorSwatch {
+                                swatch: swatch-color;
+                                label: root.color-labels[i];
+                                selected: FormularioDeHabitoState.color-index == i;
+                                clicked => {
+                                    FormularioDeHabitoState.pick-color(i);
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Categoria: chips em duas linhas (3 + 4), como a quebra do design.
+                VerticalLayout {
+                    spacing: Theme.space-s + Theme.space-xxs;
+                    SectionTitle {
+                        text: "CATEGORIA";
+                    }
+                    VerticalLayout {
+                        spacing: Theme.space-xs;
+                        HorizontalLayout {
+                            spacing: Theme.space-s;
+                            alignment: start;
+                            for i in [0, 1, 2]: Chip {
+                                text: root.category-labels[i];
+                                selected: FormularioDeHabitoState.category-index == i;
+                                clicked => {
+                                    FormularioDeHabitoState.pick-category(i);
+                                }
+                            }
+                        }
+                        HorizontalLayout {
+                            spacing: Theme.space-s;
+                            alignment: start;
+                            for i in [3, 4, 5, 6]: Chip {
+                                text: root.category-labels[i];
+                                selected: FormularioDeHabitoState.category-index == i;
+                                clicked => {
+                                    FormularioDeHabitoState.pick-category(i);
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Acompanhamento
+                sec-tracking := Section {
+                    SectionTitle {
+                        text: "ACOMPANHAMENTO";
+                    }
+                    VerticalLayout {
+                        spacing: Theme.space-s;
+                        if !FormularioDeHabitoState.tracking-locked: VerticalLayout {
+                            spacing: Theme.space-s;
+                            HorizontalLayout {
+                                spacing: Theme.space-s;
+                                for i in [0, 1]: MechCard {
+                                    label: root.mech-labels[i];
+                                    description: root.mech-descriptions[i];
+                                    icon: root.mech-icons[i];
+                                    tint: root.habit-color;
+                                    selected: FormularioDeHabitoState.tracking-index == i;
+                                    clicked => {
+                                        FormularioDeHabitoState.pick-tracking(i);
+                                    }
+                                }
+                            }
+                            HorizontalLayout {
+                                spacing: Theme.space-s;
+                                for i in [2, 3]: MechCard {
+                                    label: root.mech-labels[i];
+                                    description: root.mech-descriptions[i];
+                                    icon: root.mech-icons[i];
+                                    tint: root.habit-color;
+                                    selected: FormularioDeHabitoState.tracking-index == i;
+                                    clicked => {
+                                        FormularioDeHabitoState.pick-tracking(i);
+                                    }
+                                }
+                            }
+                            HorizontalLayout {
+                                MechCard {
+                                    label: root.mech-labels[4];
+                                    description: root.mech-descriptions[4];
+                                    icon: root.mech-icons[4];
+                                    tint: root.habit-color;
+                                    selected: FormularioDeHabitoState.tracking-index == 4;
+                                    clicked => {
+                                        FormularioDeHabitoState.pick-tracking(4);
+                                    }
+                                }
+                            }
+                        }
+                        // Água e alimentação: só o mecanismo fixo, com cadeado (PROVISÓRIO).
+                        if FormularioDeHabitoState.tracking-locked: MechCard {
+                            label: root.mech-labels[FormularioDeHabitoState.tracking-index];
+                            description: root.mech-descriptions[FormularioDeHabitoState.tracking-index];
+                            icon: root.mech-icons[FormularioDeHabitoState.tracking-index];
+                            tint: root.habit-color;
+                            selected: true;
+                            locked: true;
+                        }
+
+                        // Subtarefas
+                        if FormularioDeHabitoState.tracking-index == 1: Card {
+                            content-spacing: 0px;
+                            Label {
+                                min-height: Theme.touch-min;
+                                text: FormularioDeHabitoState.subtasks-title;
+                                text-style: Theme.type-card-title;
+                                vertical-alignment: center;
+                            }
+                            for subtask-name[i] in FormularioDeHabitoState.subtask-names: SubtaskRow {
+                                number: i + 1;
+                                name: subtask-name;
+                                detail: FormularioDeHabitoState.subtask-details[i];
+                                edited(new-name, new-detail) => {
+                                    FormularioDeHabitoState.subtask-edited(i, new-name, new-detail);
+                                }
+                                removed => {
+                                    FormularioDeHabitoState.remove-subtask(i);
+                                }
+                            }
+                            if FormularioDeHabitoState.error-subtasks != "": ErrorText {
+                                text: FormularioDeHabitoState.error-subtasks;
+                            }
+                            Rectangle {
+                                height: Theme.space-s;
+                            }
+                            DashedAction {
+                                text: "Adicionar exercício";
+                                clicked => {
+                                    FormularioDeHabitoState.add-subtask();
+                                }
+                            }
+                            Rectangle {
+                                height: Theme.space-m;
+                            }
+                            HorizontalLayout {
+                                spacing: Theme.space-m;
+                                VerticalLayout {
+                                    horizontal-stretch: 1;
+                                    min-width: 0px;
+                                    alignment: center;
+                                    spacing: Theme.space-xxs;
+                                    Label {
+                                        text: "Concluir automaticamente";
+                                        text-style: Theme.type-control;
+                                    }
+                                    Label {
+                                        text: "Ao marcar todas as subtarefas. A conclusão manual continua disponível.";
+                                        text-style: Theme.type-caption;
+                                        color: Theme.text-muted;
+                                        wrap: word-wrap;
+                                    }
+                                }
+                                VerticalLayout {
+                                    alignment: center;
+                                    Toggle {
+                                        on: FormularioDeHabitoState.auto-complete;
+                                        accessible-label: "Concluir automaticamente";
+                                        toggled(value) => {
+                                            FormularioDeHabitoState.set-auto-complete(value);
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        // Contador, duração e quantidade
+                        if FormularioDeHabitoState.show-value-fields: Card {
+                            HorizontalLayout {
+                                spacing: Theme.space-m;
+                                Col {
+                                    TextField {
+                                        label: "Valor por registro";
+                                        text <=> FormularioDeHabitoState.step;
+                                        input-type: InputType.decimal;
+                                        error: FormularioDeHabitoState.error-step;
+                                    }
+                                }
+                                Col {
+                                    TextField {
+                                        label: "Unidade";
+                                        text <=> FormularioDeHabitoState.unit;
+                                        enabled: !FormularioDeHabitoState.unit-locked;
+                                        error: FormularioDeHabitoState.error-unit;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Metas
+                sec-goals := Section {
+                    SectionTitle {
+                        text: "METAS";
+                    }
+                    HorizontalLayout {
+                        spacing: Theme.space-s + Theme.space-xxs;
+                        GoalCard {
+                            title: "Meta mínima";
+                            hint: "Mantém a sequência";
+                            if FormularioDeHabitoState.goals-mode == 0: ValueBox {
+                                text: "Concluído";
+                                checked: true;
+                            }
+                            if FormularioDeHabitoState.goals-mode == 1: SuffixField {
+                                label: "Meta mínima";
+                                text <=> FormularioDeHabitoState.goal-min;
+                                suffix: FormularioDeHabitoState.goal-total;
+                                placeholder: FormularioDeHabitoState.goal-min-label;
+                                error: FormularioDeHabitoState.error-goal-min;
+                            }
+                            if FormularioDeHabitoState.goals-mode == 2: SuffixField {
+                                label: "Meta mínima";
+                                text <=> FormularioDeHabitoState.goal-min;
+                                suffix: FormularioDeHabitoState.unit;
+                                error: FormularioDeHabitoState.error-goal-min;
+                            }
+                            if FormularioDeHabitoState.goals-mode == 3: ValueBox {
+                                text: FormularioDeHabitoState.goal-min-label;
+                            }
+                        }
+                        GoalCard {
+                            title: "Meta ideal";
+                            hint: "Conta como dia perfeito";
+                            if FormularioDeHabitoState.goals-mode == 0: ValueBox {
+                                text: "Concluído";
+                                checked: true;
+                            }
+                            if FormularioDeHabitoState.goals-mode == 1: ValueBox {
+                                text: FormularioDeHabitoState.goal-ideal-label;
+                            }
+                            if FormularioDeHabitoState.goals-mode == 2: SuffixField {
+                                label: "Meta ideal";
+                                text <=> FormularioDeHabitoState.goal-ideal;
+                                suffix: FormularioDeHabitoState.unit;
+                                error: FormularioDeHabitoState.error-goal-ideal;
+                            }
+                            if FormularioDeHabitoState.goals-mode == 3: ValueBox {
+                                text: FormularioDeHabitoState.goal-ideal-label;
+                            }
+                        }
+                    }
+                }
+
+                // Recorrência
+                sec-recurrence := Section {
+                    SectionTitle {
+                        text: "RECORRÊNCIA";
+                    }
+                    Card {
+                        content-spacing: Theme.space-l;
+                        Segmented {
+                            options: ["Diária", "Semanal", "Mensal"];
+                            current: FormularioDeHabitoState.frequency-index;
+                            selected(index) => {
+                                FormularioDeHabitoState.pick-frequency(index);
+                            }
+                        }
+                        if FormularioDeHabitoState.frequency-index != 2: VerticalLayout {
+                            spacing: Theme.space-s;
+                            FieldLabel {
+                                text: "Dias da semana";
+                            }
+                            HorizontalLayout {
+                                alignment: space-between;
+                                for flag[i] in FormularioDeHabitoState.weekdays: DayCircle {
+                                    letter: root.day-letters[i];
+                                    full-name: root.day-names[i];
+                                    marked: flag;
+                                    tint: root.habit-color;
+                                    clicked => {
+                                        FormularioDeHabitoState.toggle-weekday(i);
+                                    }
+                                }
+                            }
+                            if FormularioDeHabitoState.error-weekdays != "": ErrorText {
+                                text: FormularioDeHabitoState.error-weekdays;
+                            }
+                        }
+                        if FormularioDeHabitoState.frequency-index == 2: VerticalLayout {
+                            spacing: Theme.space-xs;
+                            FieldLabel {
+                                text: "Dias do mês";
+                            }
+                            // Chips em 4 colunas; cada linha tem a altura da área de toque.
+                            Rectangle {
+                                property <length> cell: (self.width - 3 * Theme.space-s) / 4;
+                                height: ceil(FormularioDeHabitoState.month-days.length / 4) * Theme.touch-min;
+                                for day[i] in FormularioDeHabitoState.month-days: MonthDayChip {
+                                    x: mod(i, 4) * (parent.cell + Theme.space-s);
+                                    y: floor(i / 4) * Theme.touch-min;
+                                    width: parent.cell;
+                                    height: Theme.touch-min;
+                                    text: "Dia " + day;
+                                    clicked => {
+                                        FormularioDeHabitoState.remove-month-day(i);
+                                    }
+                                }
+                            }
+                            if !root.adding-month-day: HorizontalLayout {
+                                alignment: start;
+                                AddDayPill {
+                                    clicked => {
+                                        root.adding-month-day = true;
+                                    }
+                                }
+                            }
+                            if root.adding-month-day: VerticalLayout {
+                                spacing: Theme.space-xs;
+                                TextField {
+                                    label: "Dia do mês";
+                                    placeholder: "1 a 31";
+                                    text <=> root.month-day-text;
+                                    input-type: InputType.number;
+                                    error: root.month-day-error;
+                                    accepted => {
+                                        root.month-day-error = FormularioDeHabitoState.add-month-day(root.month-day-text);
+                                        if (root.month-day-error == "") {
+                                            root.month-day-text = "";
+                                            root.adding-month-day = false;
+                                        }
+                                    }
+                                }
+                                HorizontalLayout {
+                                    alignment: end;
+                                    spacing: Theme.space-s;
+                                    TextButton {
+                                        text: "Cancelar";
+                                        muted: true;
+                                        clicked => {
+                                            root.month-day-text = "";
+                                            root.month-day-error = "";
+                                            root.adding-month-day = false;
+                                        }
+                                    }
+                                    TextButton {
+                                        text: "Adicionar dia";
+                                        clicked => {
+                                            root.month-day-error = FormularioDeHabitoState.add-month-day(root.month-day-text);
+                                            if (root.month-day-error == "") {
+                                                root.month-day-text = "";
+                                                root.adding-month-day = false;
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            if FormularioDeHabitoState.error-month-days != "": ErrorText {
+                                text: FormularioDeHabitoState.error-month-days;
+                            }
+                        }
+                        // Horário
+                        Rectangle {
+                            height: Theme.border-thin;
+                            background: Theme.line;
+                        }
+                        VerticalLayout {
+                            spacing: Theme.space-xs;
+                            HorizontalLayout {
+                                spacing: Theme.space-m;
+                                VerticalLayout {
+                                    alignment: center;
+                                    Icon {
+                                        source: Icons.clock;
+                                        tint: Theme.text-muted;
+                                        size: Theme.icon-s + Theme.border-strong;
+                                    }
+                                }
+                                VerticalLayout {
+                                    horizontal-stretch: 1;
+                                    alignment: center;
+                                    Label {
+                                        text: "Horário";
+                                        text-style: Theme.type-body;
+                                        font-weight: Theme.weight-semibold;
+                                    }
+                                }
+                                SuffixField {
+                                    width: Theme.touch-min * 2 + Theme.space-xl;
+                                    label: "Horário";
+                                    placeholder: "HH:MM";
+                                    text <=> FormularioDeHabitoState.time;
+                                    input-type: InputType.text;
+                                    error: FormularioDeHabitoState.error-time;
+                                    show-error: false;
+                                }
+                            }
+                            if FormularioDeHabitoState.error-time != "": ErrorText {
+                                text: FormularioDeHabitoState.error-time;
+                            }
+                        }
+                    }
+                }
+
+                // Lembretes locais
+                VerticalLayout {
+                    spacing: Theme.space-s + Theme.space-xxs;
+                    SectionTitle {
+                        text: "LEMBRETES LOCAIS";
+                    }
+                    Card {
+                        content-spacing: Theme.space-s;
+                        for reminder-title[i] in FormularioDeHabitoState.reminder-titles: ReminderRow {
+                            title: reminder-title;
+                            detail: FormularioDeHabitoState.reminder-details[i];
+                            enabled: FormularioDeHabitoState.reminder-enabled[i];
+                            toggled(value) => {
+                                FormularioDeHabitoState.toggle-reminder(i, value);
+                            }
+                        }
+                        if !root.adding-reminder: AddAction {
+                            text: "Adicionar lembrete";
+                            clicked => {
+                                root.adding-reminder = true;
+                            }
+                        }
+                        if root.adding-reminder: VerticalLayout {
+                            spacing: Theme.space-s;
+                            TextField {
+                                label: "Horário";
+                                placeholder: "HH:MM";
+                                text <=> root.reminder-text;
+                                error: root.reminder-error;
+                            }
+                            HorizontalLayout {
+                                spacing: Theme.space-m;
+                                VerticalLayout {
+                                    horizontal-stretch: 1;
+                                    min-width: 0px;
+                                    alignment: center;
+                                    Label {
+                                        text: "Se ainda estiver pendente";
+                                        text-style: Theme.type-control;
+                                        wrap: word-wrap;
+                                    }
+                                }
+                                VerticalLayout {
+                                    alignment: center;
+                                    Toggle {
+                                        on: root.reminder-pending;
+                                        accessible-label: "Se ainda estiver pendente";
+                                        toggled(value) => {
+                                            root.reminder-pending = value;
+                                        }
+                                    }
+                                }
+                            }
+                            HorizontalLayout {
+                                alignment: end;
+                                spacing: Theme.space-s;
+                                TextButton {
+                                    text: "Cancelar";
+                                    muted: true;
+                                    clicked => {
+                                        root.reminder-text = "";
+                                        root.reminder-pending = false;
+                                        root.reminder-error = "";
+                                        root.adding-reminder = false;
+                                    }
+                                }
+                                TextButton {
+                                    text: "Adicionar";
+                                    clicked => {
+                                        root.reminder-error = FormularioDeHabitoState.add-reminder(root.reminder-text, root.reminder-pending);
+                                        if (root.reminder-error == "") {
+                                            root.reminder-text = "";
+                                            root.reminder-pending = false;
+                                            root.adding-reminder = false;
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Período
+                sec-period := Section {
+                    SectionTitle {
+                        text: "PERÍODO";
+                    }
+                    HorizontalLayout {
+                        spacing: Theme.space-s + Theme.space-xxs;
+                        Col {
+                            TextField {
+                                label: "Início";
+                                placeholder: "dd/mm/aaaa";
+                                text <=> FormularioDeHabitoState.start-date;
+                                error: FormularioDeHabitoState.error-start;
+                            }
+                        }
+                        Col {
+                            TextField {
+                                label: "Término (opcional)";
+                                placeholder: "Sem data";
+                                text <=> FormularioDeHabitoState.end-date;
+                                error: FormularioDeHabitoState.error-end;
+                            }
+                        }
+                    }
+                }
+
+                // Dependências
+                sec-dependencies := Section {
+                    SectionTitle {
+                        text: "DEPENDÊNCIAS";
+                    }
+                    Card {
+                        content-spacing: Theme.space-s + Theme.space-xxs;
+                        Label {
+                            text: "Este hábito só fica disponível depois que os hábitos abaixo forem concluídos no dia.";
+                            text-style: Theme.type-control;
+                            font-weight: Theme.weight-regular;
+                            color: Theme.text-muted;
+                            wrap: word-wrap;
+                        }
+                        for dependency-name[i] in FormularioDeHabitoState.dependency-names: DependencyRow {
+                            name: dependency-name;
+                            detail: FormularioDeHabitoState.dependency-details[i];
+                            removed => {
+                                FormularioDeHabitoState.remove-dependency(i);
+                            }
+                        }
+                        if FormularioDeHabitoState.error-dependencies != "": ErrorText {
+                            text: FormularioDeHabitoState.error-dependencies;
+                        }
+                        if !root.choosing-dependency && FormularioDeHabitoState.dependency-option-names.length > 0: AddAction {
+                            text: "Adicionar dependência";
+                            clicked => {
+                                root.choosing-dependency = true;
+                            }
+                        }
+                        if root.choosing-dependency: VerticalLayout {
+                            spacing: Theme.space-s;
+                            for option-name[i] in FormularioDeHabitoState.dependency-option-names: DependencyOption {
+                                name: option-name;
+                                detail: FormularioDeHabitoState.dependency-option-details[i];
+                                clicked => {
+                                    FormularioDeHabitoState.add-dependency(i);
+                                    root.choosing-dependency = false;
+                                }
+                            }
+                            HorizontalLayout {
+                                alignment: end;
+                                TextButton {
+                                    text: "Cancelar";
+                                    muted: true;
+                                    clicked => {
+                                        root.choosing-dependency = false;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // ---------- Rodapé fixo ----------
+        Rectangle {
+            height: Theme.border-thin;
+            background: Theme.line;
+        }
+        VerticalLayout {
+            padding-left: Theme.page-x;
+            padding-right: Theme.page-x;
+            padding-top: Theme.space-m;
+            padding-bottom: Theme.space-m;
+            spacing: Theme.space-s;
+            if FormularioDeHabitoState.error-general != "": ErrorText {
+                text: FormularioDeHabitoState.error-general;
+            }
+            HorizontalLayout {
+                spacing: Theme.space-s + Theme.space-xxs;
+                TemplateButton {
+                    horizontal-stretch: 1;
+                    text: "Salvar template";
+                    clicked => {
+                        FormularioDeHabitoState.save-template();
+                    }
+                }
+                PrimaryButton {
+                    horizontal-stretch: 1.4;
+                    min-width: 0px;
+                    preferred-width: 0px;
+                    text: FormularioDeHabitoState.primary-label;
+                    clicked => {
+                        FormularioDeHabitoState.save();
+                    }
+                }
             }
         }
     }
