@@ -330,7 +330,7 @@ mod tests {
 
     use super::*;
     use crate::testing::{
-        TestEnv, checkbox, date, food_habit, test_env, time, water_habit, workout,
+        TestEnv, checkbox, food_habit, test_env, time, water_habit, workout,
     };
 
     fn named_draft(env: &TestEnv, kind: HabitKind, name: &str) -> FormDraft {
