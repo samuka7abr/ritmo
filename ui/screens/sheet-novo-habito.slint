@@ -1,132 +1,315 @@
 // Ritmo · Sheet Novo hábito (+). Sheet por cima da aba atual. Spec: docs/telas/sheet-novo-habito.md.
-// PLACEHOLDER (onda 1.5): tipos e registro rápido. Conteúdo real da sessão S2.
+// Medidas e textos: docs/ritmo-design-handoff/screens/CreateSheet.dc.html.
 
 import { Theme } from "../theme.slint";
 import { Icons } from "../icons.slint";
-import { Tab } from "../types.slint";
-import { Label, SecondaryButton, IconButton, BottomSheet } from "../components.slint";
+import { Category, Tab } from "../types.slint";
+import { Label, Icon, BottomSheet } from "../components.slint";
 import { Nav, Sheet } from "../nav.slint";
 
 export global SheetNovoHabitoState {
-    // Registro rápido. O Rust decide o destino: sem o hábito de Alimentação (ou de
-    // Hidratação) cadastrado, abre o Formulário de criação (decisão D4).
-    callback quick-meal();
-    callback quick-water();
+    // Cartões `Alimentação` e `Hidratação` e Registro rápido (`Refeição`, `Água`): o Rust decide o
+    // destino. Com o hábito do tipo cadastrado abre Nova refeição / Hidratação; sem ele, o
+    // Formulário de criação pré-preenchido (decisão D4; água com meta de 3.000 ml).
+    callback open-food();
+    callback open-water();
 }
 
-// Preencher o pai (a janela) no uso: `width: parent.width; height: parent.height;`.
-export component SheetNovoHabitoScreen inherits BottomSheet {
-    open: Nav.sheet == Sheet.create;
-    sheet-height: 520px;
-    dismissed => {
-        Nav.close-sheet();
+// Cartão de tipo: ícone em quadrado de 36 (cor da categoria em alpha), nome e descrição.
+component TypeCard inherits Rectangle {
+    in property <string> name;
+    in property <string> description;
+    in property <image> icon;
+    in property <Category> category;
+    // `Usar template`: ícone neutro (surface-2 e texto), não a cor de uma categoria.
+    in property <bool> neutral: false;
+    callback clicked();
+
+    min-width: 0px;
+    preferred-width: 0px;
+    horizontal-stretch: 1;
+    background: touch.pressed ? Theme.surface-2 : Theme.surface;
+    border-radius: Theme.radius-row;
+    border-width: Theme.border-thin;
+    border-color: Theme.line;
+    accessible-role: button;
+    accessible-label: root.name + ". " + root.description;
+    accessible-action-default => {
+        root.clicked();
     }
 
-    HorizontalLayout {
-        spacing: Theme.space-m;
+    touch := TouchArea {
+        clicked => {
+            root.clicked();
+        }
+    }
+    VerticalLayout {
+        padding: Theme.space-m + Theme.space-xxs;
+        spacing: Theme.space-s + Theme.space-xxs;
+        alignment: start;
+        HorizontalLayout {
+            alignment: start;
+            Rectangle {
+                width: Theme.icon-box-m;
+                height: Theme.icon-box-m;
+                border-radius: Theme.radius-item;
+                background: root.neutral ? Theme.surface-2 : Theme.category-soft(root.category);
+                Icon {
+                    source: root.icon;
+                    tint: root.neutral ? Theme.text : Theme.category-color(root.category);
+                    size: min(parent.width, parent.height) / 2;
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                }
+            }
+        }
         VerticalLayout {
-            horizontal-stretch: 1;
-            alignment: center;
-            spacing: Theme.space-xs;
+            spacing: Theme.space-xxs;
             Label {
-                text: "Novo hábito";
-                text-style: Theme.type-sheet-title;
+                text: root.name;
+                text-style: Theme.type-body;
+                font-weight: Theme.weight-semibold;
+                overflow: elide;
             }
             Label {
-                text: "Escolha o tipo. Você ajusta tudo no próximo passo.";
+                text: root.description;
                 text-style: Theme.type-caption;
                 color: Theme.text-muted;
                 wrap: word-wrap;
             }
         }
+    }
+}
+
+// Botão do Registro rápido: 48 de altura, ícone na cor da categoria e rótulo.
+component QuickButton inherits Rectangle {
+    in property <string> text;
+    in property <image> icon;
+    in property <color> tint;
+    callback clicked();
+
+    min-width: 0px;
+    preferred-width: 0px;
+    horizontal-stretch: 1;
+    height: Theme.input-height;
+    border-radius: Theme.radius-input;
+    background: touch.pressed ? Theme.line : Theme.surface-2;
+    animate background { duration: Theme.motion-fast; easing: ease-out; }
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-action-default => {
+        root.clicked();
+    }
+
+    touch := TouchArea {
+        clicked => {
+            root.clicked();
+        }
+    }
+    HorizontalLayout {
+        alignment: center;
+        spacing: Theme.space-s;
         VerticalLayout {
-            alignment: start;
-            IconButton {
-                icon: Icons.x;
-                accessible-label: "Fechar";
-                clicked => {
-                    Nav.close-sheet();
+            alignment: center;
+            Icon {
+                source: root.icon;
+                tint: root.tint;
+                size: Theme.icon-s;
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            Label {
+                text: root.text;
+                text-style: Theme.type-control;
+            }
+        }
+    }
+}
+
+// ✕ de 44: círculo surface-2.
+component CloseCircle inherits Rectangle {
+    callback clicked();
+
+    width: Theme.touch-min;
+    height: Theme.touch-min;
+    border-radius: self.width / 2;
+    background: touch.pressed ? Theme.line : Theme.surface-2;
+    accessible-role: button;
+    accessible-label: "Fechar";
+    accessible-action-default => {
+        root.clicked();
+    }
+
+    touch := TouchArea {
+        clicked => {
+            root.clicked();
+        }
+    }
+    Icon {
+        source: Icons.x;
+        tint: Theme.text;
+        size: Theme.icon-m;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+    }
+}
+
+// Preencher o pai (a janela) no uso: `width: parent.width; height: parent.height;`.
+export component SheetNovoHabitoScreen inherits BottomSheet {
+    // Altura do conteúdo + alça (padding de cima do BottomSheet) + 28 embaixo, como no design.
+    sheet-height: content.preferred-height + Theme.space-section + Theme.space-xs + Theme.space-section;
+    open: Nav.sheet == Sheet.create;
+    // Scrim e ✕ fecham o sheet (P-S2). Voltar do Android fecha pela pilha do Navigator.
+    dismissed => {
+        Nav.close-sheet();
+    }
+
+    content := VerticalLayout {
+        spacing: Theme.space-l;
+
+        HorizontalLayout {
+            spacing: Theme.space-m;
+            VerticalLayout {
+                horizontal-stretch: 1;
+                alignment: start;
+                spacing: Theme.space-xs;
+                Label {
+                    text: "Novo hábito";
+                    text-style: Theme.type-stat;
+                }
+                Label {
+                    text: "Escolha o tipo. Você ajusta tudo no próximo passo.";
+                    text-style: Theme.type-control;
+                    font-weight: Theme.weight-regular;
+                    color: Theme.text-muted;
+                    wrap: word-wrap;
+                }
+            }
+            VerticalLayout {
+                alignment: start;
+                CloseCircle {
+                    clicked => {
+                        Nav.close-sheet();
+                    }
                 }
             }
         }
-    }
-    HorizontalLayout {
-        spacing: Theme.space-s;
-        SecondaryButton {
-            text: "Genérico";
-            clicked => {
-                Nav.open-form-create("generic");
+
+        VerticalLayout {
+            spacing: Theme.space-s + Theme.space-xxs;
+            HorizontalLayout {
+                spacing: Theme.space-s + Theme.space-xxs;
+                TypeCard {
+                    name: "Genérico";
+                    description: "Checkbox, contador ou duração";
+                    icon: Icons.cat-generic;
+                    category: Category.generic;
+                    clicked => {
+                        Nav.open-form-create("generic");
+                    }
+                }
+                TypeCard {
+                    name: "Treino";
+                    description: "Exercícios como subtarefas";
+                    icon: Icons.cat-workout;
+                    category: Category.workout;
+                    clicked => {
+                        Nav.open-form-create("workout");
+                    }
+                }
+            }
+            HorizontalLayout {
+                spacing: Theme.space-s + Theme.space-xxs;
+                TypeCard {
+                    name: "Alimentação";
+                    description: "Refeições, calorias e macros";
+                    icon: Icons.cat-food;
+                    category: Category.food;
+                    clicked => {
+                        SheetNovoHabitoState.open-food();
+                    }
+                }
+                TypeCard {
+                    name: "Hidratação";
+                    description: "Meta diária de água";
+                    icon: Icons.cat-water;
+                    category: Category.water;
+                    clicked => {
+                        SheetNovoHabitoState.open-water();
+                    }
+                }
+            }
+            HorizontalLayout {
+                spacing: Theme.space-s + Theme.space-xxs;
+                TypeCard {
+                    name: "Leitura";
+                    description: "Páginas ou minutos por dia";
+                    icon: Icons.cat-reading;
+                    category: Category.reading;
+                    clicked => {
+                        Nav.open-form-create("reading");
+                    }
+                }
+                TypeCard {
+                    name: "Estudos";
+                    description: "Sessões com duração";
+                    icon: Icons.cat-study;
+                    category: Category.study;
+                    clicked => {
+                        Nav.open-form-create("study");
+                    }
+                }
+            }
+            HorizontalLayout {
+                spacing: Theme.space-s + Theme.space-xxs;
+                TypeCard {
+                    name: "Sono";
+                    description: "Horas dormidas e horário";
+                    icon: Icons.cat-sleep;
+                    category: Category.sleep;
+                    clicked => {
+                        Nav.open-form-create("sleep");
+                    }
+                }
+                // PROVISÓRIO (P-S4): abre Hábitos; a seção Templates fica por conta da tela.
+                TypeCard {
+                    name: "Usar template";
+                    description: "Rotinas salvas por você";
+                    icon: Icons.template;
+                    neutral: true;
+                    clicked => {
+                        Nav.select-tab(Tab.habits);
+                    }
+                }
             }
         }
-        SecondaryButton {
-            text: "Treino";
-            clicked => {
-                Nav.open-form-create("workout");
+
+        VerticalLayout {
+            spacing: Theme.space-s + Theme.space-xxs;
+            Label {
+                text: "REGISTRO RÁPIDO";
+                text-style: Theme.type-label-caps;
+                color: Theme.text-muted;
             }
-        }
-    }
-    HorizontalLayout {
-        spacing: Theme.space-s;
-        SecondaryButton {
-            text: "Alimentação";
-            clicked => {
-                Nav.open-form-create("food");
-            }
-        }
-        SecondaryButton {
-            text: "Hidratação";
-            clicked => {
-                Nav.open-form-create("water");
-            }
-        }
-    }
-    HorizontalLayout {
-        spacing: Theme.space-s;
-        SecondaryButton {
-            text: "Leitura";
-            clicked => {
-                Nav.open-form-create("reading");
-            }
-        }
-        SecondaryButton {
-            text: "Estudos";
-            clicked => {
-                Nav.open-form-create("study");
-            }
-        }
-    }
-    HorizontalLayout {
-        spacing: Theme.space-s;
-        SecondaryButton {
-            text: "Sono";
-            clicked => {
-                Nav.open-form-create("sleep");
-            }
-        }
-        SecondaryButton {
-            text: "Usar template";
-            clicked => {
-                Nav.select-tab(Tab.habits);
-            }
-        }
-    }
-    Label {
-        text: "REGISTRO RÁPIDO";
-        text-style: Theme.type-label-caps;
-        color: Theme.text-muted;
-    }
-    HorizontalLayout {
-        spacing: Theme.space-s;
-        SecondaryButton {
-            text: "Refeição";
-            clicked => {
-                SheetNovoHabitoState.quick-meal();
-            }
-        }
-        SecondaryButton {
-            text: "Água";
-            clicked => {
-                SheetNovoHabitoState.quick-water();
+            HorizontalLayout {
+                spacing: Theme.space-s + Theme.space-xxs;
+                QuickButton {
+                    text: "Refeição";
+                    icon: Icons.cat-food;
+                    tint: Theme.category-color(Category.food);
+                    clicked => {
+                        SheetNovoHabitoState.open-food();
+                    }
+                }
+                QuickButton {
+                    text: "Água";
+                    icon: Icons.cat-water;
+                    tint: Theme.category-color(Category.water);
+                    clicked => {
+                        SheetNovoHabitoState.open-water();
+                    }
+                }
             }
         }
     }
