@@ -265,4 +265,16 @@ impl NutritionRepo for MemoryStore {
         defs.sort_by_key(|d| d.sort_order);
         Ok(defs)
     }
+
+    // --- Tela Alimentação ---
+
+    /// O `MealDraft` não tem descrição (nenhuma tela a edita): em memória nenhuma refeição
+    /// tem.
+    fn meal_descriptions(
+        &self,
+        _from: NaiveDate,
+        _to: NaiveDate,
+    ) -> AppResult<Vec<(MealId, String)>> {
+        Ok(Vec::new())
+    }
 }

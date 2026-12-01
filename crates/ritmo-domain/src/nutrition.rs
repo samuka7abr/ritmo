@@ -545,6 +545,399 @@ impl MealDraft {
     }
 }
 
+// --- Tela Alimentação ---
+
+/// Dias da barra "Últimos 7 dias", terminando hoje.
+pub const WEEK_DAYS: u64 = 7;
+/// Dias anteriores a hoje que o Histórico olha.
+pub const HISTORY_DAYS: u64 = 7;
+/// Quantos nutrientes o resumo de uma linha do Histórico mostra, no máximo.
+pub const HISTORY_HIGHLIGHT_COUNT: usize = 2;
+/// Ordem de prioridade dos nutrientes do resumo do Histórico (PROVISÓRIO, A8).
+pub const HISTORY_HIGHLIGHT_PRIORITY: [Nutrient; 4] = [
+    Nutrient::Protein,
+    Nutrient::Carbs,
+    Nutrient::Fat,
+    Nutrient::Fiber,
+];
+/// A escala do gráfico semanal é a meta de kcal vezes esta folga (2.400 vira 2.800, como no
+/// `.dc.html`) ou o maior dia, o que for maior.
+const CHART_HEADROOM: f64 = 7.0 / 6.0;
+
+/// Anel de calorias do dia.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct KcalRing {
+    /// Preenchimento de 0 a 1. Sem kcal informada ou sem meta o anel fica vazio (A4);
+    /// na meta ou acima dela, cheio (A6).
+    pub fraction: f64,
+    /// kcal que faltam para a meta. `None` sem kcal informada ou sem meta (A4); 0 na meta
+    /// ou acima dela (A6). Zero digitado é kcal informada: falta a meta inteira.
+    pub remaining: Option<f64>,
+}
+
+/// Anel de calorias e o que resta, a partir do total do dia (`None` = nenhuma refeição
+/// informou kcal, ausência e não zero) e da meta de kcal.
+pub fn kcal_ring(total: Option<f64>, goal: Option<KcalGoals>) -> KcalRing {
+    match (total, goal) {
+        (Some(total), Some(goal)) => KcalRing {
+            fraction: (total / goal.ideal()).clamp(0.0, 1.0),
+            remaining: Some((goal.ideal() - total).max(0.0)),
+        },
+        (Some(_), None) | (None, Some(_)) | (None, None) => KcalRing {
+            fraction: 0.0,
+            remaining: None,
+        },
+    }
+}
+
+/// Texto da nota de cobertura: `Informadas em 2 de 3 refeições. Fora deste total: Lanche.`
+/// `omitted` traz os nomes das refeições que ficaram de fora, na ordem de horário; com
+/// várias, `Lanche e Jantar` e `Lanche, Ceia e Jantar` (PROVISÓRIO, A3). Sem nomes, só a
+/// primeira frase.
+pub fn coverage_note_text(note: CoverageNote, omitted: &[&str]) -> String {
+    let mut text = format!(
+        "Informadas em {} de {} refeições.",
+        note.informed, note.in_day
+    );
+    let names = match omitted {
+        [] => None,
+        [only] => Some((*only).to_owned()),
+        [head @ .., last] => Some(format!("{} e {}", head.join(", "), last)),
+    };
+    if let Some(names) = names {
+        text.push_str(" Fora deste total: ");
+        text.push_str(&names);
+        text.push('.');
+    }
+    text
+}
+
+/// O que o cartão de refeição salva mostra no subtítulo (PROVISÓRIO, A10).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct SavedMealSummary {
+    /// kcal da refeição salva; `None` se não foi informada.
+    pub kcal: Option<f64>,
+    /// Nutrientes informados além de kcal (zero digitado conta).
+    pub other_nutrients: usize,
+}
+
+pub fn saved_meal_summary(nutrients: &NutrientAmounts) -> SavedMealSummary {
+    let kcal = nutrients.get(Nutrient::Kcal);
+    SavedMealSummary {
+        kcal,
+        other_nutrients: nutrients.len().saturating_sub(usize::from(kcal.is_some())),
+    }
+}
+
+/// Um dia da barra "Últimos 7 dias".
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct KcalDay {
+    pub date: NaiveDate,
+    /// `None` = nenhuma refeição do dia informou kcal: sem barra, e fora da média.
+    pub kcal: Option<f64>,
+    /// Altura da barra em relação ao topo da escala, de 0 a 1 (0 sem kcal).
+    pub fraction: f64,
+    /// Total acima da meta de kcal.
+    pub above_goal: bool,
+    /// Hoje: o dia em andamento.
+    pub is_today: bool,
+}
+
+/// Os 7 dias terminando hoje, com a média dos dias fechados.
+#[derive(Debug, Clone, PartialEq)]
+pub struct KcalWeek {
+    /// Do mais antigo (há 6 dias) até hoje.
+    pub days: Vec<KcalDay>,
+    /// Média das kcal dos dias fechados (sem hoje) que informaram kcal; `None` se nenhum
+    /// (PROVISÓRIO, A11).
+    pub average: Option<f64>,
+    /// Posição da linha de meta em relação ao topo da escala, de 0 a 1 (0 sem meta).
+    pub goal_fraction: f64,
+}
+
+/// Últimos 7 dias a partir dos totais diários de kcal (`kcal_totals_between`: só dias com
+/// kcal informada). Dia fora da janela é ignorado.
+pub fn kcal_week(
+    totals: &[(NaiveDate, f64)],
+    today: NaiveDate,
+    goal: Option<KcalGoals>,
+) -> KcalWeek {
+    let goal_kcal = goal.map(KcalGoals::ideal);
+    let kcal_of = |date: NaiveDate| {
+        totals
+            .iter()
+            .find(|(day, _)| *day == date)
+            .map(|(_, kcal)| *kcal)
+    };
+    let dated: Vec<(NaiveDate, Option<f64>)> = (0..WEEK_DAYS)
+        .rev()
+        .filter_map(|back| today.checked_sub_days(chrono::Days::new(back)))
+        .map(|date| (date, kcal_of(date)))
+        .collect();
+
+    let tallest = dated
+        .iter()
+        .filter_map(|(_, kcal)| *kcal)
+        .fold(0.0_f64, f64::max);
+    let chart_max = goal_kcal.map_or(tallest, |goal| (goal * CHART_HEADROOM).max(tallest));
+    let share = |kcal: f64| {
+        if chart_max > 0.0 {
+            (kcal / chart_max).clamp(0.0, 1.0)
+        } else {
+            0.0
+        }
+    };
+
+    let closed: Vec<f64> = dated
+        .iter()
+        .filter(|(date, _)| *date < today)
+        .filter_map(|(_, kcal)| *kcal)
+        .collect();
+    let average = if closed.is_empty() {
+        None
+    } else {
+        Some(closed.iter().sum::<f64>() / closed.len() as f64)
+    };
+
+    KcalWeek {
+        days: dated
+            .into_iter()
+            .map(|(date, kcal)| KcalDay {
+                date,
+                kcal,
+                fraction: kcal.map_or(0.0, share),
+                above_goal: matches!((kcal, goal_kcal), (Some(kcal), Some(goal)) if kcal > goal),
+                is_today: date == today,
+            })
+            .collect(),
+        average,
+        goal_fraction: goal_kcal.map_or(0.0, share),
+    }
+}
+
+/// Uma linha do Histórico: um dia anterior a hoje com refeição.
+#[derive(Debug, Clone, PartialEq)]
+pub struct HistoryDay {
+    pub date: NaiveDate,
+    /// Refeições do dia, inclusive as que não informaram nada.
+    pub meals: usize,
+    /// Até dois nutrientes informados no dia, por prioridade P, C, G, F, com o total.
+    pub highlights: Vec<(Nutrient, f64)>,
+    /// Total de kcal do dia; `None` se nenhuma refeição informou kcal.
+    pub kcal: Option<f64>,
+}
+
+/// Histórico (PROVISÓRIO, A8): os dias dos `HISTORY_DAYS` anteriores a hoje que têm
+/// refeição, do mais recente para o mais antigo. Hoje não entra.
+pub fn meal_history(meals: &[Meal], today: NaiveDate) -> Vec<HistoryDay> {
+    let Some(first) = today.checked_sub_days(chrono::Days::new(HISTORY_DAYS)) else {
+        return Vec::new();
+    };
+    let mut dates: Vec<NaiveDate> = meals
+        .iter()
+        .map(|meal| meal.date)
+        .filter(|date| *date >= first && *date < today)
+        .collect();
+    dates.sort_unstable_by(|a, b| b.cmp(a));
+    dates.dedup();
+
+    dates
+        .into_iter()
+        .map(|date| {
+            let summary = summarize_day(meals, date);
+            let highlights = HISTORY_HIGHLIGHT_PRIORITY
+                .into_iter()
+                .filter_map(|nutrient| summary.total(nutrient).map(|total| (nutrient, total)))
+                .take(HISTORY_HIGHLIGHT_COUNT)
+                .collect();
+            HistoryDay {
+                date,
+                meals: summary.meals_in_day,
+                highlights,
+                kcal: summary.total(Nutrient::Kcal),
+            }
+        })
+        .collect()
+}
+
+// --- Sheet Nova refeição ---
+
+/// Erro de um campo do formulário de refeição. A UI mostra uma mensagem curta sob o
+/// campo: `Informe o nome`, `Horário inválido`, `Valor inválido` (PROVISÓRIO, S1).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Error)]
+pub enum MealFieldError {
+    #[error("informe o nome")]
+    EmptyName,
+    #[error("horário inválido")]
+    InvalidTime,
+    #[error("valor inválido")]
+    InvalidAmount,
+}
+
+/// Nome da refeição: obrigatório, sem espaços nas pontas (PROVISÓRIO, S1).
+pub fn parse_meal_name(raw: &str) -> Result<String, MealFieldError> {
+    let name = raw.trim();
+    if name.is_empty() {
+        Err(MealFieldError::EmptyName)
+    } else {
+        Ok(name.to_string())
+    }
+}
+
+/// Horário `HH:MM` (ou `H:MM`), de 00:00 a 23:59 (PROVISÓRIO, S1).
+pub fn parse_meal_time(raw: &str) -> Result<NaiveTime, MealFieldError> {
+    let (hour, minute) = raw
+        .trim()
+        .split_once(':')
+        .ok_or(MealFieldError::InvalidTime)?;
+    let only_digits = |part: &str, lengths: std::ops::RangeInclusive<usize>| {
+        lengths.contains(&part.len()) && part.chars().all(|c| c.is_ascii_digit())
+    };
+    if !only_digits(hour, 1..=2) || !only_digits(minute, 2..=2) {
+        return Err(MealFieldError::InvalidTime);
+    }
+    let (Ok(hour), Ok(minute)) = (hour.parse::<u32>(), minute.parse::<u32>()) else {
+        return Err(MealFieldError::InvalidTime);
+    };
+    NaiveTime::from_hms_opt(hour, minute, 0).ok_or(MealFieldError::InvalidTime)
+}
+
+/// Refeição validada, pronta para gravar. Campo vazio não está em `nutrients`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct MealFormValues {
+    pub name: String,
+    pub time: NaiveTime,
+    pub nutrients: NutrientAmounts,
+}
+
+/// Campos inválidos do formulário, todos de uma vez (a UI marca cada um).
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct MealFormErrors {
+    pub name: Option<MealFieldError>,
+    pub time: Option<MealFieldError>,
+    /// Nutrientes com texto inválido (não numérico ou negativo), na ordem recebida.
+    pub amounts: Vec<Nutrient>,
+}
+
+impl MealFormErrors {
+    pub fn is_empty(&self) -> bool {
+        self.name.is_none() && self.time.is_none() && self.amounts.is_empty()
+    }
+
+    pub fn has_amount_error(&self, nutrient: Nutrient) -> bool {
+        self.amounts.contains(&nutrient)
+    }
+}
+
+/// Valida o formulário do sheet. Campo de nutriente vazio é ausência (sem linha),
+/// zero digitado é valor, vírgula ou ponto valem como decimal e negativo é rejeitado.
+/// Em kJ, a energia digitada é convertida para kcal (PROVISÓRIO, S1; regra central em
+/// `normalize_input`). Refeição sem nenhum nutriente é válida (PROVISÓRIO, S2).
+pub fn validate_meal_form(
+    name: &str,
+    time: &str,
+    fields: &[(Nutrient, &str)],
+    energy: EnergyUnit,
+) -> Result<MealFormValues, MealFormErrors> {
+    let name = parse_meal_name(name);
+    let time = parse_meal_time(time);
+    let mut errors = MealFormErrors {
+        name: name.as_ref().err().copied(),
+        time: time.as_ref().err().copied(),
+        amounts: Vec::new(),
+    };
+    let mut nutrients = NutrientAmounts::new();
+    for &(nutrient, raw) in fields {
+        let amount = normalize_input(&[(nutrient, raw)], energy)
+            .ok()
+            .map(|parsed| parsed.get(nutrient));
+        match amount {
+            Some(Some(value)) => {
+                if nutrients.set(nutrient, value).is_err() {
+                    errors.amounts.push(nutrient);
+                }
+            }
+            Some(None) => {}
+            None => errors.amounts.push(nutrient),
+        }
+    }
+    match (name, time) {
+        (Ok(name), Ok(time)) if errors.amounts.is_empty() => Ok(MealFormValues {
+            name,
+            time,
+            nutrients,
+        }),
+        _ => Err(errors),
+    }
+}
+
+impl Nutrient {
+    /// Nutrientes extras: fora dos cinco campos fixos do sheet (`nutrient_def.builtin = 0`),
+    /// na ordem do catálogo. "Outro nutriente" acrescenta o próximo (PROVISÓRIO, S6).
+    pub const EXTRAS: [Nutrient; 2] = [Nutrient::Sodium, Nutrient::Sugar];
+
+    pub fn is_extra(self) -> bool {
+        match self {
+            Nutrient::Sodium | Nutrient::Sugar => true,
+            Nutrient::Kcal
+            | Nutrient::Protein
+            | Nutrient::Carbs
+            | Nutrient::Fat
+            | Nutrient::Fiber => false,
+        }
+    }
+}
+
+/// Próximo nutriente extra ainda não adicionado, na ordem do catálogo. `None` quando
+/// todos já estão no formulário (o link "Outro nutriente" some).
+pub fn next_extra(added: &[Nutrient]) -> Option<Nutrient> {
+    Nutrient::EXTRAS
+        .into_iter()
+        .find(|extra| !added.contains(extra))
+}
+
+/// Total de kcal do dia sem a refeição em edição: desconta o kcal antigo dela para não
+/// contar em dobro (PROVISÓRIO, S5). Nunca negativo. `None` = ninguém informou.
+pub fn kcal_without_meal(day_total: Option<f64>, replaced: Option<f64>) -> f64 {
+    (day_total.unwrap_or(0.0) - replaced.unwrap_or(0.0)).max(0.0)
+}
+
+/// Prévia "Depois de adicionar": só soma calorias (PROVISÓRIO, S10).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct KcalPreview {
+    /// Total do dia sem esta refeição (a camada sólida da barra).
+    pub before: f64,
+    /// Total do dia com esta refeição. Sem kcal digitado, igual a `before`.
+    pub after: f64,
+    /// Meta de kcal; `None` sem meta (a barra some).
+    pub goal: Option<f64>,
+}
+
+impl KcalPreview {
+    /// 0 a 1 sobre a meta; `None` sem meta.
+    pub fn before_fraction(&self) -> Option<f64> {
+        self.fraction_of(self.before)
+    }
+
+    pub fn after_fraction(&self) -> Option<f64> {
+        self.fraction_of(self.after)
+    }
+
+    fn fraction_of(&self, kcal: f64) -> Option<f64> {
+        self.goal.map(|goal| (kcal / goal).clamp(0.0, 1.0))
+    }
+}
+
+/// `before` é o total do dia sem esta refeição; `typed` é o kcal digitado já em kcal
+/// (`None` = campo vazio ou inválido: vazio não conta, não vira zero).
+pub fn kcal_preview(before: f64, typed: Option<f64>, goal: Option<KcalGoals>) -> KcalPreview {
+    KcalPreview {
+        before,
+        after: before + typed.unwrap_or(0.0),
+        goal: goal.map(KcalGoals::ideal),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1225,5 +1618,588 @@ mod tests {
         let kcal = summary.total(Nutrient::Kcal).unwrap();
         assert!((units::kcal_to_kj(kcal) - 6192.32).abs() < 1e-9);
         assert_eq!(kcal, 1480.0);
+    }
+
+    // --- Tela Alimentação ---
+
+    fn kcal_goal() -> Option<KcalGoals> {
+        KcalGoals::from_ideal(2400.0)
+    }
+
+    // Anel de calorias (A4, A6).
+
+    #[test]
+    fn ring_shows_the_progress_and_what_remains() {
+        let ring = kcal_ring(Some(1480.0), kcal_goal());
+        assert!(close(ring.fraction, 1480.0 / 2400.0));
+        assert_eq!(ring.remaining, Some(920.0));
+    }
+
+    #[test]
+    fn ring_is_full_and_nothing_remains_above_the_goal() {
+        let ring = kcal_ring(Some(2620.0), kcal_goal());
+        assert_eq!(ring.fraction, 1.0);
+        assert_eq!(ring.remaining, Some(0.0));
+    }
+
+    #[test]
+    fn ring_is_full_at_exactly_the_goal() {
+        let ring = kcal_ring(Some(2400.0), kcal_goal());
+        assert_eq!(ring.fraction, 1.0);
+        assert_eq!(ring.remaining, Some(0.0));
+    }
+
+    #[test]
+    fn ring_is_empty_and_remaining_unknown_when_no_meal_informed_kcal() {
+        let ring = kcal_ring(None, kcal_goal());
+        assert_eq!(ring.fraction, 0.0);
+        assert_eq!(ring.remaining, None);
+    }
+
+    #[test]
+    fn typed_zero_kcal_is_informed_so_the_whole_goal_remains() {
+        let ring = kcal_ring(Some(0.0), kcal_goal());
+        assert_eq!(ring.fraction, 0.0);
+        assert_eq!(ring.remaining, Some(2400.0));
+    }
+
+    #[test]
+    fn ring_has_no_reference_without_a_kcal_goal() {
+        let ring = kcal_ring(Some(1480.0), None);
+        assert_eq!(ring.fraction, 0.0);
+        assert_eq!(ring.remaining, None);
+    }
+
+    // Nota de cobertura com o nome das refeições de fora (A3).
+
+    fn note(informed: usize, in_day: usize) -> CoverageNote {
+        CoverageNote { informed, in_day }
+    }
+
+    #[test]
+    fn coverage_text_names_the_single_meal_left_out() {
+        assert_eq!(
+            coverage_note_text(note(2, 3), &["Lanche"]),
+            "Informadas em 2 de 3 refeições. Fora deste total: Lanche."
+        );
+    }
+
+    #[test]
+    fn coverage_text_joins_two_names_with_e() {
+        assert_eq!(
+            coverage_note_text(note(2, 4), &["Lanche", "Jantar"]),
+            "Informadas em 2 de 4 refeições. Fora deste total: Lanche e Jantar."
+        );
+    }
+
+    #[test]
+    fn coverage_text_joins_three_names_with_commas_and_a_final_e() {
+        assert_eq!(
+            coverage_note_text(note(1, 4), &["Lanche", "Ceia", "Jantar"]),
+            "Informadas em 1 de 4 refeições. Fora deste total: Lanche, Ceia e Jantar."
+        );
+    }
+
+    #[test]
+    fn coverage_text_keeps_the_given_order_and_repeated_names() {
+        assert_eq!(
+            coverage_note_text(note(1, 3), &["Lanche", "Lanche"]),
+            "Informadas em 1 de 3 refeições. Fora deste total: Lanche e Lanche."
+        );
+    }
+
+    #[test]
+    fn coverage_text_without_names_keeps_only_the_first_sentence() {
+        assert_eq!(
+            coverage_note_text(note(2, 3), &[]),
+            "Informadas em 2 de 3 refeições."
+        );
+    }
+
+    // Subtítulo da refeição salva (A10).
+
+    #[test]
+    fn saved_meal_counts_nutrients_beyond_kcal() {
+        let summary = saved_meal_summary(&amounts(&[
+            (Nutrient::Kcal, 420.0),
+            (Nutrient::Protein, 26.0),
+            (Nutrient::Carbs, 38.0),
+            (Nutrient::Fat, 18.0),
+            (Nutrient::Fiber, 5.0),
+        ]));
+        assert_eq!(summary.kcal, Some(420.0));
+        assert_eq!(summary.other_nutrients, 4);
+    }
+
+    #[test]
+    fn saved_meal_with_kcal_and_one_nutrient() {
+        let summary = saved_meal_summary(&amounts(&[
+            (Nutrient::Kcal, 380.0),
+            (Nutrient::Protein, 35.0),
+        ]));
+        assert_eq!(summary.kcal, Some(380.0));
+        assert_eq!(summary.other_nutrients, 1);
+    }
+
+    #[test]
+    fn saved_meal_without_kcal_has_no_kcal_and_counts_the_rest() {
+        let summary = saved_meal_summary(&amounts(&[
+            (Nutrient::Protein, 35.0),
+            (Nutrient::Fiber, 0.0),
+        ]));
+        assert_eq!(summary.kcal, None);
+        assert_eq!(summary.other_nutrients, 2, "zero digitado é informado");
+    }
+
+    #[test]
+    fn saved_meal_with_typed_zero_kcal_still_has_kcal() {
+        let summary = saved_meal_summary(&amounts(&[(Nutrient::Kcal, 0.0)]));
+        assert_eq!(summary.kcal, Some(0.0));
+        assert_eq!(summary.other_nutrients, 0);
+    }
+
+    #[test]
+    fn empty_saved_meal_has_nothing_to_show() {
+        let summary = saved_meal_summary(&NutrientAmounts::new());
+        assert_eq!(summary.kcal, None);
+        assert_eq!(summary.other_nutrients, 0);
+    }
+
+    // Últimos 7 dias (A11).
+
+    fn seed_week_totals() -> Vec<(NaiveDate, f64)> {
+        vec![
+            (d(2026, 11, 24), 2310.0),
+            (d(2026, 11, 25), 2180.0),
+            (d(2026, 11, 26), 2450.0),
+            (d(2026, 11, 27), 2290.0),
+            (d(2026, 11, 28), 2620.0),
+            (d(2026, 11, 29), 2110.0),
+            (today(), 1480.0),
+        ]
+    }
+
+    #[test]
+    fn week_has_seven_days_ending_today_oldest_first() {
+        let week = kcal_week(&seed_week_totals(), today(), kcal_goal());
+        let dates: Vec<NaiveDate> = week.days.iter().map(|day| day.date).collect();
+        let expected: Vec<NaiveDate> = (24..=30).map(|day| d(2026, 11, day)).collect();
+        assert_eq!(dates, expected);
+        let flags: Vec<bool> = week.days.iter().map(|day| day.is_today).collect();
+        assert_eq!(flags, [false, false, false, false, false, false, true]);
+    }
+
+    #[test]
+    fn week_marks_only_days_above_the_goal() {
+        let week = kcal_week(&seed_week_totals(), today(), kcal_goal());
+        let above: Vec<bool> = week.days.iter().map(|day| day.above_goal).collect();
+        assert_eq!(above, [false, false, true, false, true, false, false]);
+    }
+
+    #[test]
+    fn week_average_uses_only_closed_days_with_kcal() {
+        let week = kcal_week(&seed_week_totals(), today(), kcal_goal());
+        let closed = (2310.0 + 2180.0 + 2450.0 + 2290.0 + 2620.0 + 2110.0) / 6.0;
+        assert!(close(week.average.unwrap(), closed), "hoje fica de fora");
+    }
+
+    #[test]
+    fn week_average_is_unknown_when_only_today_has_kcal() {
+        let week = kcal_week(&[(today(), 1480.0)], today(), kcal_goal());
+        assert_eq!(week.average, None);
+    }
+
+    #[test]
+    fn week_average_is_unknown_without_any_kcal() {
+        let week = kcal_week(&[], today(), kcal_goal());
+        assert_eq!(week.average, None);
+        assert!(week.days.iter().all(|day| day.kcal.is_none()));
+    }
+
+    #[test]
+    fn week_day_without_kcal_has_no_bar_and_stays_out_of_the_average() {
+        let totals = [(d(2026, 11, 27), 2000.0), (d(2026, 11, 29), 2200.0)];
+        let week = kcal_week(&totals, today(), kcal_goal());
+        assert_eq!(week.days[0].kcal, None);
+        assert_eq!(week.days[0].fraction, 0.0);
+        assert!(!week.days[0].above_goal);
+        assert!(close(week.average.unwrap(), 2100.0));
+    }
+
+    #[test]
+    fn week_average_counts_a_closed_day_with_typed_zero() {
+        let totals = [(d(2026, 11, 28), 0.0), (d(2026, 11, 29), 2000.0)];
+        let week = kcal_week(&totals, today(), kcal_goal());
+        assert_eq!(week.days[4].kcal, Some(0.0));
+        assert!(close(week.average.unwrap(), 1000.0));
+    }
+
+    #[test]
+    fn week_ignores_totals_outside_the_window() {
+        let totals = [(d(2026, 11, 23), 5000.0), (d(2026, 12, 1), 5000.0)];
+        let week = kcal_week(&totals, today(), kcal_goal());
+        assert!(week.days.iter().all(|day| day.kcal.is_none()));
+        assert_eq!(week.average, None);
+    }
+
+    #[test]
+    fn week_scale_leaves_headroom_above_the_goal() {
+        let week = kcal_week(&seed_week_totals(), today(), kcal_goal());
+        // Escala 2400 × 7/6 = 2800.
+        assert!(close(week.days[4].fraction, 2620.0 / 2800.0));
+        assert!(close(week.goal_fraction, 2400.0 / 2800.0));
+    }
+
+    #[test]
+    fn week_scale_follows_the_tallest_day_above_the_headroom() {
+        let week = kcal_week(&[(d(2026, 11, 28), 3500.0)], today(), kcal_goal());
+        assert_eq!(week.days[4].fraction, 1.0);
+        assert!(close(week.goal_fraction, 2400.0 / 3500.0));
+    }
+
+    #[test]
+    fn week_without_goal_has_no_goal_line_and_no_day_above_it() {
+        let week = kcal_week(&seed_week_totals(), today(), None);
+        assert_eq!(week.goal_fraction, 0.0);
+        assert!(week.days.iter().all(|day| !day.above_goal));
+        assert_eq!(week.days[4].fraction, 1.0, "o maior dia define a escala");
+    }
+
+    // Histórico (A8).
+
+    fn history_meal(id: i64, day: u32, pairs: &[(Nutrient, f64)]) -> Meal {
+        meal(id, d(2026, 11, day), t(12, 0), pairs)
+    }
+
+    #[test]
+    fn history_lists_previous_days_with_meals_newest_first() {
+        let meals = vec![
+            history_meal(1, 27, &[(Nutrient::Kcal, 2290.0)]),
+            history_meal(2, 29, &[(Nutrient::Kcal, 2110.0)]),
+            meal(3, today(), t(8, 0), &[(Nutrient::Kcal, 420.0)]),
+            history_meal(4, 29, &[(Nutrient::Kcal, 500.0)]),
+        ];
+        let history = meal_history(&meals, today());
+        let dates: Vec<NaiveDate> = history.iter().map(|day| day.date).collect();
+        assert_eq!(
+            dates,
+            [d(2026, 11, 29), d(2026, 11, 27)],
+            "hoje fica de fora"
+        );
+        assert_eq!(history[0].meals, 2);
+        assert_eq!(history[0].kcal, Some(2610.0));
+        assert_eq!(history[1].meals, 1);
+    }
+
+    #[test]
+    fn history_covers_the_seven_days_before_today_only() {
+        let meals = vec![
+            history_meal(1, 22, &[(Nutrient::Kcal, 1000.0)]),
+            history_meal(2, 23, &[(Nutrient::Kcal, 2000.0)]),
+        ];
+        let history = meal_history(&meals, today());
+        let dates: Vec<NaiveDate> = history.iter().map(|day| day.date).collect();
+        assert_eq!(dates, [d(2026, 11, 23)], "dia 22 é o oitavo antes de hoje");
+    }
+
+    #[test]
+    fn history_is_empty_without_previous_meals() {
+        let meals = vec![meal(1, today(), t(8, 0), &[(Nutrient::Kcal, 420.0)])];
+        assert!(meal_history(&meals, today()).is_empty());
+        assert!(meal_history(&[], today()).is_empty());
+    }
+
+    #[test]
+    fn history_highlights_the_first_two_informed_of_p_c_g_f() {
+        use Nutrient::{Carbs, Fat, Fiber, Kcal, Protein};
+        let meals = vec![
+            history_meal(
+                1,
+                29,
+                &[
+                    (Kcal, 2110.0),
+                    (Protein, 138.0),
+                    (Carbs, 240.0),
+                    (Fat, 60.0),
+                ],
+            ),
+            history_meal(
+                2,
+                28,
+                &[(Kcal, 2620.0), (Protein, 151.0), (Fat, 92.0), (Fiber, 12.0)],
+            ),
+            history_meal(3, 27, &[(Kcal, 2290.0), (Carbs, 262.0), (Fiber, 9.0)]),
+            history_meal(4, 26, &[(Kcal, 1900.0), (Fiber, 9.0)]),
+        ];
+        let history = meal_history(&meals, today());
+        assert_eq!(history[0].highlights, [(Protein, 138.0), (Carbs, 240.0)]);
+        assert_eq!(history[1].highlights, [(Protein, 151.0), (Fat, 92.0)]);
+        assert_eq!(history[2].highlights, [(Carbs, 262.0), (Fiber, 9.0)]);
+        assert_eq!(history[3].highlights, [(Fiber, 9.0)]);
+    }
+
+    #[test]
+    fn history_highlights_sum_meals_and_ignore_extras_and_absent_macros() {
+        use Nutrient::{Carbs, Kcal, Protein, Sodium, Sugar};
+        let meals = vec![
+            history_meal(1, 29, &[(Kcal, 700.0), (Protein, 30.0), (Sodium, 800.0)]),
+            history_meal(2, 29, &[(Kcal, 600.0), (Protein, 20.0), (Sugar, 12.0)]),
+            history_meal(3, 28, &[(Kcal, 500.0), (Sodium, 700.0), (Sugar, 10.0)]),
+        ];
+        let history = meal_history(&meals, today());
+        assert_eq!(history[0].highlights, [(Protein, 50.0)]);
+        assert!(history[1].highlights.is_empty());
+        assert!(
+            history
+                .iter()
+                .all(|day| day.highlights.iter().all(|(n, _)| *n != Carbs))
+        );
+    }
+
+    #[test]
+    fn history_total_kcal_is_absent_unless_a_meal_informed_it() {
+        let meals = vec![
+            history_meal(1, 29, &[(Nutrient::Protein, 30.0)]),
+            history_meal(2, 28, &[(Nutrient::Kcal, 0.0)]),
+            history_meal(3, 27, &[]),
+        ];
+        let history = meal_history(&meals, today());
+        assert_eq!(history[0].kcal, None);
+        assert_eq!(history[1].kcal, Some(0.0), "zero digitado é informado");
+        assert_eq!(history[2].kcal, None);
+        assert_eq!(history[2].meals, 1, "refeição sem nada ainda conta");
+    }
+
+    // --- Sheet Nova refeição ---
+
+    fn form_fields<'a>(pairs: &[(Nutrient, &'a str)]) -> Vec<(Nutrient, &'a str)> {
+        pairs.to_vec()
+    }
+
+    // Nome (S1).
+
+    #[test]
+    fn meal_name_is_required_and_trimmed() {
+        assert_eq!(parse_meal_name("  Almoço  "), Ok("Almoço".to_string()));
+        assert_eq!(parse_meal_name(""), Err(MealFieldError::EmptyName));
+        assert_eq!(parse_meal_name("   \t"), Err(MealFieldError::EmptyName));
+    }
+
+    // Horário (S1).
+
+    #[test]
+    fn meal_time_accepts_every_minute_of_the_day() {
+        assert_eq!(parse_meal_time("00:00"), Ok(t(0, 0)));
+        assert_eq!(parse_meal_time("20:05"), Ok(t(20, 5)));
+        assert_eq!(parse_meal_time("23:59"), Ok(t(23, 59)));
+        assert_eq!(parse_meal_time(" 07:30 "), Ok(t(7, 30)));
+    }
+
+    #[test]
+    fn meal_time_accepts_a_single_digit_hour() {
+        assert_eq!(parse_meal_time("7:30"), Ok(t(7, 30)));
+    }
+
+    #[test]
+    fn meal_time_rejects_what_is_not_a_clock_time() {
+        for raw in [
+            "", "24:00", "23:60", "12", "12:5", "12:345", "ab:cd", "1:2:3", "12h30", "-1:30",
+            "+1:30", "12:30pm", ":30", "12:",
+        ] {
+            assert_eq!(
+                parse_meal_time(raw),
+                Err(MealFieldError::InvalidTime),
+                "entrada {raw:?}"
+            );
+        }
+    }
+
+    // Formulário inteiro (S1, S2).
+
+    #[test]
+    fn form_with_only_name_and_time_is_valid_and_has_no_nutrients() {
+        let fields = form_fields(&[
+            (Nutrient::Kcal, ""),
+            (Nutrient::Protein, "  "),
+            (Nutrient::Fiber, ""),
+        ]);
+        let values = validate_meal_form("Lanche", "16:00", &fields, EnergyUnit::Kcal).unwrap();
+        assert_eq!(values.name, "Lanche");
+        assert_eq!(values.time, t(16, 0));
+        assert!(values.nutrients.is_empty(), "vazio é ausência, não 0");
+        assert_eq!(values.nutrients.get(Nutrient::Kcal), None);
+    }
+
+    #[test]
+    fn form_keeps_typed_zero_and_comma_decimals() {
+        let fields = form_fields(&[
+            (Nutrient::Kcal, "610"),
+            (Nutrient::Protein, "0"),
+            (Nutrient::Fat, "22,5"),
+            (Nutrient::Fiber, ""),
+        ]);
+        let values = validate_meal_form("Jantar", "20:00", &fields, EnergyUnit::Kcal).unwrap();
+        assert_eq!(values.nutrients.get(Nutrient::Kcal), Some(610.0));
+        assert_eq!(values.nutrients.get(Nutrient::Protein), Some(0.0));
+        assert_eq!(values.nutrients.get(Nutrient::Fat), Some(22.5));
+        assert_eq!(values.nutrients.get(Nutrient::Fiber), None);
+        assert_eq!(values.nutrients.len(), 3);
+    }
+
+    #[test]
+    fn form_trims_the_name() {
+        let values = validate_meal_form("  Jantar ", "20:00", &[], EnergyUnit::Kcal).unwrap();
+        assert_eq!(values.name, "Jantar");
+    }
+
+    #[test]
+    fn form_reports_every_invalid_field_at_once() {
+        let fields = form_fields(&[
+            (Nutrient::Kcal, "abc"),
+            (Nutrient::Protein, "20"),
+            (Nutrient::Carbs, "-3"),
+            (Nutrient::Sodium, "1,2,3"),
+        ]);
+        let errors = validate_meal_form("", "25:00", &fields, EnergyUnit::Kcal).unwrap_err();
+        assert_eq!(errors.name, Some(MealFieldError::EmptyName));
+        assert_eq!(errors.time, Some(MealFieldError::InvalidTime));
+        assert_eq!(
+            errors.amounts,
+            [Nutrient::Kcal, Nutrient::Carbs, Nutrient::Sodium]
+        );
+        assert!(!errors.is_empty());
+        assert!(errors.has_amount_error(Nutrient::Carbs));
+        assert!(!errors.has_amount_error(Nutrient::Protein));
+    }
+
+    #[test]
+    fn form_rejects_a_negative_amount_but_not_the_rest() {
+        let fields = form_fields(&[(Nutrient::Fat, "-0,5")]);
+        let errors = validate_meal_form("Ovo", "08:00", &fields, EnergyUnit::Kcal).unwrap_err();
+        assert_eq!(errors.name, None);
+        assert_eq!(errors.time, None);
+        assert_eq!(errors.amounts, [Nutrient::Fat]);
+    }
+
+    #[test]
+    fn form_converts_kcal_typed_in_kj_and_leaves_other_nutrients_alone() {
+        let fields = form_fields(&[(Nutrient::Kcal, "10041,6"), (Nutrient::Protein, "26")]);
+        let values = validate_meal_form("Almoço", "12:30", &fields, EnergyUnit::Kj).unwrap();
+        assert!(close(values.nutrients.get(Nutrient::Kcal).unwrap(), 2400.0));
+        assert_eq!(values.nutrients.get(Nutrient::Protein), Some(26.0));
+    }
+
+    #[test]
+    fn valid_form_has_no_errors_to_report() {
+        assert!(MealFormErrors::default().is_empty());
+    }
+
+    // Outro nutriente (S6).
+
+    #[test]
+    fn extras_are_the_catalog_nutrients_outside_the_five_fixed_fields() {
+        assert_eq!(Nutrient::EXTRAS, [Nutrient::Sodium, Nutrient::Sugar]);
+        for nutrient in Nutrient::EXTRAS {
+            assert!(nutrient.is_extra());
+        }
+        for nutrient in [
+            Nutrient::Kcal,
+            Nutrient::Protein,
+            Nutrient::Carbs,
+            Nutrient::Fat,
+            Nutrient::Fiber,
+        ] {
+            assert!(!nutrient.is_extra());
+        }
+    }
+
+    #[test]
+    fn next_extra_follows_the_catalog_order() {
+        assert_eq!(next_extra(&[]), Some(Nutrient::Sodium));
+        assert_eq!(next_extra(&[Nutrient::Sodium]), Some(Nutrient::Sugar));
+        assert_eq!(
+            next_extra(&[Nutrient::Sodium, Nutrient::Sugar]),
+            None,
+            "sem mais extras o link some"
+        );
+    }
+
+    #[test]
+    fn next_extra_fills_the_gap_left_by_a_removed_one() {
+        assert_eq!(next_extra(&[Nutrient::Sugar]), Some(Nutrient::Sodium));
+    }
+
+    #[test]
+    fn next_extra_ignores_the_fixed_nutrients() {
+        assert_eq!(
+            next_extra(&[Nutrient::Kcal, Nutrient::Protein]),
+            Some(Nutrient::Sodium)
+        );
+    }
+
+    // Prévia "Depois de adicionar" (S5, S10).
+
+    #[test]
+    fn day_total_without_the_edited_meal_discounts_its_old_kcal() {
+        assert_eq!(kcal_without_meal(Some(2090.0), Some(610.0)), 1480.0);
+        assert_eq!(kcal_without_meal(Some(2090.0), None), 2090.0);
+        assert_eq!(kcal_without_meal(None, None), 0.0);
+    }
+
+    #[test]
+    fn day_total_without_the_edited_meal_never_goes_negative() {
+        assert_eq!(kcal_without_meal(Some(100.0), Some(610.0)), 0.0);
+        assert_eq!(kcal_without_meal(None, Some(610.0)), 0.0);
+    }
+
+    fn sheet_goal() -> Option<KcalGoals> {
+        KcalGoals::from_ideal(2400.0)
+    }
+
+    #[test]
+    fn preview_matches_the_design_example() {
+        let preview = kcal_preview(1480.0, Some(610.0), sheet_goal());
+        assert_eq!(preview.before, 1480.0);
+        assert_eq!(preview.after, 2090.0);
+        assert_eq!(preview.goal, Some(2400.0));
+        assert!(close(preview.before_fraction().unwrap(), 1480.0 / 2400.0));
+        assert!(close(preview.after_fraction().unwrap(), 2090.0 / 2400.0));
+    }
+
+    #[test]
+    fn preview_without_kcal_shows_the_current_total_without_addition() {
+        let preview = kcal_preview(1480.0, None, sheet_goal());
+        assert_eq!(preview.after, 1480.0);
+        assert_eq!(preview.after, preview.before);
+    }
+
+    #[test]
+    fn preview_with_typed_zero_adds_nothing() {
+        let preview = kcal_preview(1480.0, Some(0.0), sheet_goal());
+        assert_eq!(preview.after, 1480.0);
+    }
+
+    #[test]
+    fn preview_without_a_kcal_goal_has_totals_and_no_bar() {
+        let preview = kcal_preview(1480.0, Some(610.0), None);
+        assert_eq!(preview.after, 2090.0);
+        assert_eq!(preview.goal, None);
+        assert_eq!(preview.before_fraction(), None);
+        assert_eq!(preview.after_fraction(), None);
+    }
+
+    #[test]
+    fn preview_bar_stops_at_full_when_the_goal_is_passed() {
+        let preview = kcal_preview(2300.0, Some(500.0), sheet_goal());
+        assert_eq!(preview.after, 2800.0);
+        assert_eq!(preview.after_fraction(), Some(1.0));
+        assert!(close(preview.before_fraction().unwrap(), 2300.0 / 2400.0));
+    }
+
+    #[test]
+    fn preview_of_an_empty_day_starts_at_zero() {
+        let preview = kcal_preview(0.0, Some(300.0), sheet_goal());
+        assert_eq!(preview.before_fraction(), Some(0.0));
+        assert!(close(preview.after_fraction().unwrap(), 300.0 / 2400.0));
     }
 }

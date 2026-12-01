@@ -206,6 +206,154 @@ pub fn day_nutrition(app: &App, date: NaiveDate) -> AppResult<NutritionDay> {
     })
 }
 
+// --- Tela Alimentação ---
+
+use std::collections::BTreeMap;
+
+use chrono::Days;
+use ritmo_domain::nutrition::{
+    HISTORY_DAYS, HistoryDay, KcalWeek, WEEK_DAYS, kcal_week, meal_history,
+};
+
+/// Tudo que a tela de Alimentação mostra de um dia (hoje), de uma vez.
+#[derive(Debug, Clone, PartialEq)]
+pub struct NutritionOverview {
+    /// Refeições do dia (por horário), totais, macros e metas.
+    pub day: NutritionDay,
+    /// Descrição de uma linha, só das refeições do dia que a têm preenchida.
+    pub descriptions: BTreeMap<MealId, String>,
+    pub saved: Vec<SavedMeal>,
+    /// Últimos 7 dias, terminando em `day.date`.
+    pub week: KcalWeek,
+    /// Dias anteriores a `day.date` com refeição, do mais recente ao mais antigo.
+    pub history: Vec<HistoryDay>,
+}
+
+/// Leitura única da tela de Alimentação para `date` (hoje). Só lê.
+pub fn nutrition_overview(app: &App, date: NaiveDate) -> AppResult<NutritionOverview> {
+    let day = day_nutrition(app, date)?;
+    let descriptions = app
+        .store()
+        .meal_descriptions(date, date)?
+        .into_iter()
+        .filter_map(|(id, text)| {
+            let text = text.trim();
+            (!text.is_empty()).then(|| (id, text.to_owned()))
+        })
+        .collect();
+    let saved = saved_meals(app)?;
+
+    let week_start = date
+        .checked_sub_days(Days::new(WEEK_DAYS.saturating_sub(1)))
+        .unwrap_or(date);
+    let totals = app.store().kcal_totals_between(week_start, date)?;
+    let week = kcal_week(&totals, date, day.kcal_goals);
+
+    let history_start = date
+        .checked_sub_days(Days::new(HISTORY_DAYS))
+        .unwrap_or(date);
+    let previous = app.store().meals_between(history_start, date)?;
+    let history = meal_history(&previous, date);
+
+    Ok(NutritionOverview {
+        day,
+        descriptions,
+        saved,
+        week,
+        history,
+    })
+}
+
+// --- Sheet Nova refeição ---
+
+/// Tudo que o sheet Nova refeição precisa para abrir, de uma vez.
+#[derive(Debug, Clone, PartialEq)]
+pub struct MealSheetData {
+    /// Data da refeição: hoje na criação (PROVISÓRIO, S3) e a própria na edição.
+    pub date: NaiveDate,
+    /// A refeição em edição; `None` = nova.
+    pub meal: Option<Meal>,
+    pub saved_meals: Vec<SavedMeal>,
+    /// Catálogo `nutrient_def`: rótulo e unidade de cada campo, por `sort_order`.
+    pub defs: Vec<crate::ports::nutrition::NutrientDef>,
+    /// `unit.energy`: só muda o rótulo e a digitação de calorias (a base segue em kcal).
+    pub energy_unit: ritmo_domain::units::EnergyUnit,
+    /// Total de kcal do dia sem a refeição em edição (0 sem nenhuma kcal informada): a base
+    /// da prévia, que não conta a refeição editada em dobro (PROVISÓRIO, S5).
+    pub kcal_before: f64,
+    /// Meta de kcal (D5); `None` sem meta, e a prévia mostra só o total (PROVISÓRIO, S10).
+    pub kcal_goals: Option<KcalGoals>,
+}
+
+/// Lê o que o sheet mostra. `editing` com uma refeição que não existe: `NotFound`.
+pub fn meal_sheet_data(app: &App, editing: Option<MealId>) -> AppResult<MealSheetData> {
+    let meal = match editing {
+        Some(id) => Some(
+            app.store()
+                .meal(id)?
+                .ok_or_else(|| AppError::not_found(Entity::Meal, id.0))?,
+        ),
+        None => None,
+    };
+    let date = meal.as_ref().map_or_else(|| app.today(), |meal| meal.date);
+    let day = day_nutrition(app, date)?;
+    let kcal_before = ritmo_domain::nutrition::kcal_without_meal(
+        day.summary.total(Nutrient::Kcal),
+        meal.as_ref()
+            .and_then(|meal| meal.nutrients.get(Nutrient::Kcal)),
+    );
+    Ok(MealSheetData {
+        date,
+        meal,
+        saved_meals: saved_meals(app)?,
+        defs: app.store().nutrient_defs()?,
+        energy_unit: super::settings::load_settings(app)?.energy_unit,
+        kcal_before,
+        kcal_goals: day.kcal_goals,
+    })
+}
+
+/// Refeição gravada pelo sheet.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct MealSubmitted {
+    pub meal_id: MealId,
+    /// A refeição salva criada por "Salvar como refeição reutilizável".
+    pub saved_meal_id: Option<SavedMealId>,
+    pub result: CheckinResult,
+}
+
+/// Grava o que o sheet validou: cria a refeição de hoje (`editing` = `None`) ou edita
+/// a existente (a data e a origem `saved_meal_id` não mudam). `save_reusable` guarda
+/// também uma refeição salva, sempre nova, mesmo com nome repetido (PROVISÓRIO, S4).
+/// A refeição vai primeiro: sem o hábito de alimentação (D4) nada fica gravado.
+pub fn submit_meal(
+    app: &App,
+    editing: Option<MealId>,
+    input: MealInput,
+    save_reusable: bool,
+) -> AppResult<MealSubmitted> {
+    let (meal_id, result) = match editing {
+        Some(id) => (
+            id,
+            update_meal(app, id, &input.name, input.time, &input.nutrients)?,
+        ),
+        None => {
+            let added = add_meal(app, app.today(), input.clone())?;
+            (added.meal_id, added.result)
+        }
+    };
+    let saved_meal_id = if save_reusable {
+        Some(save_reusable_meal(app, &input.name, &input.nutrients)?)
+    } else {
+        None
+    };
+    Ok(MealSubmitted {
+        meal_id,
+        saved_meal_id,
+        result,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use ritmo_domain::state::HabitDayState;
@@ -614,5 +762,436 @@ mod tests {
             Some(2400.0)
         );
         assert!(env.app.store().habits().expect("lê").is_empty());
+    }
+
+    // --- Tela Alimentação ---
+
+    fn add_on(
+        env: &TestEnv,
+        date: NaiveDate,
+        name: &str,
+        at: NaiveTime,
+        pairs: &[(Nutrient, f64)],
+    ) {
+        add_meal(&env.app, date, MealInput::new(name, at, amounts(pairs))).expect("grava");
+    }
+
+    #[test]
+    fn overview_of_the_seed_day_has_the_numbers_of_the_screen() {
+        use Nutrient::{Carbs, Fat, Fiber, Kcal, Protein};
+        let env = env_with_food();
+        let today = env.app.today();
+        set_nutrition_goal(&env.app, Kcal, Some(2400.0)).expect("meta");
+        add_on(
+            &env,
+            today,
+            "Café da manhã",
+            time(7, 40),
+            &[
+                (Kcal, 420.0),
+                (Protein, 26.0),
+                (Carbs, 38.0),
+                (Fat, 18.0),
+                (Fiber, 5.0),
+            ],
+        );
+        add_on(
+            &env,
+            today,
+            "Almoço",
+            time(12, 30),
+            &[
+                (Kcal, 720.0),
+                (Protein, 52.0),
+                (Carbs, 88.0),
+                (Fat, 16.0),
+                (Fiber, 13.0),
+            ],
+        );
+        add_on(
+            &env,
+            today,
+            "Lanche",
+            time(16, 0),
+            &[(Kcal, 340.0), (Protein, 20.0), (Carbs, 39.0), (Fat, 10.0)],
+        );
+
+        let overview = nutrition_overview(&env.app, today).expect("lê");
+        assert_eq!(overview.day.meals.len(), 3);
+        assert_eq!(overview.day.summary.total(Kcal), Some(1480.0));
+        assert_eq!(overview.day.kcal_goals.expect("meta").ideal(), 2400.0);
+        assert!(overview.day.macros.is_some());
+        assert_eq!(overview.week.days.len(), 7);
+        let last = overview.week.days.last().expect("hoje");
+        assert!(last.is_today);
+        assert_eq!(last.kcal, Some(1480.0));
+        assert_eq!(
+            overview.week.average, None,
+            "só hoje tem kcal e hoje não entra"
+        );
+        assert!(overview.history.is_empty());
+        assert!(overview.saved.is_empty());
+        assert!(
+            overview.descriptions.is_empty(),
+            "em memória não há descrição"
+        );
+    }
+
+    #[test]
+    fn overview_week_and_history_cover_the_previous_days_only_within_their_windows() {
+        use Nutrient::{Carbs, Fat, Kcal, Protein};
+        let env = env_with_food();
+        let today = env.app.today();
+        set_nutrition_goal(&env.app, Kcal, Some(2400.0)).expect("meta");
+        add_on(
+            &env,
+            crate::testing::date(2026, 11, 29),
+            "Almoço",
+            time(12, 0),
+            &[(Kcal, 2110.0), (Protein, 138.0), (Carbs, 240.0)],
+        );
+        add_on(
+            &env,
+            crate::testing::date(2026, 11, 28),
+            "Almoço",
+            time(12, 0),
+            &[(Kcal, 2620.0), (Protein, 151.0), (Fat, 92.0)],
+        );
+        add_on(
+            &env,
+            crate::testing::date(2026, 11, 20),
+            "Almoço",
+            time(12, 0),
+            &[(Kcal, 1000.0)],
+        );
+
+        let overview = nutrition_overview(&env.app, today).expect("lê");
+        let kcal: Vec<Option<f64>> = overview.week.days.iter().map(|day| day.kcal).collect();
+        assert_eq!(
+            kcal,
+            [None, None, None, None, Some(2620.0), Some(2110.0), None]
+        );
+        assert_eq!(overview.week.average, Some((2620.0 + 2110.0) / 2.0));
+
+        let dates: Vec<NaiveDate> = overview.history.iter().map(|day| day.date).collect();
+        assert_eq!(
+            dates,
+            [
+                crate::testing::date(2026, 11, 29),
+                crate::testing::date(2026, 11, 28)
+            ]
+        );
+        assert_eq!(
+            overview.history[0].highlights,
+            [(Protein, 138.0), (Carbs, 240.0)]
+        );
+        assert_eq!(
+            overview.history[1].highlights,
+            [(Protein, 151.0), (Fat, 92.0)]
+        );
+    }
+
+    #[test]
+    fn overview_lists_the_saved_meals_and_works_for_an_empty_day() {
+        let env = env_with_food();
+        save_reusable_meal(
+            &env.app,
+            "Pós-treino",
+            &amounts(&[(Nutrient::Kcal, 380.0), (Nutrient::Protein, 35.0)]),
+        )
+        .expect("salva");
+        let overview = nutrition_overview(&env.app, env.app.today()).expect("lê");
+        assert_eq!(overview.saved.len(), 1);
+        assert_eq!(overview.saved[0].name, "Pós-treino");
+        assert!(overview.day.meals.is_empty());
+        assert_eq!(overview.day.summary.total(Nutrient::Kcal), None);
+        assert!(overview.day.kcal_goals.is_none(), "sem meta cadastrada");
+        assert!(overview.week.days.iter().all(|day| day.kcal.is_none()));
+    }
+
+    // --- Sheet Nova refeição ---
+
+    mod sheet {
+        use ritmo_domain::units::EnergyUnit;
+
+        use super::*;
+        use crate::usecases::settings::update_settings;
+
+        fn food_env() -> TestEnv {
+            let env = test_env();
+            create_habit(&env.app, food_habit()).expect("cria o hábito de alimentação");
+            env
+        }
+
+        fn kcal_and(pairs: &[(Nutrient, f64)]) -> NutrientAmounts {
+            NutrientAmounts::from_pairs(pairs).expect("valores válidos")
+        }
+
+        fn stored(env: &TestEnv, id: MealId) -> Meal {
+            env.app
+                .store()
+                .meal(id)
+                .expect("lê")
+                .expect("refeição existe")
+        }
+
+        fn new_meal(name: &str, pairs: &[(Nutrient, f64)]) -> MealInput {
+            MealInput::new(name, time(12, 30), kcal_and(pairs))
+        }
+
+        #[test]
+        fn creating_with_every_field_empty_writes_no_nutrient_row_and_uses_today() {
+            let env = food_env();
+            let done = submit_meal(&env.app, None, new_meal("Lanche", &[]), false).expect("grava");
+            let meal = stored(&env, done.meal_id);
+            assert!(meal.nutrients.is_empty(), "vazio é ausência, não 0");
+            assert_eq!(meal.date, env.app.today());
+            assert_eq!(done.saved_meal_id, None);
+            assert!(saved_meals(&env.app).expect("lê").is_empty());
+        }
+
+        #[test]
+        fn creating_with_a_typed_zero_writes_the_zero_row() {
+            let env = food_env();
+            let done = submit_meal(
+                &env.app,
+                None,
+                new_meal("Café preto", &[(Nutrient::Kcal, 0.0)]),
+                false,
+            )
+            .expect("grava");
+            let meal = stored(&env, done.meal_id);
+            assert_eq!(meal.nutrients.get(Nutrient::Kcal), Some(0.0));
+            assert_eq!(meal.nutrients.len(), 1);
+        }
+
+        #[test]
+        fn editing_keeps_the_date_deletes_the_emptied_row_and_keeps_a_typed_zero() {
+            let env = food_env();
+            let past = crate::testing::date(2026, 11, 29);
+            let added = add_meal(
+                &env.app,
+                past,
+                new_meal(
+                    "Almoço",
+                    &[
+                        (Nutrient::Kcal, 720.0),
+                        (Nutrient::Fiber, 13.0),
+                        (Nutrient::Fat, 16.0),
+                    ],
+                ),
+            )
+            .expect("grava");
+
+            // Fibras esvaziado, gorduras digitado como 0, kcal alterado.
+            let edited = new_meal(
+                "Almoço leve",
+                &[(Nutrient::Kcal, 600.0), (Nutrient::Fat, 0.0)],
+            );
+            let done = submit_meal(&env.app, Some(added.meal_id), edited, false).expect("edita");
+            assert_eq!(done.meal_id, added.meal_id);
+            let meal = stored(&env, added.meal_id);
+            assert_eq!(meal.date, past, "a data não muda na edição");
+            assert_eq!(meal.name, "Almoço leve");
+            assert_eq!(meal.nutrients.get(Nutrient::Kcal), Some(600.0));
+            assert_eq!(meal.nutrients.get(Nutrient::Fat), Some(0.0));
+            assert_eq!(meal.nutrients.get(Nutrient::Fiber), None, "linha apagada");
+        }
+
+        #[test]
+        fn save_as_reusable_stores_only_the_informed_nutrients() {
+            let env = food_env();
+            let pairs = [(Nutrient::Kcal, 610.0), (Nutrient::Fiber, 0.0)];
+            let done =
+                submit_meal(&env.app, None, new_meal("Jantar", &pairs), true).expect("grava");
+            let saved = saved_meals(&env.app).expect("lê");
+            assert_eq!(saved.len(), 1);
+            assert_eq!(Some(saved[0].id), done.saved_meal_id);
+            assert_eq!(saved[0].name, "Jantar");
+            assert_eq!(saved[0].nutrients.len(), 2);
+            assert_eq!(saved[0].nutrients.get(Nutrient::Fiber), Some(0.0));
+            assert_eq!(saved[0].nutrients.get(Nutrient::Protein), None);
+        }
+
+        #[test]
+        fn saving_again_with_the_same_name_creates_another_saved_meal() {
+            let env = food_env();
+            let pairs = [(Nutrient::Kcal, 610.0)];
+            let first =
+                submit_meal(&env.app, None, new_meal("Jantar", &pairs), true).expect("grava");
+            let second =
+                submit_meal(&env.app, None, new_meal("Jantar", &pairs), true).expect("grava");
+            let saved = saved_meals(&env.app).expect("lê");
+            assert_eq!(saved.len(), 2, "não sobrescreve");
+            assert_ne!(first.saved_meal_id, second.saved_meal_id);
+        }
+
+        #[test]
+        fn a_meal_made_from_a_saved_one_has_no_live_link_to_it() {
+            let env = food_env();
+            let saved = save_reusable_meal(
+                &env.app,
+                "Pós-treino",
+                &kcal_and(&[(Nutrient::Kcal, 380.0), (Nutrient::Protein, 35.0)]),
+            )
+            .expect("salva");
+            let mut input = new_meal("Pós-treino", &[(Nutrient::Kcal, 380.0)]);
+            input.saved_meal_id = Some(saved);
+            let done = submit_meal(&env.app, None, input, false).expect("grava");
+            let meal = stored(&env, done.meal_id);
+            assert_eq!(
+                meal.nutrients.get(Nutrient::Protein),
+                None,
+                "campo esvaziado"
+            );
+            let origin = env
+                .app
+                .store()
+                .saved_meal(saved)
+                .expect("lê")
+                .expect("existe");
+            assert_eq!(origin.nutrients.get(Nutrient::Protein), Some(35.0));
+        }
+
+        #[test]
+        fn without_the_food_habit_nothing_is_written_not_even_the_reusable_meal() {
+            let env = test_env();
+            let error =
+                submit_meal(&env.app, None, new_meal("Almoço", &[]), true).expect_err("rejeita");
+            assert_eq!(error, AppError::MissingHabit(HabitKind::Food));
+            assert!(saved_meals(&env.app).expect("lê").is_empty());
+        }
+
+        #[test]
+        fn an_empty_name_is_rejected_and_nothing_is_written() {
+            let env = food_env();
+            let error =
+                submit_meal(&env.app, None, new_meal("   ", &[]), true).expect_err("rejeita");
+            assert_eq!(error, AppError::Validation(ValidationError::EmptyName));
+            assert!(saved_meals(&env.app).expect("lê").is_empty());
+            let today = env.app.today();
+            assert!(
+                env.app
+                    .store()
+                    .meals_between(today, today)
+                    .expect("lê")
+                    .is_empty()
+            );
+        }
+
+        #[test]
+        fn editing_an_unknown_meal_is_not_found() {
+            let env = food_env();
+            let error = submit_meal(&env.app, Some(MealId(99)), new_meal("X", &[]), false)
+                .expect_err("rejeita");
+            assert_eq!(error, AppError::not_found(Entity::Meal, 99));
+        }
+
+        #[test]
+        fn sheet_data_of_a_new_meal_has_today_the_saved_meals_the_catalog_and_the_goal() {
+            let env = food_env();
+            set_nutrition_goal(&env.app, Nutrient::Kcal, Some(2400.0)).expect("meta");
+            save_reusable_meal(
+                &env.app,
+                "Café padrão",
+                &kcal_and(&[(Nutrient::Kcal, 420.0)]),
+            )
+            .expect("salva");
+            add_meal(
+                &env.app,
+                env.app.today(),
+                new_meal("Almoço", &[(Nutrient::Kcal, 1480.0)]),
+            )
+            .expect("grava");
+
+            let data = meal_sheet_data(&env.app, None).expect("lê");
+            assert_eq!(data.date, env.app.today());
+            assert!(data.meal.is_none());
+            assert_eq!(data.saved_meals.len(), 1);
+            assert_eq!(data.defs.len(), 7);
+            assert_eq!(data.defs[0].label, "Calorias");
+            assert_eq!(data.energy_unit, EnergyUnit::Kcal);
+            assert_eq!(data.kcal_before, 1480.0);
+            assert_eq!(data.kcal_goals.expect("meta").ideal(), 2400.0);
+        }
+
+        #[test]
+        fn sheet_data_of_an_edit_discounts_the_old_kcal_of_that_meal() {
+            let env = food_env();
+            let today = env.app.today();
+            let first = add_meal(
+                &env.app,
+                today,
+                new_meal("Café", &[(Nutrient::Kcal, 420.0)]),
+            )
+            .expect("grava");
+            add_meal(
+                &env.app,
+                today,
+                new_meal("Almoço", &[(Nutrient::Kcal, 720.0)]),
+            )
+            .expect("grava");
+
+            let data = meal_sheet_data(&env.app, Some(first.meal_id)).expect("lê");
+            assert_eq!(data.meal.expect("em edição").name, "Café");
+            assert_eq!(data.kcal_before, 720.0, "sem os 420 do café");
+        }
+
+        #[test]
+        fn sheet_data_of_an_edit_uses_the_date_of_the_meal() {
+            let env = food_env();
+            let past = crate::testing::date(2026, 11, 28);
+            let added = add_meal(
+                &env.app,
+                past,
+                new_meal("Almoço", &[(Nutrient::Kcal, 900.0)]),
+            )
+            .expect("grava");
+            let data = meal_sheet_data(&env.app, Some(added.meal_id)).expect("lê");
+            assert_eq!(data.date, past);
+            assert_eq!(data.kcal_before, 0.0, "só havia esta refeição no dia");
+        }
+
+        #[test]
+        fn sheet_data_keeps_the_day_total_when_the_edited_meal_has_no_kcal() {
+            let env = food_env();
+            let today = env.app.today();
+            add_meal(
+                &env.app,
+                today,
+                new_meal("Almoço", &[(Nutrient::Kcal, 700.0)]),
+            )
+            .expect("grava");
+            let plain = add_meal(&env.app, today, new_meal("Água de coco", &[])).expect("grava");
+            let data = meal_sheet_data(&env.app, Some(plain.meal_id)).expect("lê");
+            assert_eq!(data.kcal_before, 700.0);
+        }
+
+        #[test]
+        fn sheet_data_without_kcal_goal_or_meals_starts_at_zero() {
+            let env = food_env();
+            let data = meal_sheet_data(&env.app, None).expect("lê");
+            assert_eq!(data.kcal_before, 0.0);
+            assert!(data.kcal_goals.is_none());
+            assert!(data.saved_meals.is_empty());
+        }
+
+        #[test]
+        fn sheet_data_of_an_unknown_meal_is_not_found() {
+            let env = food_env();
+            assert_eq!(
+                meal_sheet_data(&env.app, Some(MealId(7))).expect_err("rejeita"),
+                AppError::not_found(Entity::Meal, 7)
+            );
+        }
+
+        #[test]
+        fn sheet_data_reads_the_energy_unit_setting() {
+            let env = food_env();
+            update_settings(&env.app, |settings| settings.energy_unit = EnergyUnit::Kj)
+                .expect("atualiza");
+            let data = meal_sheet_data(&env.app, None).expect("lê");
+            assert_eq!(data.energy_unit, EnergyUnit::Kj);
+        }
     }
 }

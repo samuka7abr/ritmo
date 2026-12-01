@@ -253,3 +253,49 @@ fn typed_zero_is_stored_and_clearing_the_field_removes_the_row() {
         (18.0, 2, 4)
     );
 }
+
+// --- Tela Alimentação ---
+
+use ritmo_app::usecases::nutrition::nutrition_overview;
+
+#[test]
+fn nutrition_overview_reproduces_the_seed_screen() {
+    let app = seeded_app();
+    let today = app.today();
+    let overview = nutrition_overview(&app, today).expect("lê a tela");
+
+    // Hoje: 3 refeições, 1.480 kcal, anel de 1.480 de 2.400.
+    assert_eq!(overview.day.meals.len(), 3);
+    assert_eq!(overview.day.summary.total(Nutrient::Kcal), Some(1480.0));
+    assert_eq!(
+        overview.day.kcal_goals.expect("meta de kcal").ideal(),
+        2400.0
+    );
+
+    // A descrição de uma linha vem da coluna `meal.description` (só as de hoje).
+    let first = overview.day.meals.first().expect("café da manhã");
+    assert_eq!(first.name, "Café da manhã");
+    assert_eq!(
+        overview.descriptions.get(&first.id).map(String::as_str),
+        Some("Ovos mexidos, pão integral e café")
+    );
+    assert_eq!(overview.descriptions.len(), 3);
+
+    // Refeições salvas do seed, por id.
+    assert_eq!(overview.saved.len(), 4);
+    assert_eq!(overview.saved[0].name, "Café padrão");
+
+    // Últimos 7 dias: o histórico sintético informa kcal em todos os dias fechados.
+    assert_eq!(overview.week.days.len(), 7);
+    let (closed, current) = overview.week.days.split_at(6);
+    assert!(closed.iter().all(|day| day.kcal.is_some()));
+    assert_eq!(current[0].kcal, Some(1480.0));
+    assert!(current[0].is_today);
+    assert!(overview.week.average.is_some());
+
+    // Histórico: os 7 dias antes de hoje, mais recente primeiro, sem hoje.
+    assert_eq!(overview.history.len(), 7);
+    assert_eq!(overview.history[0].date, date(2026, 11, 29));
+    assert!(overview.history.iter().all(|day| day.date < today));
+    assert!(overview.history.iter().all(|day| day.meals >= 3));
+}
