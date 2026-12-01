@@ -9,7 +9,7 @@
 import { Theme } from "../theme.slint";
 import { Icons } from "../icons.slint";
 import { Category, DayStatus, BadgeTone, HeaderLeading } from "../types.slint";
-import { Label, Card, IconButton, ScreenHeader, CategoryIcon, DashedBorder, Icon } from "../components.slint";
+import { Label, Card, IconButton, ScreenHeader, CategoryIcon, DashedBorder, DashedLine, Icon } from "../components.slint";
 import { Nav } from "../nav.slint";
 
 // Um dos quatro tiles 2×2. `legend-tone` só reforça a cor da legenda; o texto diz o resto.
@@ -174,19 +174,6 @@ component Pill inherits Rectangle {
     }
 }
 
-// Linha horizontal tracejada (linhas de meta do gráfico). Só aceita literais no traço (D10).
-component DashedLine inherits Path {
-    in property <color> tint;
-
-    height: Theme.border-strong;
-    viewbox-width: self.width / 1px;
-    viewbox-height: Theme.border-strong / 1px;
-    commands: "M 0 \{Theme.border-strong / 2px} L \{self.width / 1px} \{Theme.border-strong / 2px}";
-    stroke: root.tint;
-    stroke-width: Theme.border-thin + Theme.border-thin / 2;
-    stroke-dash-array: [4px, 3px];
-}
-
 // Rótulo de uma linha de meta (`ideal 20`, `mín. 10`), sobre o fundo do card. Fora de um
 // layout o Rectangle preencheria o pai: o tamanho vem do texto.
 component LineLabel inherits Rectangle {
@@ -214,6 +201,8 @@ component ChartCard inherits Card {
     property <length> bar-radius-bottom: 3px;
     // Altura do rótulo da linha de meta, que fica logo acima da linha.
     property <length> label-height: 16px;
+    // Espessura das linhas tracejadas de meta (1,5, como `water-goal-line` e `week-goal-line`).
+    property <length> goal-line: Theme.border-thin + Theme.border-thin / 2;
 
     accessible-role: AccessibleRole.groupbox;
     accessible-label: DetalheDoHabitoState.chart-title;
@@ -240,11 +229,13 @@ component ChartCard inherits Card {
         if DetalheDoHabitoState.minimum-ratio >= 0: DashedLine {
             y: parent.height * (1 - DetalheDoHabitoState.minimum-ratio) - self.height / 2;
             width: parent.width;
+            height: root.goal-line;
             tint: Theme.text-muted;
         }
         if DetalheDoHabitoState.ideal-ratio >= 0: DashedLine {
             y: parent.height * (1 - DetalheDoHabitoState.ideal-ratio) - self.height / 2;
             width: parent.width;
+            height: root.goal-line;
             tint: Theme.category-color(DetalheDoHabitoState.category);
         }
         HorizontalLayout {

@@ -8,7 +8,7 @@ import { Theme } from "theme.slint";
 import { Icons } from "icons.slint";
 import { Category, DayStatus, Tab, BadgeTone, HeaderLeading, RingSize, HeatKind, HeatCell, QuickAmount, TextStyle } from "types.slint";
 import {
-    Label, Icon, CategoryIcon, DashedBorder, Card, HeroCard, Badge, MetricTile,
+    Label, Icon, CategoryIcon, DashedBorder, DashedLine, Card, HeroCard, Badge, MetricTile,
     PrimaryButton, SecondaryButton, TextButton, IconButton, Fab,
     CheckCircle, SubtaskCheckbox, Toggle, Chip, Segmented,
     ProgressBar, ProgressRing, Heatmap, StatusMarker, DayCell, HabitRow, WaterQuickAdd,
@@ -689,6 +689,9 @@ export component Gallery inherits RitmoWindow {
                             radius: Theme.radius-chip;
                             tint: Theme.text-muted;
                         }
+                    }
+                    DashedLine {
+                        width: 200px;
                     }
                     Rectangle {
                         height: Theme.space-xl;

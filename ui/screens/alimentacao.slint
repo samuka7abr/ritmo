@@ -11,7 +11,7 @@
 import { Theme } from "../theme.slint";
 import { Icons } from "../icons.slint";
 import { Category, HeaderLeading, RingSize } from "../types.slint";
-import { Label, Card, HeroCard, Icon, ProgressBar, ProgressRing, ScreenHeader, DashedBorder } from "../components.slint";
+import { Label, Card, HeroCard, Icon, ProgressBar, ProgressRing, ScreenHeader, DashedBorder, DashedLine } from "../components.slint";
 import { Nav } from "../nav.slint";
 
 // Nutriente com cor própria (proteínas = estudos, carboidratos = alimentação, gorduras =
@@ -149,22 +149,6 @@ global MacroColor {
              : kind == AlimentacaoMacro.carbs ? Theme.macro-carbs
              : kind == AlimentacaoMacro.fat ? Theme.macro-fat
              : Theme.macro-fiber;
-    }
-}
-
-// Linha tracejada horizontal, de traços de 4 e vãos de 3, como o `DashedBorder`. A espessura é
-// a altura do componente. Feita de retângulos: um `Path` reto (sem altura) não desenha no
-// Slint 1.19.1.
-component DashedLine inherits Rectangle {
-    in property <color> tint: Theme.line;
-
-    property <length> dash: Theme.space-xs;
-    property <length> pitch: root.dash + Theme.space-xs - Theme.border-thin;
-
-    for index in Math.ceil(root.width / root.pitch): Rectangle {
-        x: index * root.pitch;
-        width: min(root.dash, root.width - self.x);
-        background: root.tint;
     }
 }
 
