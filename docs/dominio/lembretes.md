@@ -47,7 +47,7 @@ A janela do não perturbe cruza a meia-noite quando o início é maior que o fim
 Os lembretes precisam funcionar com o app fechado (§6.9, §8). A divisão:
 
 - O **domínio** decide o que deve existir e o que deve ser exibido: quais lembretes ficam agendados, e, no momento do disparo, se a notificação aparece (habilitado, estado do hábito no dia, não perturbe, chave geral). Essa decisão deve ser uma função pura, testável sem Android.
-- O **Android** agenda, dispara e reagenda no boot ([../arquitetura/android.md](../arquitetura/android.md)). Ele não reimplementa a decisão. No disparo com o app fechado, lê o necessário do banco e chama a mesma função de domínio.
+- O **Android** agenda, dispara e reagenda no boot ([../arquitetura/android.md](../arquitetura/android.md)). Ele não reimplementa a decisão. No disparo com o app fechado, o receptor só exibe o que o Rust agendou (que já passou pela função de domínio) e chama o Rust por JNI para o texto, para a ação "Concluir" e para reagendar.
 - Toda mudança que altere os lembretes exige reconstruir os alarmes a partir do banco: criar, editar ou excluir hábito ou lembrete, pausar, arquivar, mudar os toggles e horários de Configurações, importar backup e apagar todos os dados ([backup.md](backup.md)). Sem isso, um alarme antigo dispararia para um hábito que já não existe.
 
 ## Casos de teste
@@ -110,7 +110,8 @@ Escolhas provisórias implementadas em `reminders.rs` (numeração dos itens aba
 - **PROVISÓRIO (onda 1) — item 6:** a janela do não perturbe inclui o início e exclui o fim (`[22:00, 07:00)`). Com início igual ao fim, nada é suprimido.
 - **PROVISÓRIO (onda 1) — item 7:** a ação "Concluir" não aparece em hábito bloqueado por dependência (`show_complete_action`).
 - **PROVISÓRIO (onda 1) — item 9:** o primeiro disparo do intervalo é `window_start`, os seguintes somam `interval_minutes`, e `window_end` é inclusivo (09:00 a 21:00 com 120 min dispara às 09, 11, 13, 15, 17, 19 e 21 h). `time` é ignorado numa linha por intervalo. Intervalo zero ou janela invertida não dispara e é rejeitado na validação.
-- Agendamento: `schedule_alarms` devolve os disparos de "agora" até 24 h depois, aplicando as mesmas decisões do disparo. No disparo, o Android chama de novo `should_display_*` com o estado do momento. Quem agenda deve reconstruir a lista quando o progresso do dia mudar, porque o `only_if_pending` de hoje é avaliado no agendamento.
+- **PROVISÓRIO (onda 2) — item 8:** título do resumo do dia = `Resumo do dia`; da sequência em risco = `Sequência em risco`; nenhuma notificação tem corpo (`reminders::DAILY_SUMMARY_TITLE`, `STREAK_RISK_TITLE`).
+- Agendamento: `schedule_alarms` devolve os disparos de "agora" até 24 h depois, aplicando as mesmas decisões do disparo. No Android o receptor **não decide de novo**: o Rust reconstrói a lista a cada mudança de estado e o receptor só exibe o que foi agendado (PROVISÓRIO, ver [android.md](../arquitetura/android.md)). As funções `should_display_*` continuam sendo a decisão, aplicada ao agendar. Quem agenda deve reconstruir a lista quando o progresso do dia mudar, porque o `only_if_pending` de hoje é avaliado no agendamento.
 
 1. **Dias do lembrete.** O handoff não diz se o lembrete dispara só em dias programados do hábito ou todo dia no horário. Um hábito semanal de segunda com lembrete às 18:30 pode, lido literalmente, notificar todos os dias.
 2. **Lembretes de hábito pausado, arquivado ou fora do período.** Não está dito se param.

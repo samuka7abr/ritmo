@@ -1,7 +1,7 @@
 //! Lembretes locais (§6.9, decisão D7): o que agendar e o que exibir no disparo.
 //! Regras em docs/dominio/lembretes.md. Recebe dados prontos e não sabe de
-//! Android: o `AlarmManager` agenda a lista daqui e, no disparo, chama as
-//! mesmas funções `should_display_*` com o estado lido do banco.
+//! Android: o `AlarmManager` agenda a lista daqui (já filtrada pelas funções
+//! `should_display_*`, reaplicadas a cada mudança) e o receptor só exibe.
 
 use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet};
