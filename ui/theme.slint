@@ -248,6 +248,53 @@ export global Theme {
         return ml >= 1000 ? 24px : ml >= 500 ? 21px : ml >= 250 ? 18px : 16px;
     }
 
+    // ---------- Alimentação (PROVISÓRIO, onda 2: tela Alimentação) ----------
+    // Botão `+ Adicionar` da refeição salva (design: alimS e alimT): fundo e texto na cor da
+    // categoria alimentação, com o texto escurecido (Light) ou clareado (Dark) para o contraste.
+    out property <color> food-soft: dark ? #F2B84B24 : #F5A6232E;
+    out property <color> food-text: dark ? #F6CB78 : #7A5300;
+    // Valor em destaque do cartão de calorias (`Restam`, `Refeições`): Inter 20/700.
+    out property <TextStyle> type-figure: { family: font-body, size: 20px, weight: 700, tracking: 0px };
+    // Anel de calorias (128, traço `ring-stroke-large`) e donut de distribuição (104, traço 16,
+    // folga de 2 entre as fatias).
+    out property <length> kcal-ring: 128px;
+    out property <length> donut-size: 104px;
+    out property <length> donut-stroke: 16px;
+    out property <length> donut-gap: 2px;
+    // Margem entre o anel do donut e a borda da caixa de 104 (o `.dc.html` desenha o raio 40).
+    out property <length> donut-inset: 4px;
+    // Quadrado de cor: linha de nutriente e legenda (10, raio 3); chip de refeição (6, raio 2).
+    out property <length> swatch: 10px;
+    out property <length> swatch-radius: 3px;
+    out property <length> swatch-small: 6px;
+    out property <length> swatch-small-radius: 2px;
+    // Botão de data do cabeçalho (40; sem ação, então não é alvo de toque).
+    out property <length> date-button-height: 40px;
+    // Cartão de refeição: padding 14, coluna do horário 44 e chips de raio 8. `meal-chips-three-min`
+    // é a largura útil a partir da qual os chips cabem três por linha (senão, dois).
+    out property <length> meal-card-padding: 14px;
+    out property <length> meal-time-width: 44px;
+    out property <length> tag-radius: 8px;
+    out property <length> meal-chips-three-min: 262px;
+    // Linha tracejada `Adicionar refeição`.
+    out property <length> add-row-height: 54px;
+    // Cartão de refeição salva.
+    out property <length> saved-card-width: 150px;
+    // Últimos 7 dias: gráfico de 130, 10 entre as barras, linha de meta de 1,5.
+    out property <length> week-chart-height: 130px;
+    out property <length> week-chart-gap: 10px;
+    out property <length> week-goal-line: 1.5px;
+    // Barra do dia: raio 8 no topo e 4 na base. Linha de meta: `text` a 45%.
+    out property <length> week-bar-radius: 8px;
+    out property <length> week-bar-radius-base: 4px;
+    out property <color> goal-line: text.with-alpha(0.45);
+    // Linha do Histórico (mínimo).
+    out property <length> history-row-height: 52px;
+
+    // ---------- Sheet Nova refeição (PROVISÓRIO, onda 2: sheet Nova refeição) ----------
+    // Camada "com esta refeição" da barra de prévia (o total atual fica sólido).
+    out property <float> meal-preview-opacity: 0.45;
+
     // ---------- Movimento (zera com reduce-motion) ----------
     // Toque em botão: 120 ms ease-out.
     out property <duration> motion-fast: reduce-motion ? 0ms : 120ms;
