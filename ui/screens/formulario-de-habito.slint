@@ -1,0 +1,65 @@
+// Ritmo · Formulário de hábito (criar, editar, duplicar). Tela empilhada com ✕ (`Fechar sem
+// salvar`). Spec: docs/telas/formulario-de-habito.md.
+// PLACEHOLDER (onda 1.5): título conforme o modo e o botão Salvar. Conteúdo real da sessão S2.
+
+import { Theme } from "../theme.slint";
+import { HeaderLeading } from "../types.slint";
+import { Label, Card, PrimaryButton, ScreenHeader } from "../components.slint";
+import { Nav } from "../nav.slint";
+
+export global FormularioDeHabitoState {
+    // "Novo hábito", "Editar hábito", "Duplicar hábito" ou "Novo a partir de template".
+    in property <string> title;
+    // Resumo do que o Rust abriu (tipo, id do hábito de origem, template).
+    in property <string> detail;
+
+    // O .dc.html leva a Hábitos depois de salvar (PROVISÓRIO).
+    callback save();
+}
+
+export component FormularioDeHabitoScreen inherits Rectangle {
+    background: Theme.bg;
+
+    VerticalLayout {
+        padding-left: Theme.page-x;
+        padding-right: Theme.page-x;
+        padding-top: Theme.space-xl;
+        spacing: Theme.space-l;
+
+        ScreenHeader {
+            title: FormularioDeHabitoState.title;
+            large: false;
+            leading: HeaderLeading.close;
+            close => {
+                Nav.back();
+            }
+        }
+        Flickable {
+            vertical-stretch: 1;
+            VerticalLayout {
+                padding-bottom: Theme.space-xxl;
+                alignment: start;
+                spacing: Theme.space-l;
+
+                Card {
+                    Label {
+                        text: FormularioDeHabitoState.detail;
+                        text-style: Theme.type-body;
+                        wrap: word-wrap;
+                    }
+                    Label {
+                        text: "Tela em construção.";
+                        text-style: Theme.type-caption;
+                        color: Theme.text-muted;
+                    }
+                }
+            }
+        }
+        PrimaryButton {
+            text: "Salvar";
+            clicked => {
+                FormularioDeHabitoState.save();
+            }
+        }
+    }
+}

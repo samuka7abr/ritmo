@@ -1,0 +1,74 @@
+// Ritmo · navegação: enums de destino e o global `Nav`.
+//
+// A pilha de verdade vive no Rust (crates/ritmo-ui/src/nav.rs, `Navigator`). Este global é
+// só o espelho: o Rust escreve `tab`, `screen`, `sheet` e `dialog`; as telas pedem
+// transições pelos callbacks de intenção (nunca mudam o estado de navegação sozinhas).
+//
+// Arquivo COMPARTILHADO (docs/convencoes/telas-paralelas.md): callback novo = mudança
+// mínima e aditiva, anunciada no commit.
+//
+// PROVISÓRIO (onda 1.5): todos os destinos e regras de pilha seguem docs/telas/navegacao.md;
+// os pontos "Em aberto" lá estão marcados nos comentários abaixo e em navegacao.md.
+
+import { Tab } from "types.slint";
+
+// Telas empilhadas (sem barra inferior). Tela cheia "Dia completo" entra aqui também.
+// `none` = nenhuma tela empilhada: mostra-se a aba (`Nav.tab`).
+export enum Screen { none, habit-detail, settings, habit-form, workout, nutrition, hydration, day-complete }
+
+// Sheets (painel por cima da tela, com scrim).
+export enum Sheet { none, create, meal, habit-menu }
+
+// Diálogos centrais (com scrim).
+export enum Dialog { none, confirm-delete }
+
+export global Nav {
+    // ---------- Estado (escrito pelo Rust, `Navigator::sync`) ----------
+    in property <Tab> tab: Tab.dashboard;
+    // Topo da pilha de telas empilhadas, ou `none` se a aba está visível.
+    in property <Screen> screen: Screen.none;
+    in property <Sheet> sheet: Sheet.none;
+    in property <Dialog> dialog: Dialog.none;
+
+    // ---------- Intenções de navegação (as telas só chamam) ----------
+    // Barra inferior. Trocar de aba limpa a pilha, o sheet e o diálogo.
+    callback select-tab(Tab);
+    // ⚙ do cabeçalho das abas.
+    callback open-settings();
+    // Detalhe do hábito (id do hábito).
+    callback open-habit(int);
+    // Treino (id do hábito de treino).
+    callback open-workout(int);
+    callback open-nutrition();
+    callback open-hydration();
+    // Formulário de criação, pré-preenchido com o tipo (`generic`, `workout`, `food`,
+    // `water`, `reading`, `study`, `sleep`).
+    callback open-form-create(string);
+    // Formulário de edição (id do hábito).
+    callback open-form-edit(int);
+    // PROVISÓRIO: "Duplicar" abre o Formulário (como no .dc.html). O DESIGN.md §6.8 descreve
+    // cópia imediata; ver navegacao.md "Em aberto". Id do hábito de origem.
+    callback open-form-duplicate(int);
+    // PROVISÓRIO: card de template / "Usar" / "Novo template" abrem o Formulário (como no
+    // .dc.html; "Em aberto"). Id do template; 0 = novo template.
+    callback open-form-template(int);
+    // Sheet Novo hábito, por cima da aba atual.
+    callback open-create-sheet();
+    // Sheet Nova refeição. Id da refeição; 0 = nova.
+    callback open-meal-sheet(int);
+    // Sheet Ações do hábito (id do hábito).
+    callback open-habit-menu(int);
+    // Diálogo de exclusão (id do hábito).
+    callback confirm-delete(int);
+    // Tela "Dia completo". Quem decide quando abrir (uma vez por dia) é o Rust.
+    callback show-day-complete();
+    // Calendário (aba) com um dia em foco: data ISO `AAAA-MM-DD`; vazio = hoje.
+    callback open-calendar-day(string);
+    // ✕ ou scrim do sheet / cancelar do diálogo.
+    callback close-sheet();
+    callback close-dialog();
+    // Voltar (seta, tecla voltar): fecha sheet, depois diálogo, depois tela empilhada.
+    // Devolve `false` quando não havia nada a fechar (raiz do Dashboard): quem trata a tecla
+    // deve rejeitá-la, e o backend Android então encerra a Activity (PROVISÓRIO: "sair").
+    callback back() -> bool;
+}

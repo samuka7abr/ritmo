@@ -1,0 +1,62 @@
+// Ritmo · Calendário (Dia, Semana, Mês). Aba. Spec: docs/telas/calendario.md.
+// PLACEHOLDER (onda 1.5): cabeçalho com ⚙ e o segmentado de visão. Conteúdo real da sessão S4.
+
+import { Theme } from "../theme.slint";
+import { Icons } from "../icons.slint";
+import { Label, Card, Segmented, IconButton, ScreenHeader } from "../components.slint";
+import { Nav } from "../nav.slint";
+
+export global CalendarioState {
+    // Visão: 0 = Dia, 1 = Semana, 2 = Mês.
+    in property <int> view: 2;
+    // Dia em foco, por extenso (ex.: "Segunda, 30 de novembro").
+    in property <string> selected-label;
+
+    callback select-view(int);
+}
+
+export component CalendarioScreen inherits Rectangle {
+    background: Theme.bg;
+
+    VerticalLayout {
+        padding-left: Theme.page-x;
+        padding-right: Theme.page-x;
+        padding-top: Theme.space-xl;
+        spacing: Theme.space-l;
+        alignment: start;
+
+        ScreenHeader {
+            title: "Calendário";
+            IconButton {
+                icon: Icons.settings;
+                accessible-label: "Configurações";
+                clicked => {
+                    Nav.open-settings();
+                }
+            }
+        }
+        Segmented {
+            options: ["Dia", "Semana", "Mês"];
+            current: CalendarioState.view;
+            selected(index) => {
+                CalendarioState.select-view(index);
+            }
+        }
+        Card {
+            Label {
+                text: "Dia em foco";
+                text-style: Theme.type-label-caps;
+                color: Theme.text-muted;
+            }
+            Label {
+                text: CalendarioState.selected-label;
+                text-style: Theme.type-section;
+            }
+            Label {
+                text: "Tela em construção.";
+                text-style: Theme.type-caption;
+                color: Theme.text-muted;
+            }
+        }
+    }
+}

@@ -1,0 +1,121 @@
+// Ritmo · Sheet Ações do hábito (⋮). Sheet colado embaixo, sem ✕.
+// Spec: docs/telas/estados-especiais.md (Sheet "Ações do hábito").
+// PLACEHOLDER (onda 1.5): cabeçalho do hábito e as ações. Conteúdo real da sessão S2.
+
+import { Theme } from "../theme.slint";
+import { Category } from "../types.slint";
+import { Label, CategoryIcon, PrimaryButton, SecondaryButton, TextButton, BottomSheet } from "../components.slint";
+import { Nav, Sheet } from "../nav.slint";
+
+export global MenuDoHabitoState {
+    in property <int> habit-id;
+    in property <string> name;
+    // Ex.: "Quantidade · diário · 21:30".
+    in property <string> detail;
+    in property <Category> category;
+
+    // Toda ação fecha o sheet. Salvar como template, Pausar e Arquivar levam a Hábitos
+    // (.dc.html; PROVISÓRIO).
+    callback complete-today();
+    callback skip-today();
+    callback save-as-template();
+    callback pause();
+    callback archive();
+}
+
+// Preencher o pai (a janela) no uso: `width: parent.width; height: parent.height;`.
+export component MenuDoHabitoScreen inherits BottomSheet {
+    open: Nav.sheet == Sheet.habit-menu;
+    sheet-height: 600px;
+    dismissed => {
+        Nav.close-sheet();
+    }
+
+    HorizontalLayout {
+        spacing: Theme.space-m;
+        VerticalLayout {
+            alignment: center;
+            CategoryIcon {
+                category: MenuDoHabitoState.category;
+                width: Theme.dialog-icon;
+                height: Theme.dialog-icon;
+            }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            spacing: Theme.space-xs;
+            Label {
+                text: MenuDoHabitoState.name;
+                text-style: Theme.type-section;
+                overflow: elide;
+            }
+            Label {
+                text: MenuDoHabitoState.detail;
+                text-style: Theme.type-caption;
+                color: Theme.text-muted;
+                overflow: elide;
+            }
+        }
+    }
+    HorizontalLayout {
+        spacing: Theme.space-s;
+        PrimaryButton {
+            text: "Concluir hoje";
+            clicked => {
+                MenuDoHabitoState.complete-today();
+            }
+        }
+        SecondaryButton {
+            text: "Pular hoje";
+            clicked => {
+                MenuDoHabitoState.skip-today();
+            }
+        }
+    }
+    SecondaryButton {
+        text: "Editar";
+        clicked => {
+            Nav.open-form-edit(MenuDoHabitoState.habit-id);
+        }
+    }
+    SecondaryButton {
+        text: "Duplicar";
+        clicked => {
+            Nav.open-form-duplicate(MenuDoHabitoState.habit-id);
+        }
+    }
+    SecondaryButton {
+        text: "Salvar como template";
+        clicked => {
+            MenuDoHabitoState.save-as-template();
+        }
+    }
+    SecondaryButton {
+        text: "Ver histórico";
+        clicked => {
+            Nav.open-habit(MenuDoHabitoState.habit-id);
+        }
+    }
+    HorizontalLayout {
+        spacing: Theme.space-s;
+        SecondaryButton {
+            text: "Pausar";
+            clicked => {
+                MenuDoHabitoState.pause();
+            }
+        }
+        SecondaryButton {
+            text: "Arquivar";
+            clicked => {
+                MenuDoHabitoState.archive();
+            }
+        }
+    }
+    TextButton {
+        text: "Excluir";
+        clicked => {
+            Nav.confirm-delete(MenuDoHabitoState.habit-id);
+        }
+    }
+}

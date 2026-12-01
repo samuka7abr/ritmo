@@ -1,0 +1,94 @@
+// Ritmo · Alimentação. Tela empilhada (seta de voltar). Spec: docs/telas/alimentacao.md.
+// PLACEHOLDER (onda 1.5): lista de refeições (abre o sheet em modo edição), "Adicionar
+// refeição" e "Editar metas". Conteúdo real da sessão S3.
+
+import { Theme } from "../theme.slint";
+import { HeaderLeading } from "../types.slint";
+import { Label, Card, SecondaryButton, PrimaryButton, ScreenHeader } from "../components.slint";
+import { Nav } from "../nav.slint";
+
+export struct AlimentacaoMeal {
+    id: int,
+    name: string,
+    summary: string,
+}
+
+export global AlimentacaoState {
+    in property <string> date-label;
+    in property <[AlimentacaoMeal]> meals;
+
+    // "Editar metas" abre o Formulário no .dc.html (PROVISÓRIO, "Em aberto").
+    callback edit-goals();
+}
+
+export component AlimentacaoScreen inherits Rectangle {
+    background: Theme.bg;
+
+    VerticalLayout {
+        padding-left: Theme.page-x;
+        padding-right: Theme.page-x;
+        padding-top: Theme.space-xl;
+        spacing: Theme.space-l;
+
+        ScreenHeader {
+            title: "Alimentação";
+            overline: AlimentacaoState.date-label;
+            large: false;
+            leading: HeaderLeading.back;
+            back => {
+                Nav.back();
+            }
+        }
+        Flickable {
+            vertical-stretch: 1;
+            VerticalLayout {
+                padding-bottom: Theme.space-xxl;
+                alignment: start;
+                spacing: Theme.space-m;
+
+                SecondaryButton {
+                    text: "Editar metas";
+                    clicked => {
+                        AlimentacaoState.edit-goals();
+                    }
+                }
+                for meal in AlimentacaoState.meals: Rectangle {
+                    background: Theme.surface;
+                    border-radius: Theme.radius-row;
+                    border-width: Theme.border-thin;
+                    border-color: Theme.line;
+                    accessible-role: button;
+                    accessible-label: meal.name + ", " + meal.summary;
+                    accessible-action-default => {
+                        Nav.open-meal-sheet(meal.id);
+                    }
+
+                    TouchArea {
+                        clicked => {
+                            Nav.open-meal-sheet(meal.id);
+                        }
+                    }
+                    VerticalLayout {
+                        padding: Theme.space-m;
+                        spacing: Theme.space-xs;
+                        Label {
+                            text: meal.name;
+                            text-style: Theme.type-card-title;
+                        }
+                        Label {
+                            text: meal.summary;
+                            text-style: Theme.type-caption;
+                            color: Theme.text-muted;
+                        }
+                    }
+                }
+            }
+        }
+        PrimaryButton {
+            text: "Adicionar refeição";
+            clicked => {
+                Nav.open-meal-sheet(0);
+            }
+        }
+    }
+}

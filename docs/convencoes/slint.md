@@ -13,7 +13,27 @@ Fonte: [DESIGN.md §2, §3, §8](../ritmo-design-handoff/DESIGN.md), [`slint/`](
 ## Componentes
 
 - Telas são montadas com os componentes base de [`../design-system/componentes.md`](../design-system/componentes.md). Antes de criar um componente novo, verifique se um existente com uma propriedade resolve.
-- O `components.slint` do handoff é esqueleto não compilado. Ao trazê-lo para o projeto, compile, corrija contra o Slint 1.19.1 e só então construa telas em cima. Isso é o spike do passo 2.0 de [`fluxo-de-trabalho.md`](fluxo-de-trabalho.md) (decisão D10).
+- Os componentes vivem em `ui/components/*.slint` (reexportados por `ui/components.slint`) e compilam no Slint 1.19.1: o spike do passo 2.0 de [`fluxo-de-trabalho.md`](fluxo-de-trabalho.md) (decisão D10) está feito, com o resultado em [`../design-system/componentes.md`](../design-system/componentes.md). O `components.slint` do handoff (somente leitura) é só referência.
+
+## Estrutura de `ui/` e build
+
+O esqueleto de telas e navegação compila e roda (`cargo run -p ritmo`).
+
+| Arquivo | Papel |
+|---|---|
+| `ui/app.slint` | Janela do app (`AppWindow`, 390×844): casca de navegação, tecla voltar, e reexport de `Theme`, `Nav` e dos `<Tela>State` para o Rust |
+| `ui/nav.slint` | Enums `Screen`, `Sheet`, `Dialog` e o global `Nav` (estado escrito pelo Rust, callbacks de intenção) |
+| `ui/screens/<tela>.slint` | Uma por tela: `export global <Tela>State` e `export component <Tela>Screen` |
+| `ui/gallery.slint` | Galeria de componentes (debug), reexportada pelo `app.slint`: `cargo run -p ritmo-ui --example gallery` |
+
+- **Build:** `crates/ritmo-ui/build.rs` compila `ui/app.slint` com `slint_build::compile`; o Rust acessa os tipos gerados por `slint::include_modules!()` na raiz de `ritmo-ui` (`AppWindow`, `Nav`, `Theme`, `DashboardState`...). Não há macro `slint!` nem outro ponto de entrada.
+- **Estado por tela:** cada tela tem o seu global `<Tela>State`, preenchido por `crates/ritmo-ui/src/screens/<tela>.rs` (`refresh`) e com os callbacks ligados em `bind`. A tela lê só o seu State e o `Nav`. Propriedade que o Rust só escreve é `in`; use `in-out` quando o Rust também precisa ler (ex.: o modelo de uma lista que ele atualiza linha a linha).
+- **Struct e enum novos** que o Rust usa precisam ser exportados no `ui/app.slint` (`export { ... } from "screens/<tela>.slint";`), senão o gerador não os expõe.
+- **Navegação:** a tela chama `Nav.open-*`, `Nav.select-tab`, `Nav.back` etc. Nunca muda o estado de navegação sozinha; o `Navigator` em Rust é a única fonte da verdade ([`../telas/navegacao.md`](../telas/navegacao.md)).
+- **Sheet e diálogo** são componentes que herdam `BottomSheet` / `ConfirmDialog` e se abrem por `Nav.sheet` / `Nav.dialog`; o `app.slint` os põe por cima, preenchendo a janela (`width: parent.width; height: parent.height;`).
+- **Voltar:** `Escape` (desktop) e `Key.Back` (Android) viram `Nav.back()` no `FocusScope` raiz do `app.slint`. `Nav.back()` devolve `false` quando não há nada a fechar; o handler então rejeita a tecla e o backend Android encerra a Activity.
+- **Divisão por tela** e arquivos compartilhados: [`telas-paralelas.md`](telas-paralelas.md).
+- Em desktop o Slint puxa `fontconfig`; sem `libfontconfig-devel` o `.cargo/config.toml` aponta o `PKG_CONFIG_PATH` para o stub em `tools/pkgconfig` (ver o README dessa pasta). O build Android não usa isso.
 - Estados visuais (concluído, parcial etc.) sempre pelos mesmos componentes, conforme [`../design-system/estados-visuais.md`](../design-system/estados-visuais.md).
 
 ## Lógica

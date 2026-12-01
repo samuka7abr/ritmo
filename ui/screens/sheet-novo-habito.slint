@@ -1,0 +1,133 @@
+// Ritmo · Sheet Novo hábito (+). Sheet por cima da aba atual. Spec: docs/telas/sheet-novo-habito.md.
+// PLACEHOLDER (onda 1.5): tipos e registro rápido. Conteúdo real da sessão S2.
+
+import { Theme } from "../theme.slint";
+import { Icons } from "../icons.slint";
+import { Tab } from "../types.slint";
+import { Label, SecondaryButton, IconButton, BottomSheet } from "../components.slint";
+import { Nav, Sheet } from "../nav.slint";
+
+export global SheetNovoHabitoState {
+    // Registro rápido. O Rust decide o destino: sem o hábito de Alimentação (ou de
+    // Hidratação) cadastrado, abre o Formulário de criação (decisão D4).
+    callback quick-meal();
+    callback quick-water();
+}
+
+// Preencher o pai (a janela) no uso: `width: parent.width; height: parent.height;`.
+export component SheetNovoHabitoScreen inherits BottomSheet {
+    open: Nav.sheet == Sheet.create;
+    sheet-height: 520px;
+    dismissed => {
+        Nav.close-sheet();
+    }
+
+    HorizontalLayout {
+        spacing: Theme.space-m;
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            spacing: Theme.space-xs;
+            Label {
+                text: "Novo hábito";
+                text-style: Theme.type-sheet-title;
+            }
+            Label {
+                text: "Escolha o tipo. Você ajusta tudo no próximo passo.";
+                text-style: Theme.type-caption;
+                color: Theme.text-muted;
+                wrap: word-wrap;
+            }
+        }
+        VerticalLayout {
+            alignment: start;
+            IconButton {
+                icon: Icons.x;
+                accessible-label: "Fechar";
+                clicked => {
+                    Nav.close-sheet();
+                }
+            }
+        }
+    }
+    HorizontalLayout {
+        spacing: Theme.space-s;
+        SecondaryButton {
+            text: "Genérico";
+            clicked => {
+                Nav.open-form-create("generic");
+            }
+        }
+        SecondaryButton {
+            text: "Treino";
+            clicked => {
+                Nav.open-form-create("workout");
+            }
+        }
+    }
+    HorizontalLayout {
+        spacing: Theme.space-s;
+        SecondaryButton {
+            text: "Alimentação";
+            clicked => {
+                Nav.open-form-create("food");
+            }
+        }
+        SecondaryButton {
+            text: "Hidratação";
+            clicked => {
+                Nav.open-form-create("water");
+            }
+        }
+    }
+    HorizontalLayout {
+        spacing: Theme.space-s;
+        SecondaryButton {
+            text: "Leitura";
+            clicked => {
+                Nav.open-form-create("reading");
+            }
+        }
+        SecondaryButton {
+            text: "Estudos";
+            clicked => {
+                Nav.open-form-create("study");
+            }
+        }
+    }
+    HorizontalLayout {
+        spacing: Theme.space-s;
+        SecondaryButton {
+            text: "Sono";
+            clicked => {
+                Nav.open-form-create("sleep");
+            }
+        }
+        SecondaryButton {
+            text: "Usar template";
+            clicked => {
+                Nav.select-tab(Tab.habits);
+            }
+        }
+    }
+    Label {
+        text: "REGISTRO RÁPIDO";
+        text-style: Theme.type-label-caps;
+        color: Theme.text-muted;
+    }
+    HorizontalLayout {
+        spacing: Theme.space-s;
+        SecondaryButton {
+            text: "Refeição";
+            clicked => {
+                SheetNovoHabitoState.quick-meal();
+            }
+        }
+        SecondaryButton {
+            text: "Água";
+            clicked => {
+                SheetNovoHabitoState.quick-water();
+            }
+        }
+    }
+}
