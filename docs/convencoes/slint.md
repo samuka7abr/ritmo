@@ -7,7 +7,7 @@ Fonte: [DESIGN.md §2, §3, §8](../ritmo-design-handoff/DESIGN.md), [`slint/`](
 ## Tema e valores
 
 - Toda cor, fonte, espaço e raio vem de `Theme` (origem: [`theme.slint`](../ritmo-design-handoff/slint/theme.slint)). Nunca hex, tamanho de fonte ou raio solto numa tela.
-- Token novo: adicione em `tokens.json` e no `Theme` juntos, nas duas variantes (Light e Dark). Detalhes em [`../design-system/tokens.md`](../design-system/tokens.md).
+- Token novo: adicione no `Theme` (`ui/theme.slint`), nas duas variantes (Light e Dark), e documente em [`../design-system/tokens.md`](../design-system/tokens.md). O `tokens.json` do handoff é somente leitura.
 - `Theme.dark` é controlado pelo Rust. A UI não decide o tema sozinha.
 
 ## Componentes
