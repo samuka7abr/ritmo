@@ -155,7 +155,7 @@ O doc da tela continua dizendo o que a tela faz. Esta lista só guarda o que ain
 
 ### <a id="dia-completo-cartoes"></a>Dia completo: cartões em `surface`
 - **Decidido:** o fundo usa `accent-soft` (D12) e os cartões usam `surface`. O `.dc.html` usa um tom esverdeado próprio, que não está nos tokens.
-- **Onde:** `docs/telas/estados-especiais.md` (Estrutura; Divergências: "cartões"), `docs/telas/navegacao.md` (Em aberto), `docs/design-system/tokens.md` (Divergências, item 4), `ui/screens/dia-completo.slint:231`.
+- **Onde:** `docs/telas/estados-especiais.md` (Estrutura; Divergências: "cartões"), `docs/telas/navegacao.md` (Em aberto), `docs/design-system/tokens.md` (Divergências, item 4), `ui/screens/dia-completo.slint:236`.
 - **Pergunta:** os cartões ficam em `surface`, ou criar um token para o tom esverdeado?
 
 ### <a id="dia-completo-tiles-sem-dado"></a>Dia completo: tile do hábito que o dia não tem
@@ -170,7 +170,7 @@ O doc da tela continua dizendo o que a tela faz. Esta lista só guarda o que ain
 
 ### <a id="dia-completo-resumo-hoje"></a>`Ver resumo do dia` abre o Calendário em hoje
 - **Decidido:** o `.dc.html` aponta para `CalendarDay.dc.html`, que não existe no pacote. O botão abre o Calendário na visão Dia, com hoje (`Nav.open-calendar-day("")`). `Voltar ao início` e ✕ vão ao Dashboard e limpam a pilha.
-- **Onde:** `docs/telas/estados-especiais.md` (Divergências), `docs/telas/navegacao.md` (Decisões provisórias: "Dia completo fora do Dashboard"), `ui/screens/dia-completo.slint:306`.
+- **Onde:** `docs/telas/estados-especiais.md` (Divergências), `docs/telas/navegacao.md` (Decisões provisórias: "Dia completo fora do Dashboard"), `ui/screens/dia-completo.slint:311`.
 - **Pergunta:** confirmar o Calendário em hoje como destino de `Ver resumo do dia`?
 
 ## <a id="area-habitos"></a>Hábitos, Detalhe, Ações e Exclusão
@@ -294,7 +294,7 @@ O doc da tela continua dizendo o que a tela faz. Esta lista só guarda o que ain
 
 ### <a id="form-salvar-botoes"></a>Formulário: dois botões de salvar
 - **Decidido:** `Salvar` (barra) e `Criar hábito` (rodapé) são equivalentes. Na edição o título é `Editar hábito` e o rodapé mostra `Salvar`, ao lado de `Salvar template`. Depois de criar, vai a Hábitos; depois de editar, volta à tela de origem.
-- **Onde:** `docs/telas/formulario-de-habito.md` (Em aberto: P-F1), `crates/ritmo-ui/src/screens/formulario_de_habito.rs:8`, `crates/ritmo-ui/src/screens/formulario_de_habito.rs:356`, `ui/screens/formulario-de-habito.slint:125`, `crates/ritmo-app/src/usecases/habit_form.rs:10`.
+- **Onde:** `docs/telas/formulario-de-habito.md` (Em aberto: P-F1), `crates/ritmo-ui/src/screens/formulario_de_habito.rs:8`, `crates/ritmo-ui/src/screens/formulario_de_habito.rs:356`, `ui/screens/formulario-de-habito.slint:126`, `crates/ritmo-app/src/usecases/habit_form.rs:10`.
 - **Pergunta:** manter os dois botões equivalentes e os destinos depois de salvar?
 
 ### <a id="form-diaria-dias"></a>Formulário: Diária com dias desmarcados
@@ -309,12 +309,12 @@ O doc da tela continua dizendo o que a tela faz. Esta lista só guarda o que ain
 
 ### <a id="form-editor-exercicio"></a>Formulário: editor de exercício
 - **Decidido:** cada subtarefa é uma linha editável no lugar, com nome e detalhe em texto livre (`subtask.detail`), placeholders `Novo exercício` e `Toque para definir séries`. Sem arrastar: a ordem é a de inclusão, e `Arraste para ordenar` e a alça não aparecem. Linha sem nome é descartada ao salvar. O título conta só os exercícios com nome.
-- **Onde:** `docs/telas/formulario-de-habito.md` (Em aberto: P-F4), `ui/screens/formulario-de-habito.slint:522`.
+- **Onde:** `docs/telas/formulario-de-habito.md` (Em aberto: P-F4), `ui/screens/formulario-de-habito.slint:523`.
 - **Pergunta:** o editor precisa de reordenação por arraste?
 
 ### <a id="form-subtarefa-detalhe-alvo"></a>Formulário: campo de detalhe da subtarefa com alvo de 24 px
 - **Decidido:** o `InlineInput` (nome e detalhe da subtarefa) tem altura `Theme.icon-box-xs` (24 px), a medida do `.dc.html`. Fica abaixo do alvo mínimo de 44 (regra 5 do `CLAUDE.md`).
-- **Onde:** `ui/screens/formulario-de-habito.slint:522`, `ui/screens/formulario-de-habito.slint:533`, `ui/screens/formulario-de-habito.slint:615`, `ui/screens/formulario-de-habito.slint:627`, `docs/telas/formulario-de-habito.md` (Estrutura, editor de exercício).
+- **Onde:** `ui/screens/formulario-de-habito.slint:523`, `ui/screens/formulario-de-habito.slint:534`, `ui/screens/formulario-de-habito.slint:616`, `ui/screens/formulario-de-habito.slint:628`, `docs/telas/formulario-de-habito.md` (Estrutura, editor de exercício).
 - **Pergunta:** aceitar os 24 px do desenho, ou forçar a área tocável a 44 (a linha da subtarefa cresce ou o toque se estende)?
 
 ### <a id="form-seletores-texto"></a>Formulário: horário, datas e lembretes por texto
@@ -339,7 +339,7 @@ O doc da tela continua dizendo o que a tela faz. Esta lista só guarda o que ain
 
 ### <a id="form-hidratacao-fixa"></a>Formulário: hidratação e alimentação com mecanismo fixo
 - **Decidido:** `Valor por registro` de hidratação abre com 250 ml, a meta ideal com 3000 e a mínima vazia (= ideal, D3). Água e alimentação têm mecanismo e unidade fixos (o cartão de mecanismo mostra só o escolhido, com cadeado), porque os registros de água e refeição dependem deles.
-- **Onde:** `docs/telas/formulario-de-habito.md` (Em aberto: P-F8), `ui/screens/formulario-de-habito.slint:36`, `ui/screens/formulario-de-habito.slint:1311`, `crates/ritmo-domain/src/habit_form.rs:316`.
+- **Onde:** `docs/telas/formulario-de-habito.md` (Em aberto: P-F8), `ui/screens/formulario-de-habito.slint:37`, `ui/screens/formulario-de-habito.slint:1312`, `crates/ritmo-domain/src/habit_form.rs:316`.
 - **Pergunta:** confirmar o mecanismo fixo e os valores iniciais da hidratação?
 
 ### <a id="form-validacoes"></a>Formulário: validações e textos de erro
@@ -664,8 +664,9 @@ O doc da tela continua dizendo o que a tela faz. Esta lista só guarda o que ain
 
 ### <a id="calendario-semana-alvo"></a>Calendário: alvo de toque do cabeçalho de dia da Semana
 - **Decidido:** o cabeçalho de dia da Semana passou a ocupar a largura toda do card (cerca de 46 px por dia, 44 de altura), e o nome do hábito foi para uma linha acima dos marcadores, com o ponto da categoria. O design tem uma coluna de 104 à esquerda e cerca de 32 px por dia, abaixo do mínimo de 44.
+- **Limitação:** os 46 px valem na largura de referência (390 dp). Em tela de 360 dp sobram 296 px para os sete dias (360 − 2 × 20 de margem − 2 × 12 de `content-padding`), e cada dia fica com 42,3 px, ainda abaixo de 44. Trocar o `content-padding` do `WeekCard` para `Theme.space-xs` daria 44,6 px em 360 dp, com menos respiro na borda do card. Não foi mudado.
 - **Onde:** `docs/telas/calendario.md` (Estrutura; Em aberto), `ui/screens/calendario.slint:272`.
-- **Pergunta:** aceitar o layout novo ou voltar ao do design, com alvo menor que 44?
+- **Pergunta:** aceitar o layout novo ou voltar ao do design, com alvo menor que 44? E, para garantir 44 em 360 dp, reduzir o `content-padding` do card da Semana para `Theme.space-xs`?
 
 ## <a id="area-analytics"></a>Analytics
 
@@ -1028,7 +1029,7 @@ O doc da tela continua dizendo o que a tela faz. Esta lista só guarda o que ain
 
 ### <a id="zero-explicito-contador"></a>Zero digitado em contador ou duração
 - **Decidido:** `checkin::set_value` apaga o registro quando o valor é 0 (`log.value = (value > 0.0).then_some(value)`), e o Analytics trata progresso 0 como "sem registro" (`progress: (… > 0.0).then_some(…)`). Zero digitado e ausência viram a mesma coisa. A regra 2 do `CLAUDE.md` diz que, em nutriente, zero digitado é válido.
-- **Onde:** `crates/ritmo-app/src/usecases/checkin.rs:129`, `crates/ritmo-app/src/usecases/analytics.rs:293`, `CLAUDE.md` (regra 2), `docs/dominio/estado-do-habito.md`.
+- **Onde:** `crates/ritmo-app/src/usecases/checkin.rs:129`, `crates/ritmo-app/src/usecases/analytics.rs:311`, `CLAUDE.md` (regra 2), `docs/dominio/estado-do-habito.md`.
 - **Pergunta:** zero digitado num contador ou duração deve ser registro (dia com 0) ou ausência, como hoje?
 
 ## <a id="area-design-system"></a>Design system
