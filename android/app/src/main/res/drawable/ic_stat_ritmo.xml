@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ícone pequeno da notificação: o Android usa só o canal alfa, então a cor é irrelevante.
+     Mesmo desenho do ícone do app (anel com ponto), sem o recuo do ícone adaptativo.
+     Geometria copiada de docs/ritmo-design-handoff/android/res/drawable/ic_launcher_foreground.xml. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="100" android:viewportHeight="100">
+    <path android:pathData="M83.48 44.1A34 34 0 1 1 55.9 16.52" android:strokeColor="#FFFFFFFF" android:strokeWidth="14" android:strokeLineCap="round" android:fillColor="#00000000"/>
+    <path android:pathData="M66.04,25.96a8,8 0 1,0 16,0a8,8 0 1,0 -16,0" android:fillColor="#FFFFFFFF"/>
+</vector>

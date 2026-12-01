@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Sem action bar e sem AppCompat (o app não tem dependências). A UI inteira é do Slint;
+         este tema só vale até a primeira tela ser desenhada. Cores do app ficam em Theme/tokens. -->
+    <style name="Theme.Ritmo" parent="@android:style/Theme.Material.Light.NoActionBar" />
+</resources>

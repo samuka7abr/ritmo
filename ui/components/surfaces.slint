@@ -83,6 +83,8 @@ export component MetricTile inherits Rectangle {
     in property <string> unit;
     in property <image> icon;
     in property <color> icon-tint: Theme.accent;
+    // O rótulo quebra em duas linhas em vez de ser cortado (tiles estreitos, ex.: Dashboard).
+    in property <bool> wrap-label: false;
 
     background: Theme.surface-2;
     border-radius: Theme.radius-button;
@@ -92,6 +94,9 @@ export component MetricTile inherits Rectangle {
     VerticalLayout {
         padding: Theme.space-m;
         spacing: Theme.space-xs;
+        // Com rótulo quebrável o conteúdo fica no topo: tiles lado a lado com alturas
+        // diferentes não afastam o valor do ícone.
+        alignment: root.wrap-label ? LayoutAlignment.start : LayoutAlignment.stretch;
         if root.icon.width > 0: HorizontalLayout {
             alignment: start;
             Icon {
@@ -119,6 +124,7 @@ export component MetricTile inherits Rectangle {
             text: root.label;
             text-style: Theme.type-caption;
             color: Theme.text-muted;
+            wrap: root.wrap-label ? TextWrap.word-wrap : TextWrap.no-wrap;
             overflow: elide;
         }
     }

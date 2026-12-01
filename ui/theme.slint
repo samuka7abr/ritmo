@@ -176,6 +176,14 @@ export global Theme {
     out property <length> tile-icon: 18px;
     // Quadrado do ícone do diálogo de confirmação (PROVISÓRIO, onda 1).
     out property <length> dialog-icon: 48px;
+    // Quadrados de ícone do Sheet Novo hábito e do Formulário de hábito (onda 2, PROVISÓRIO:
+    // medidas do CreateSheet.dc.html e do HabitForm.dc.html fora da escala do DESIGN.md).
+    // 24: número da subtarefa. 32: ícone do cartão de mecanismo. 36: ícone do cartão de tipo e
+    // círculo de cor. 64: ícone grande da identidade.
+    out property <length> icon-box-xs: 24px;
+    out property <length> icon-box-s: 32px;
+    out property <length> icon-box-m: 36px;
+    out property <length> icon-box-xl: 64px;
 
     // Anéis de progresso (diâmetro e traço).
     out property <length> ring-large: 120px;
@@ -189,6 +197,11 @@ export global Theme {
     out property <length> bar-height-thin: 4px;
     out property <length> bar-height: 6px;
     out property <length> bar-height-thick: 8px;
+
+    // Gráfico de barras da Taxa semanal (Dashboard): área de 120 px (percentual + barra) e
+    // barra máxima de 92 px; a mínima é `bar-height-thick`. PROVISÓRIO (onda 2).
+    out property <length> chart-height: 120px;
+    out property <length> chart-bar-max: 92px;
 
     // Heatmap: dashboard 15 px (gap 3, raio 4); anual 10 px (gap 2, raio 3).
     out property <length> heatmap-cell: 15px;
