@@ -12,6 +12,8 @@ pub mod schedule;
 pub mod state;
 
 // Regras de apoio.
+pub mod analytics;
+pub mod backup;
 pub mod lifecycle;
 pub mod nutrition;
 pub mod reminders;

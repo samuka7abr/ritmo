@@ -3,9 +3,11 @@
 //! área; `engine` é o cálculo do dia compartilhado (interno).
 
 pub mod analytics;
+pub mod backup;
 pub mod calendar;
 pub mod checkin;
 pub mod dashboard;
+pub mod day_complete;
 mod engine;
 pub mod habits;
 pub mod nutrition;
