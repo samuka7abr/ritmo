@@ -38,6 +38,8 @@ Consequências:
 5. Os agregados são derivados: podem ser apagados e reconstruídos a partir dos registros sem perda. Nunca guardam informação que não possa ser recalculada.
 6. O cálculo usa o domínio. Nenhum SQL reimplementa a regra de estado ([estrutura](estrutura-do-projeto.md), regra 3).
 
+**Implementação (migration `0400`, tela Analytics).** Os itens 1 a 3 foram cumpridos por **invalidação e recálculo preguiçoso**, não por atualização na escrita: triggers do SQLite, na mesma transação da escrita, apagam as linhas da data do registro (ou o cache inteiro, quando muda programação, metas, subtarefas ou período de status), e o caso de uso `ensure_aggregates` recalcula, com o domínio, só os dias fechados que faltam na próxima leitura. Assim nenhum caso de uso de escrita precisa conhecer o cache, e escrever num dia passado já o invalida. Só dias fechados são gravados; hoje é calculado ao vivo (o item 1 vale para Dashboard, anel e barra). A reconstrução total do item 4 é `clear_aggregates`. As tabelas e os triggers estão em [banco](../dados/banco.md), "Agregados diários". O Dashboard e o Calendário ainda calculam por varredura (`today::day_summaries`, `today::streaks`) e podem passar a ler o cache.
+
 ## Consultas
 
 - Datas são texto ISO (`YYYY-MM-DD`), então a ordem alfabética é a ordem cronológica. Consultas por intervalo (`date BETWEEN ? AND ?`) usam os índices existentes: `habit_log_date`, `water_entry_date`, `meal_date`, `subtask_habit`, `habit_status`.
