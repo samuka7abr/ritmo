@@ -176,6 +176,12 @@ export global Theme {
     out property <length> tile-icon: 18px;
     // Quadrado do ícone do diálogo de confirmação (PROVISÓRIO, onda 1).
     out property <length> dialog-icon: 48px;
+    // PROVISÓRIO (sessão C): lista de Hábitos (Habits.dc.html). Altura máxima das mini-barras
+    // de 14 dias; largura do card de template e do card "Novo template"; ícone do template.
+    out property <length> spark-height: 14px;
+    out property <length> template-card-width: 168px;
+    out property <length> template-new-width: 120px;
+    out property <length> template-icon: 26px;
 
     // Anéis de progresso (diâmetro e traço).
     out property <length> ring-large: 120px;
@@ -213,6 +219,10 @@ export global Theme {
     out property <float> opacity-outside-month: 0.55;
     // PROVISÓRIO (onda 1): feedback de toque em botões sem fundo próprio (+250 ml, blocos de água).
     out property <float> opacity-pressed: 0.7;
+    // PROVISÓRIO (sessão C): card de hábito arquivado a 80% e barra parcial em meio tom
+    // (Habits.dc.html).
+    out property <float> opacity-archived: 0.8;
+    out property <float> opacity-spark-partial: 0.5;
 
     // ---------- Movimento (zera com reduce-motion) ----------
     // Toque em botão: 120 ms ease-out.

@@ -141,7 +141,7 @@ O chip de filtro (altura 36) usa raio 18, que é metade da altura, não um token
 | `check` | 44 | Círculo de conclusão |
 | `category-icon` | 40 | Quadrado do ícone de categoria |
 
-Todos existem em `Theme`, mais os tamanhos dos componentes (toggle, chip, segmentado, snackbar, anéis 120/84/40 com traço 11/8/3, barras 4/6/8, heatmap 15/10, ícones 12/16/20/22/26, bordas 1/2 px) e as opacidades `opacity-outside-month` (0,55) e `opacity-pressed` (0,7, PROVISÓRIO).
+Todos existem em `Theme`, mais os tamanhos dos componentes (toggle, chip, segmentado, snackbar, anéis 120/84/40 com traço 11/8/3, barras 4/6/8, heatmap 15/10, ícones 12/16/20/22/26, bordas 1/2 px) e as opacidades `opacity-outside-month` (0,55) e `opacity-pressed` (0,7, PROVISÓRIO). PROVISÓRIO (sessão C), da lista de Hábitos: `spark-height` (14, altura máxima das mini-barras), `template-card-width` (168), `template-new-width` (120), `template-icon` (26), `opacity-archived` (0,8) e `opacity-spark-partial` (0,5).
 
 ### Sombra
 

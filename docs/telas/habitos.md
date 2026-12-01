@@ -54,8 +54,10 @@ Variações por aba:
 | `Restaurar` | hábito arquivado volta a ativo, na hora, sem confirmação desenhada. Mesmo efeito de períodos (decisão D1) |
 | Aba do segmentado | troca a lista. O filtro de categoria volta para `Todos`. |
 | Chip de categoria | filtra a lista da aba atual. A contagem da linha reflete o filtro. |
-| `Tipo: todos` | abre o filtro de tipo (não desenhado) |
-| Card de template ou `Novo template` | Formulário no `.dc.html` (ver Em aberto) |
+| `Tipo: todos` | abre um sheet simples com `Todos`, `Checkbox`, `Subtarefas`, `Contador`, `Duração` e `Quantidade`; escolher filtra a lista da aba e o rótulo vira `Tipo: <mecanismo>` (PROVISÓRIO sessão C, P5) |
+| Campo de busca | filtra a aba atual por nome ou nome da categoria, a cada letra (PROVISÓRIO sessão C, P6) |
+| Card de template | cria os hábitos do template direto, sem Formulário (PROVISÓRIO sessão C, P9) |
+| `Novo template` | [Formulário](formulario-de-habito.md) de criação (PROVISÓRIO sessão C, P9) |
 | ⚙ | [Configurações](configuracoes.md) |
 
 Destino vindo do sheet (+): "Usar template" abre esta aba na seção Templates ([sheet-novo-habito.md](sheet-novo-habito.md)).
@@ -65,24 +67,25 @@ Destino vindo do sheet (+): "Usar template" abre esta aba na seção Templates (
 | Item | Origem |
 |---|---|
 | Lista e abas | `habit.status` (`active`, `paused`, `archived`), ordem por `sort_order`. Ver [ciclo-de-vida.md](../dominio/ciclo-de-vida.md). |
-| "Pausado desde", "Arquivado em" | `habit.status_changed_at` |
+| "Pausado desde", "Arquivado em" | início do período aberto em `habit_status_period` (o mesmo dia de `habit.status_changed_at`) |
 | Recorrência | `frequency`, `weekdays_mask`, `month_days`, `time_of_day` ([programacao.md](../dominio/programacao.md)) |
 | Selo do mecanismo | `tracking`, `unit`, `goal_ideal`, número de subtarefas. Alimentação: a meta de kcal vem de `nutrition_goal`, não de `goal_ideal` (decisão D5) |
-| Mini-barras de 14 dias, taxa de 30 dias | estado do hábito por dia ([estado-do-habito.md](../dominio/estado-do-habito.md)) |
+| Mini-barras de 14 dias, taxa de 30 dias | estado do hábito por dia ([estado-do-habito.md](../dominio/estado-do-habito.md)). Caso de uso `habits_overview`; a taxa é `completion_rate` do domínio |
 | Templates | tabela `template` ([../dados/banco.md](../dados/banco.md)) |
 
 Efeitos de pausar, arquivar, restaurar e retomar estão em [ciclo-de-vida.md](../dominio/ciclo-de-vida.md): pausado não é programado e não quebra sequência. Arquivado sai do cálculo dali em diante e continua nas análises passadas.
 
 ## Estados
 
-- **Lista vazia numa aba.** Texto curto centralizado em text-muted, ex.: `Nenhum hábito pausado`. Ver [estados-especiais.md](estados-especiais.md).
-- **Busca ou filtro sem resultado.** Não desenhado.
+- **Lista vazia numa aba.** Texto curto centralizado em text-muted, ex.: `Nenhum hábito pausado`. Ver [estados-especiais.md](estados-especiais.md). Aba Ativos vazia: `Nenhum hábito ativo`.
+- **Busca ou filtro sem resultado.** `Nenhum hábito encontrado`, no mesmo padrão (PROVISÓRIO sessão C, P6).
+- **Erro ao ler os hábitos.** Lista vazia com `Não foi possível carregar os hábitos.` O erro vai para o log.
 - **Carregando.** Não há. Dados locais.
 - **Erro de validação.** Não se aplica.
 
 ## Textos exatos
 
-`Hábitos`, `Buscar por nome ou categoria`, `Ativos`, `Pausados`, `Arquivados`, `Todos`, `Tipo: todos`, `Retomar`, `Restaurar`, `Pausado desde <data>`, `Arquivado em <data>`, `Templates`, `Reutilize rotinas prontas`, `Novo template`, `30 dias`.
+`Hábitos`, `Buscar por nome ou categoria`, `Ativos`, `Pausados`, `Arquivados`, `Todos`, `Tipo: todos`, `Retomar`, `Restaurar`, `Pausado desde <data>`, `Arquivado em <data>`, `Templates`, `Reutilize rotinas prontas`, `Novo template`, `30 dias`. Acrescentados na sessão C: `Nenhum hábito ativo`, `Nenhum hábito encontrado`, `Tipo de hábito` (título do sheet do filtro), `Tipo: <mecanismo>`.
 
 ## Divergências / Em aberto
 
@@ -97,3 +100,14 @@ Efeitos de pausar, arquivar, restaurar e retomar estão em [ciclo-de-vida.md](..
 - **Taxa de pausados e arquivados.** O `.dc.html` mostra `—` e o nome da categoria. O §5.3 só cita a taxa de 30 dias. Seguir o `.dc.html`.
 - **Mini-barras de pausados e arquivados.** O `.dc.html` desenha barras de exemplo nos primeiros dias e vazias depois. O que mostrar de fato não está definido.
 - **Reordenar.** A lista usa `sort_order`, mas não há reordenação desenhada.
+
+Decisões provisórias da sessão C (valem até o usuário decidir; ao decidir, remova a marca e o item):
+
+- **PROVISÓRIO (sessão C): P5, filtro Tipo.** "Tipo" é o mecanismo: `Todos`, `Checkbox`, `Subtarefas`, `Contador`, `Duração`, `Quantidade`. O botão abre um sheet de escolha simples, local à tela: ele cobre só a área acima da barra inferior e o voltar do Android não o fecha (só o scrim ou uma escolha). Hidratação conta como Contador e alimentação como Quantidade, como no selo.
+- **PROVISÓRIO (sessão C): P6, busca.** Filtra só a aba atual, por nome ou nome da categoria, sem diferenciar maiúsculas nem acentos. Sem resultado: `Nenhum hábito encontrado`. Aba sem hábitos: `Nenhum hábito ativo`, `Nenhum hábito pausado` ou `Nenhum hábito arquivado`. Trocar de aba mantém a busca e o tipo e zera só a categoria. Os filtros ficam enquanto o app está aberto.
+- **PROVISÓRIO (sessão C): P7, mini-barras.** Os estados reais dos últimos 14 dias, hoje à direita, inclusive em pausados e arquivados. Concluído = barra cheia na cor da categoria (14); parcial = meia altura e meio tom; pendente, não cumprido, pulado e não programado = barra baixa em `line`. Forma (altura) + cor.
+- **PROVISÓRIO (sessão C): taxa de 30 dias (P11).** Concluídos ÷ programados não pulados nos últimos 30 dias, contando hoje. Hoje só entra se já estiver concluído. Parcial (mínima atingida) conta como programado, não como concluído. Sem nenhum dia contável: `—`. Pausados e arquivados mostram `—` e o nome da categoria (`.dc.html`).
+- **PROVISÓRIO (sessão C): P8, Retomar e Restaurar.** Na hora, sem confirmação nem snackbar; a lista recarrega.
+- **PROVISÓRIO (sessão C): P9, templates.** Tocar num card chama `use_template`: cria um hábito por hábito do snapshot, sem Formulário, e a tela vai à aba Ativos, sem filtros. Se não der (por exemplo, o template tem hidratação e ela já existe), abre o Formulário a partir do template (`open-form-template`). `Novo template` abre o Formulário de criação (`open-form-create("generic")`). A foundation não traz templates embutidos: só aparecem os salvos pelo usuário (e o card `Novo template`). Sem rolagem até a seção.
+- **PROVISÓRIO (sessão C): textos derivados.** Recorrência: `Diário`, `Semanal · Seg`, `Seg a Sex`, `Seg, Qua, Sex`, `Sáb e Dom`, `Mensal · dias 1, 15`, mais ` · HH:MM` quando há horário (o `.dc.html` mostra variantes por mecanismo, como `registro às 06:30` e `4 refeições`; não adotadas). Selo: `Checkbox`, `Subtarefas · N`, `Contador · 3 L` (água em ml ou L, sem oz), `Quantidade · 2.400 kcal`, `<Mecanismo> · <meta> <unidade>` e `mín. <meta>` quando só há a mínima. Subtítulo e linha de contagem com singular e zero (`1 ativo`, `0 hábitos`). Card de template: a descrição, ou `N hábitos · M subtarefas`.
+- **PROVISÓRIO (sessão C): medidas.** Ícone do item em 40 (`category-icon`; o `.dc.html` usa 42), ⋮ em 44×44, `Retomar`/`Restaurar` em 44 de altura (o `.dc.html` usa 36), chip `Todos` sem o ponto, campo de busca com lupa como componente local (o `TextField` compartilhado não tem ícone). A taxa fica ao lado do nome e da recorrência, e o selo e as barras ocupam a linha de baixo inteira. Nos pausados e arquivados falta largura (taxa, `Retomar`/`Restaurar` e ⋮ dividem o lado direito): o texto é cortado com reticências, e o `.dc.html` quebra em mais linhas. Tokens novos em `theme.slint` (`spark-height`, `template-card-width`, `template-new-width`, `template-icon`, `opacity-archived`, `opacity-spark-partial`).
