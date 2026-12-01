@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- INTERNET: nunca declarar (regra inegociável 1). Armazenamento: também não;
+         backup passa pelo seletor de arquivos do sistema. -->
+
+    <!-- Android 13+. Permissão de tempo de execução, pedida pela MainActivity. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Alarmes se perdem ao reiniciar; o BootReceiver reagenda. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- PROVISÓRIO. Escolhida em vez de USE_EXACT_ALARM, que é pré-concedida e irrevogável mas
+         restrita pela política do Google Play a apps de alarme e agenda. Esta é revogável pelo
+         usuário e, no Android 14+, vem negada em instalação nova: o AlarmScheduler checa
+         canScheduleExactAlarms() e cai para alarme inexato. -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <!-- "Vibração ao concluir". -->
+    <uses-permission android:name="android.permission.VIBRATE" />
+
+    <!-- OpenGL ES 2.0 para a NativeActivity (renderizador do Slint ainda em aberto em stack.md). -->
+    <uses-feature
+        android:glEsVersion="0x00020000"
+        android:required="true" />
+
+    <application
+        android:allowBackup="false"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:label="@string/app_name"
+        android:theme="@style/Theme.Ritmo">
+        <!-- android:allowBackup="false" (PROVISÓRIO): o backup automático do Android envia dados
+             à nuvem do Google, o que contraria "100% offline". O backup do Ritmo é exportar e
+             importar arquivo. -->
+
+        <!-- PROVISÓRIO: subclasse Kotlin de NativeActivity (decisão D9 aceita as duas).
+             Orientação não fixada: o escopo ainda a lista como em aberto.
+             singleTask: toque na notificação não cria uma segunda Activity (e uma segunda
+             thread android_main) por cima da existente.
+             configChanges: sem recriar a Activity (ela reiniciaria o Rust) em rotação, tema do
+             sistema, fonte, idioma e teclado. -->
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density|fontScale|layoutDirection|locale|colorMode">
+            <!-- Biblioteca gerada pelo crate `ritmo` (cdylib): libritmo.so. -->
+            <meta-data
+                android:name="android.app.lib_name"
+                android:value="ritmo" />
+
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- Disparo de alarme. Só o próprio app envia (PendingIntent explícito). -->
+        <receiver
+            android:name=".AlarmReceiver"
+            android:exported="false" />
+
+        <!-- Reagenda após reiniciar, após atualizar o APK (alarmes somem) e quando o usuário
+             concede ou revoga o alarme exato. As três ações são broadcasts protegidos do
+             sistema; o receptor ainda confere a ação antes de agir. -->
+        <receiver
+            android:name=".BootReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>
