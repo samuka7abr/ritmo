@@ -194,15 +194,16 @@ component LineLabel inherits Rectangle {
 // Gráfico de barras dos últimos 14 dias. Cheia = meta ideal, clara = entre a mínima e a ideal,
 // `missed` = abaixo da mínima, `text-muted` = em andamento. Dia não programado não tem barra.
 component ChartCard inherits Card {
-    // PROVISÓRIO (sessão C): medidas do HabitDetail.dc.html, sem token.
+    // PROVISÓRIO (sessão C): medidas do HabitDetail.dc.html; `plot-height` e `label-height`
+    // ainda sem token.
     property <length> plot-height: 150px;
-    property <length> bar-gap: 6px;
-    property <length> bar-radius-top: 6px;
-    property <length> bar-radius-bottom: 3px;
+    property <length> bar-gap: Theme.detail-chart-bar-gap;
+    property <length> bar-radius-top: Theme.detail-chart-bar-radius-top;
+    property <length> bar-radius-bottom: Theme.detail-chart-bar-radius-bottom;
     // Altura do rótulo da linha de meta, que fica logo acima da linha.
     property <length> label-height: 16px;
-    // Espessura das linhas tracejadas de meta (1,5, como `water-goal-line` e `week-goal-line`).
-    property <length> goal-line: Theme.border-thin + Theme.border-thin / 2;
+    // Espessura das linhas tracejadas de meta (1,5).
+    property <length> goal-line: Theme.goal-line-thickness;
 
     accessible-role: AccessibleRole.groupbox;
     accessible-label: DetalheDoHabitoState.chart-title;

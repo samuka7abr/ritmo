@@ -7,7 +7,8 @@
 //   ui.global::<Theme>().set_dark(true);           // controlado pelo Rust (D9, tokens.md)
 //   ui.global::<Theme>().set_reduce_motion(true);  // "remover animações" do Android
 //
-// Token novo: tokens.json + este arquivo, nas duas variantes (Light e Dark).
+// Token novo: este arquivo + docs/design-system/tokens.md, nas duas variantes (Light e Dark).
+// O tokens.json do handoff é somente leitura e não recebe tokens novos.
 // Marcado "PROVISÓRIO (onda 1)" = decisão sem doc, a confirmar (ver componentes.md).
 
 import { Category, DayStatus, TextStyle } from "types.slint";
@@ -158,6 +159,7 @@ export global Theme {
 
     // ---------- Tamanhos ----------
     out property <length> phone-reference-width: 390px;
+    out property <length> phone-reference-height: 844px;
     out property <length> touch-min: 44px;
     out property <length> button-height: 52px;
     out property <length> input-height: 48px;
@@ -353,6 +355,65 @@ export global Theme {
     // ---------- Sheet Nova refeição (PROVISÓRIO, onda 2: sheet Nova refeição) ----------
     // Camada "com esta refeição" da barra de prévia (o total atual fica sólido).
     out property <float> meal-preview-opacity: 0.45;
+
+    // ---------- Telas e ilustrações (PROVISÓRIO, ajustes finais) ----------
+    // Medidas dos .dc.html que estavam soltas nas telas. Constantes, iguais no Light e no Dark;
+    // as cores das ilustrações vêm dos tokens de cor. Nomes pelo que a medida é, não por onde
+    // aparece.
+
+    // Configurações › Aparência: miniatura de tema de 62 de altura. O painel desenhado dentro
+    // dela tem margem `space-s`, barra de título (40% da largura, 6 de altura, raio = metade),
+    // duas linhas de 16 de altura e raio 5 (topo em y 20 e 40) e um ponto `dot` em y 24, a 20 da
+    // borda direita (distância da borda até a ponta esquerda do ponto).
+    out property <length> theme-preview-height: 62px;
+    out property <float> theme-preview-title-ratio: 0.4;
+    out property <length> theme-preview-title-height: 6px;
+    out property <length> theme-preview-line-height: 16px;
+    out property <length> theme-preview-line-radius: 5px;
+    out property <length> theme-preview-line-1-y: 20px;
+    out property <length> theme-preview-line-2-y: 40px;
+    out property <length> theme-preview-dot-y: 24px;
+    out property <length> theme-preview-dot-inset: 20px;
+    // Configurações: altura mínima da linha de grupo (e de cada opção do seletor) e item do
+    // segmentado curto da linha (largura mínima 48, altura 32; o toque cobre mais).
+    out property <length> settings-row-min-height: 58px;
+    out property <length> unit-segment-item-width: 48px;
+    out property <length> unit-segment-item-height: 32px;
+
+    // Estado vazio: ilustração de 148 com três anéis concêntricos (raios 66, 48 e 30, traço 10)
+    // e um check de traço 3,5. Largura máxima do texto de boas-vindas e altura mínima da linha
+    // de template.
+    out property <length> empty-rings-size: 148px;
+    out property <length> empty-ring-outer-radius: 66px;
+    out property <length> empty-ring-middle-radius: 48px;
+    out property <length> empty-ring-inner-radius: 30px;
+    out property <length> empty-ring-stroke: 10px;
+    out property <length> empty-check-stroke: 3.5px;
+    out property <length> empty-text-max-width: 300px;
+    out property <length> template-row-min-height: 62px;
+
+    // Dia completo: ilustração de 200 com dois anéis cheios (raios 78 e 61, traço 12), o miolo
+    // `accent` de 100 e um check de traço 7. O anel pontilhado externo é `accent` a 40%.
+    out property <length> complete-rings-size: 200px;
+    out property <length> complete-ring-outer-radius: 78px;
+    out property <length> complete-ring-middle-radius: 61px;
+    out property <length> complete-ring-stroke: 12px;
+    out property <length> complete-core-size: 100px;
+    out property <length> complete-check-stroke: 7px;
+    out property <color> complete-dots: accent.with-alpha(0.4);
+
+    // Gráfico de barras do Detalhe do hábito (14 dias): 6 entre as barras, raio 6 no topo e 3 na
+    // base. Linha tracejada de meta (mínima e ideal): 1,5 de espessura. Mesma medida de
+    // `water-goal-line` e `week-goal-line`, que seguem com os nomes de cada tela.
+    out property <length> detail-chart-bar-gap: 6px;
+    out property <length> detail-chart-bar-radius-top: 6px;
+    out property <length> detail-chart-bar-radius-bottom: 3px;
+    out property <length> goal-line-thickness: 1.5px;
+
+    // `stroke-dash-array` não tem token: o Slint 1.19.1 só aceita literais de comprimento
+    // ("entries must be non-negative length literals"). Os padrões ficam escritos onde são
+    // usados: [4px, 3px] em `DashedBorder`, [5px, 5px] na linha do período anterior da Analytics
+    // e [2px, 10px] no anel pontilhado do Dia completo.
 
     // ---------- Movimento (zera com reduce-motion) ----------
     // Toque em botão: 120 ms ease-out.

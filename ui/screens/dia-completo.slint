@@ -52,54 +52,58 @@ component FullRing inherits Rectangle {
 
 // Ilustração de 200 px: três anéis completos (treino, hidratação, accent cheio com check) e um
 // anel pontilhado externo. Geometria do DayComplete.dc.html (viewBox 200, raios 78/61/44, traço
-// 12, anel externo de raio 92): é desenho, não token; as cores vêm do Theme.
+// 12, anel externo de raio 92) nos tokens `complete-*`; as cores vêm do Theme. Exceção: as
+// coordenadas do anel pontilhado e do check ficam nas strings de `commands` (unidades do
+// viewBox, não px).
 component CompleteRings inherits Rectangle {
-    width: 200px;
-    height: 200px;
+    width: Theme.complete-rings-size;
+    height: Theme.complete-rings-size;
     accessible-role: image;
     accessible-label: "Todos os anéis completos";
 
     Path {
         width: parent.width;
         height: parent.height;
-        viewbox-width: 200;
-        viewbox-height: 200;
+        viewbox-width: root.width / 1px;
+        viewbox-height: root.height / 1px;
         commands: "M 8 100 A 92 92 0 1 1 192 100 A 92 92 0 1 1 8 100";
-        stroke: Theme.accent.with-alpha(0.4);
-        stroke-width: 2px;
+        stroke: Theme.complete-dots;
+        stroke-width: Theme.border-strong;
         stroke-line-cap: round;
+        // Exceção: o Slint 1.19.1 só aceita literais de comprimento em `stroke-dash-array`
+        // (sem token nem expressão). Pontos de 2, vão de 10.
         stroke-dash-array: [2px, 10px];
     }
     FullRing {
         x: (parent.width - self.width) / 2;
         y: (parent.height - self.height) / 2;
-        radius: 78px;
-        thickness: 12px;
+        radius: Theme.complete-ring-outer-radius;
+        thickness: Theme.complete-ring-stroke;
         tint: Theme.category-color(Category.workout);
     }
     FullRing {
         x: (parent.width - self.width) / 2;
         y: (parent.height - self.height) / 2;
-        radius: 61px;
-        thickness: 12px;
+        radius: Theme.complete-ring-middle-radius;
+        thickness: Theme.complete-ring-stroke;
         tint: Theme.category-color(Category.water);
     }
     Rectangle {
         x: (parent.width - self.width) / 2;
         y: (parent.height - self.height) / 2;
-        width: 100px;
-        height: 100px;
+        width: Theme.complete-core-size;
+        height: Theme.complete-core-size;
         border-radius: self.width / 2;
         background: Theme.accent;
     }
     Path {
         width: parent.width;
         height: parent.height;
-        viewbox-width: 200;
-        viewbox-height: 200;
+        viewbox-width: root.width / 1px;
+        viewbox-height: root.height / 1px;
         commands: "M 82 101 L 94 113 L 118 87";
         stroke: Theme.on-accent;
-        stroke-width: 7px;
+        stroke-width: Theme.complete-check-stroke;
         stroke-line-cap: round;
         stroke-line-join: round;
     }
@@ -110,6 +114,9 @@ component CompleteRings inherits Rectangle {
 component DayCircle inherits Rectangle {
     in property <DayStatus> status;
     in property <bool> today;
+
+    // Contorno de hoje: borda de 2 px (`border-strong`) afastada 2 px (`space-xxs`).
+    property <length> today-offset: Theme.border-strong + Theme.space-xxs;
 
     width: Theme.day-circle;
     height: Theme.day-circle;
@@ -143,10 +150,10 @@ component DayCircle inherits Rectangle {
         y: (parent.height - self.height) / 2;
     }
     if root.today: Rectangle {
-        x: -4px;
-        y: -4px;
-        width: parent.width + 8px;
-        height: parent.height + 8px;
+        x: -root.today-offset;
+        y: -root.today-offset;
+        width: parent.width + 2 * root.today-offset;
+        height: parent.height + 2 * root.today-offset;
         border-radius: self.width / 2;
         border-width: Theme.border-strong;
         border-color: Theme.accent;
