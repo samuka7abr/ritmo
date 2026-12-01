@@ -291,7 +291,10 @@ fn settings_screens_work_through_the_slint_callbacks() {
         ritmo_app::usecases::day_complete::is_first_use(&ui.ctx().app).expect("lê"),
         "sem hábitos: é o primeiro uso"
     );
-    // O atalho de debug do protótipo saiu: o estado vazio é decidido pelo Dashboard.
+    // O Dashboard liga o estado vazio pelo mesmo caso de uso; com um hábito, ele some.
+    assert!(window.global::<DashboardState>().get_empty());
+    create_habit(&ui.ctx().app, checkbox("Ler")).expect("cria");
+    ui.ctx().refresh_visible();
     assert!(!window.global::<DashboardState>().get_empty());
 
     // ---------------------------------------------------------------- Dia completo
