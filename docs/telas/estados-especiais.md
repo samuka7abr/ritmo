@@ -99,7 +99,10 @@ Sheet colado embaixo, sobre scrim, com alça e **sem** botão ✕.
 - Abre pelo ⋮ de [Hábitos](habitos.md), do [Detalhe](detalhe-do-habito.md) e do [Treino](treino.md).
 - `Concluir hoje` marca conclusão manual do dia (`habit_log.manual_done = 1`). `Pular hoje` grava `habit_log.skipped = 1`: o dia sai do cálculo e não quebra a sequência ([estado-do-habito.md](../dominio/estado-do-habito.md)).
 - `Pausar`, `Arquivar` e `Excluir`: [ciclo-de-vida.md](../dominio/ciclo-de-vida.md). Pausado some do Dashboard e do calendário a partir de hoje. Arquivado sai das listas e do cálculo dali em diante.
-- Toda ação fecha o sheet.
+- Toda ação fecha o sheet, e a tela de baixo (Hábitos, Detalhe ou Treino) recarrega.
+- Conforme o status do hábito, `Pausar` vira `Retomar` (pausado) e `Arquivar` vira `Restaurar` (arquivado). Um pausado também pode ser arquivado direto. Ver "Em aberto" (P2, P17).
+- `Concluir hoje` e `Pular hoje` ficam desligados (texto em text-muted, sem toque) se o hábito não é programado hoje, com a linha `Hoje este hábito não está programado.` sob os botões.
+- `Duplicar` não está disponível para hidratação e alimentação (um hábito de cada, D4): a linha fica desligada e o subtítulo diz `Só pode existir um hábito deste tipo`.
 
 ## Diálogo de exclusão
 
@@ -119,12 +122,14 @@ Diálogo central (`alertdialog`) sobre scrim, raio 28, com margem de 24 dos lado
 
 | Toque | Resultado |
 |---|---|
-| `Excluir definitivamente` | apaga o hábito e seus registros (cascade) e volta a Hábitos. Em Hidratação e Alimentação, `water_entry` e `meal` do hábito também são apagados (decisão D4, ver [../decisoes.md](../decisoes.md)) |
-| `Arquivar` | arquiva o hábito e volta a Hábitos |
+| `Excluir definitivamente` | apaga o hábito e seus registros (cascade) e volta à tela de origem (ver "Em aberto", P20). Em Hidratação e Alimentação, `water_entry` e `meal` do hábito também são apagados (decisão D4, ver [../decisoes.md](../decisoes.md)) |
+| `Arquivar` | arquiva o hábito e volta à tela de origem (P20) |
 | `Cancelar`, voltar do Android | fecha o diálogo e fica na tela de baixo (Detalhe ou Hábitos) |
 
 - A exclusão sempre passa por este diálogo, oferecendo Arquivar ([ciclo-de-vida.md](../dominio/ciclo-de-vida.md)).
-- `214` é o número de registros do hábito, calculado na hora de abrir.
+- `214` é o número de registros do hábito, calculado na hora de abrir (`deletion_count`). `1 registro` no singular; com zero, o texto fica `O hábito será apagado deste aparelho. Não é possível desfazer.` (P19).
+- Hábito já arquivado: some a caixa `Prefere arquivar?` e o botão `Arquivar`.
+- `arquivar` não sai em negrito na caixa: o `Text` do Slint não mistura pesos.
 - Origem: sheet de ações e botão `Excluir hábito` do Detalhe.
 - Ordem de fechamento no voltar: sheet, diálogo, tela ([navegacao.md](navegacao.md)).
 
@@ -134,6 +139,8 @@ Diálogo central (`alertdialog`) sobre scrim, raio 28, com margem de 24 dos lado
 |---|---|
 | Hábitos, aba Pausados sem itens | `Nenhum hábito pausado` (texto curto, centralizado, text-muted) |
 | Hábitos, aba Arquivados sem itens | mesmo padrão, por analogia: `Nenhum hábito arquivado` |
+| Hábitos, aba Ativos sem itens | mesmo padrão: `Nenhum hábito ativo` (PROVISÓRIO sessão C, P6) |
+| Hábitos, busca ou filtro sem resultado | mesmo padrão: `Nenhum hábito encontrado` (PROVISÓRIO sessão C, P6) |
 | Analytics sem dados no período | KPIs com `—` e o texto `Registre alguns dias para ver tendências` |
 
 Telas com possível estado vazio que o design não desenha: [Hábitos](habitos.md) (aba Ativos sem itens, busca ou filtro sem resultado), [Alimentação](alimentacao.md) (dia sem refeições), [Hidratação](hidratacao.md) (sem registros), [Detalhe](detalhe-do-habito.md) (sem histórico), [Calendário](calendario.md) e [Dashboard](dashboard.md) (conteúdo do dia sem hábitos programados; o estado neutro e o visual tracejado já estão definidos, decisão D8), [Treino](treino.md) (sem sessões anteriores).
@@ -163,6 +170,10 @@ Sheet de ações:
 - **Hábito pausado ou arquivado.** `Pausar` e `Arquivar` viram `Retomar` e `Restaurar`? `Concluir hoje` e `Pular hoje` valem para hábito não programado hoje, pausado ou arquivado? Não desenhado.
 - **Feedback.** Há snackbar após `Concluir hoje`, `Pular hoje`, `Pausar` ou `Arquivar` (com `Desfazer`)? Não desenhado.
 - **Toque no scrim.** Fecha o sheet? Ver [navegacao.md](navegacao.md).
+- **PROVISÓRIO (sessão C): P3, Duplicar.** Cópia direta, sem Formulário: configuração e subtarefas (nome, detalhe, posição), sem lembretes, dependências nem registros; ativo, `start_date` = hoje, no fim da lista, nome `<nome> (cópia)`. Indisponível para água e alimentação (D4).
+- **PROVISÓRIO (sessão C): P18, Salvar como template e feedback.** Grava o snapshot com o nome do hábito, sem pedir nome. Nenhuma ação do sheet mostra snackbar. Tocar no scrim fecha o sheet.
+- **PROVISÓRIO (sessão C): P17, hábito pausado ou arquivado.** Pausado: `Retomar` e `Arquivar`. Arquivado: `Restaurar`. `Concluir hoje` e `Pular hoje` só valem se o hábito é programado hoje (`is_scheduled`): ficam desligados em pausado, arquivado, antes do início, depois do fim e em dia fora da recorrência. Os subtítulos de `Retomar` (`Volta ao dia a partir de hoje`) e `Restaurar` (`Volta para a lista de ativos`) não estão no desenho.
+- **PROVISÓRIO (sessão C): P2, arquivar um pausado.** Vale direto, sem retomar antes. Ver [ciclo-de-vida.md](../dominio/ciclo-de-vida.md).
 
 Diálogo de exclusão:
 
@@ -171,6 +182,8 @@ Diálogo de exclusão:
 - **Cancelar.** O `.dc.html` volta ao Detalhe. Siga a pilha: volta à tela de onde o diálogo abriu.
 - **Aspas.** O título usa aspas curvas (`“Leitura”`). Manter como no desenho.
 - **Destino após excluir ou arquivar.** O `.dc.html` leva a Hábitos. Se a exclusão vem do Detalhe aberto pelo Dashboard, volta para onde?
+- **PROVISÓRIO (sessão C): P19, contagem do diálogo.** Linhas de `habit_log` + `subtask_log`, mais `water_entry` no hábito de hidratação e `meal` no de alimentação: o que o cascade apaga. `1 registro` no singular; zero troca o texto por `O hábito será apagado deste aparelho. Não é possível desfazer.`
+- **PROVISÓRIO (sessão C): P20, destino depois de excluir ou arquivar.** Fecha o diálogo e tira da pilha as telas do hábito (Detalhe e Treino). Com isso, volta a Hábitos se o fluxo começou lá (a aba ou o Detalhe aberto dela); se o Detalhe veio de outra tela, volta a essa tela. Erro ao gravar: só fecha o diálogo.
 
 Listas vazias:
 
