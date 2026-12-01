@@ -19,12 +19,28 @@ pub enum LifecycleAction {
 }
 
 impl LifecycleAction {
-    /// Único status de origem em que a ação vale.
+    /// Status de origem principal da ação. Arquivar também vale a partir de
+    /// pausado (PROVISÓRIO sessão C, P2): para saber se a ação vale, use
+    /// [`LifecycleAction::accepts`].
     pub fn from_status(self) -> HabitStatus {
         match self {
             LifecycleAction::Pause | LifecycleAction::Archive => HabitStatus::Active,
             LifecycleAction::Resume => HabitStatus::Paused,
             LifecycleAction::Restore => HabitStatus::Archived,
+        }
+    }
+
+    /// A ação vale a partir de `status`? Pausar só de ativo; retomar só de
+    /// pausado; restaurar só de arquivado; arquivar de ativo e de pausado
+    /// (PROVISÓRIO sessão C, P2: não obriga retomar antes).
+    pub fn accepts(self, status: HabitStatus) -> bool {
+        match self {
+            LifecycleAction::Pause => status == HabitStatus::Active,
+            LifecycleAction::Resume => status == HabitStatus::Paused,
+            LifecycleAction::Archive => {
+                matches!(status, HabitStatus::Active | HabitStatus::Paused)
+            }
+            LifecycleAction::Restore => status == HabitStatus::Archived,
         }
     }
 
@@ -37,12 +53,12 @@ impl LifecycleAction {
     }
 }
 
-/// Ações oferecidas a um hábito no status dado. Arquivar um pausado exige
-/// retomar antes (PROVISÓRIO).
+/// Ações oferecidas a um hábito no status dado. Um pausado pode ser retomado
+/// ou arquivado direto (PROVISÓRIO sessão C, P2).
 pub fn available_actions(status: HabitStatus) -> &'static [LifecycleAction] {
     match status {
         HabitStatus::Active => &[LifecycleAction::Pause, LifecycleAction::Archive],
-        HabitStatus::Paused => &[LifecycleAction::Resume],
+        HabitStatus::Paused => &[LifecycleAction::Resume, LifecycleAction::Archive],
         HabitStatus::Archived => &[LifecycleAction::Restore],
     }
 }
@@ -113,7 +129,7 @@ pub fn apply_action(
         .ok_or(LifecycleError::NoOpenPeriod)?;
     let open = sorted.remove(index);
 
-    if open.status != action.from_status() {
+    if !action.accepts(open.status) {
         return Err(LifecycleError::InvalidTransition {
             action,
             from: open.status,
@@ -632,9 +648,16 @@ mod tests {
             })
         );
         assert_eq!(
-            apply_action(&paused, LifecycleAction::Archive, today()),
+            apply_action(&archived, LifecycleAction::Archive, today()),
             Err(LifecycleError::InvalidTransition {
                 action: LifecycleAction::Archive,
+                from: HabitStatus::Archived
+            })
+        );
+        assert_eq!(
+            apply_action(&paused, LifecycleAction::Restore, today()),
+            Err(LifecycleError::InvalidTransition {
+                action: LifecycleAction::Restore,
                 from: HabitStatus::Paused
             })
         );
@@ -687,15 +710,73 @@ mod tests {
         );
     }
 
+    // P2 (sessão C): arquivar vale a partir de pausado.
+
     #[test]
-    fn every_action_starts_from_a_status_that_offers_it() {
-        for status in [
+    fn archiving_a_paused_habit_closes_paused_yesterday_and_opens_archived_today() {
+        let periods = [
+            period(HabitStatus::Active, d(2026, 8, 16), Some(d(2026, 11, 9))),
+            period(HabitStatus::Paused, d(2026, 11, 10), None),
+        ];
+        let next = apply_action(&periods, LifecycleAction::Archive, d(2026, 11, 20)).unwrap();
+        assert_eq!(
+            next,
+            vec![
+                period(HabitStatus::Active, d(2026, 8, 16), Some(d(2026, 11, 9))),
+                period(HabitStatus::Paused, d(2026, 11, 10), Some(d(2026, 11, 19))),
+                period(HabitStatus::Archived, d(2026, 11, 20), None),
+            ]
+        );
+        assert_eq!(current_status(&next), Some(HabitStatus::Archived));
+    }
+
+    #[test]
+    fn pausing_and_archiving_on_the_same_day_leaves_no_empty_paused_period() {
+        let start = vec![period(HabitStatus::Active, d(2026, 8, 16), None)];
+        let paused = apply_action(&start, LifecycleAction::Pause, today()).unwrap();
+        let archived = apply_action(&paused, LifecycleAction::Archive, today()).unwrap();
+        assert_eq!(
+            archived,
+            vec![
+                period(HabitStatus::Active, d(2026, 8, 16), Some(d(2026, 11, 29))),
+                period(HabitStatus::Archived, today(), None),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_paused_habit_archived_then_restored_comes_back_active() {
+        let periods = [
+            period(HabitStatus::Active, d(2026, 8, 16), Some(d(2026, 11, 9))),
+            period(HabitStatus::Paused, d(2026, 11, 10), None),
+        ];
+        let archived = apply_action(&periods, LifecycleAction::Archive, d(2026, 11, 20)).unwrap();
+        let restored = apply_action(&archived, LifecycleAction::Restore, d(2026, 11, 25)).unwrap();
+        assert_eq!(current_status(&restored), Some(HabitStatus::Active));
+        assert_eq!(restored.iter().filter(|p| p.to.is_none()).count(), 1);
+        assert!(restored.iter().all(|p| p.to.is_none_or(|to| to >= p.from)));
+    }
+
+    #[test]
+    fn every_offered_action_is_accepted_and_the_others_are_not() {
+        let statuses = [
             HabitStatus::Active,
             HabitStatus::Paused,
             HabitStatus::Archived,
-        ] {
-            for &action in available_actions(status) {
-                assert_eq!(action.from_status(), status);
+        ];
+        let actions = [
+            LifecycleAction::Pause,
+            LifecycleAction::Resume,
+            LifecycleAction::Archive,
+            LifecycleAction::Restore,
+        ];
+        for status in statuses {
+            for action in actions {
+                assert_eq!(
+                    action.accepts(status),
+                    available_actions(status).contains(&action),
+                    "{action:?} em {status:?}"
+                );
             }
         }
         assert_eq!(
@@ -704,7 +785,7 @@ mod tests {
         );
         assert_eq!(
             available_actions(HabitStatus::Paused),
-            &[LifecycleAction::Resume]
+            &[LifecycleAction::Resume, LifecycleAction::Archive]
         );
         assert_eq!(
             available_actions(HabitStatus::Archived),
