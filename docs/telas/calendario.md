@@ -11,7 +11,7 @@ Fonte: [DESIGN.md §5.2, §3 "Estados do calendário"](../ritmo-design-handoff/D
 ## Estrutura (de cima para baixo)
 
 1. **Cabeçalho.** Título `Calendário` (Space Grotesk 28) e botão ⚙.
-2. **Segmentado `Dia | Semana | Mês`** (trilho surface-2, itens de 40 de altura).
+2. **Segmentado `Dia | Semana | Mês`** (trilho surface-2, componente `Segmented` com altura 48, decisão D12; o `.dc.html` tem itens de 40).
 3. **Navegação de período.** Botões ‹ e › de 44×44 (`Período anterior`, `Próximo período`) com título e subtítulo no meio:
 
    | Visão | Título | Subtítulo |
@@ -51,12 +51,22 @@ Na grade do Mês, cada célula usa o estado agregado do dia. Na matriz da Semana
 | Toque | Resultado |
 |---|---|
 | Aba do segmentado | troca a visão. A seleção do dia é mantida. |
-| ‹ e › | período anterior ou próximo da visão atual |
-| Célula do mês | seleciona o dia (não navega) |
+| ‹ e › | período anterior ou próximo da visão atual (move o dia selecionado) |
+| Célula do mês | seleciona o dia (não navega). Dia de outro mês não responde. |
 | Cabeçalho de dia na Semana | seleciona o dia |
+| Linha da lista do card | sem ação |
 | ⚙ | [Configurações](configuracoes.md) |
 
-Ao abrir a aba, o dia selecionado é hoje (padrão do `.dc.html`). "Ver resumo do dia" no Dia completo abre a visão Dia com hoje.
+Ao abrir a aba, o dia selecionado é hoje e a visão é Mês (padrão do `.dc.html`). "Ver resumo do dia" no Dia completo abre a visão Dia com hoje.
+
+## Onde está cada coisa
+
+| O quê | Onde |
+|---|---|
+| Semana, grade do mês, `N de M dias`, deslocamento de datas | `crates/ritmo-domain/src/calendar.rs` (puro, com testes) |
+| Grade do mês, matriz da semana, card do dia (`month_view`, `week_view`, `day_card`) | `crates/ritmo-app/src/usecases/calendar.rs` |
+| Textos, formatação e preenchimento do `CalendarioState` | `crates/ritmo-ui/src/screens/calendario.rs` |
+| Visual (só exibe) | `ui/screens/calendario.slint` |
 
 ## Dados exibidos e origem
 
@@ -83,9 +93,9 @@ Regras que a tela deve respeitar:
 
 - **Visão Dia.** Sem grade nem legenda. Só o card do dia selecionado, com o rótulo `Linha do tempo`.
 - **Dia futuro.** Selo `Programado`, `—` em calorias e água, status `Pendente` nas linhas.
-- **Dia neutro.** Célula tracejada (não programado) e % `—` (decisão D8). O selo, os tiles e a lista estão em Em aberto.
+- **Dia neutro.** Célula tracejada (não programado) e % `—` (decisão D8). Selo `Sem hábitos`, tile `Hábitos` com `—` e lista `Nenhum hábito programado` (PROVISÓRIO, ver Em aberto).
 - **Hoje.** Rótulo `Hoje`, ponto accent na célula do mês.
-- **Vazio.** Não há estado desenhado (ver Em aberto).
+- **Vazio.** Sem hábito algum, todos os dias são neutros: a grade fica tracejada e o card mostra o estado de dia neutro. Não há estado desenhado além disso.
 - **Carregando e erro.** Não se aplicam. Os dados são locais.
 
 ## Textos exatos
@@ -94,15 +104,22 @@ Regras que a tela deve respeitar:
 
 ## Divergências / Em aberto
 
-- **Parcial e pendente no mês.** O DESIGN.md §3 define parcial como borda partial com preenchimento pela metade e pendente como borda text-muted. A grade do Mês no `.dc.html` pinta o parcial com fundo suave (sem metade preenchida) e o pendente com borda `line`. A matriz da Semana e a legenda seguem o §3. Vale o §3 nos dois lugares.
-- **"Metas cumpridas" no selo.** O selo de dia concluído (todos na meta ideal) diz `Metas cumpridas`. No §6.3 "dia com metas cumpridas" significa meta mínima, e "dia perfeito" significa meta ideal. O mesmo vale para o subtítulo do mês `22 de 29 dias com metas cumpridas`, que no Analytics aparece como "dias perfeitos". Confirmar qual definição cada texto usa ([dia-e-sequencia.md](../dominio/dia-e-sequencia.md)).
-- **Denominador do mês.** O exemplo usa 29 dias para novembro com hoje no dia 30. Parece contar só dias fechados. O design não diz. Dias neutros ficam fora do denominador (decisão D8).
-- **Linha "Treino" na Semana.** O `.dc.html` junta Upper, Lower e Full Body numa linha `Treino`. Pelo modelo (§7) cada treino é um hábito, com um dia por semana. Uma linha por hábito, ou uma linha agrupada?
-- **Ordem sem horário.** O Dashboard manda hábito sem horário no fim. O card do Calendário no `.dc.html` deixa Alimentação e Hidratação (horário `—`) no meio. Qual vale?
-- **Dias de outros meses.** Só o mês seguinte está desenhado (55% de opacidade). Se o mês começa no meio da semana, como ficam os dias do mês anterior?
-- **Limite de navegação.** Até onde ‹ e › avançam (futuro e passado)? Os botões não têm handler no `.dc.html`.
-- **Dia sem hábitos programados.** A célula é tracejada e o % é `—` (decisão D8). O selo, os tiles (`Hábitos`, `Calorias`, `Água`) e a lista não estão desenhados.
-- **Pulado.** Como aparece um hábito pulado no dia na matriz e na lista? O §6.2 só diz que sai do cálculo.
-- **Toque na linha da lista do dia.** Leva ao Detalhe? Não há handler no `.dc.html`.
-- **Semana começa onde?** O `.dc.html` começa no domingo. Há a setting "Primeiro dia da semana" em [Configurações](configuracoes.md).
-- **Semana sem seleção.** O subtítulo `N de M hábitos no dia selecionado` depende de um dia selecionado. Qual é o padrão ao entrar na Semana (hoje, ou o dia que já estava selecionado)?
+Itens abaixo foram decididos pela sessão C da onda 2 sem confirmação do usuário. Cada um está marcado `PROVISÓRIO (sessão C)` no código (`ui/screens/calendario.slint`, `crates/ritmo-ui/src/screens/calendario.rs`, `crates/ritmo-app/src/usecases/calendar.rs`, `crates/ritmo-domain/src/calendar.rs`) e deve ser confirmado.
+
+- **PROVISÓRIO (sessão C): parcial e pendente no mês (P21).** Vale o DESIGN.md §3 na grade do Mês, na matriz da Semana e na legenda: parcial com borda `partial` e meio preenchimento; pendente com borda `text-muted`. A grade do `.dc.html` (parcial com fundo suave, pendente com borda `line`) é ignorada.
+- **PROVISÓRIO (sessão C): "Metas cumpridas" e "N de M dias" (P22).** O selo `Metas cumpridas` é o estado agregado concluído (dia perfeito, meta ideal). No subtítulo do mês, N é o número de dias do mês até ontem com metas cumpridas (meta mínima, §6.3) e M é o número de dias do mês até ontem que não são neutros. Hoje entra em N e em M só se já cumpriu; dia futuro e dia neutro ficam fora. Sem nenhum dia fechado com hábito o texto é `Sem dias fechados`, e com M = 1 vai no singular (`1 de 1 dia com metas cumpridas`). A regra é `goals_met_count` em `ritmo-domain/src/calendar.rs`.
+- **PROVISÓRIO (sessão C): linhas da Semana (P23).** Uma linha por hábito, sem agrupar treinos. Só entram hábitos programados em algum dia da semana. Ordem: por horário, depois pela ordem manual, sem horário no fim. A lista do card segue a mesma ordem.
+- **PROVISÓRIO (sessão C): dias de outros meses (P24).** A grade do Mês tem semanas inteiras (4 a 6 linhas), com os dias do mês anterior e do seguinte a 55% de opacidade, com o estado real do dia. Esses dias não são selecionáveis.
+- **PROVISÓRIO (sessão C): navegação ‹ › sem limite (P25).** Os botões movem o dia selecionado um período para trás ou para frente: um dia (Dia), sete dias (Semana) ou um mês (Mês, com o dia limitado ao fim do mês de destino). Assim a seleção sempre cai no período exibido. Não há limite no passado nem no futuro.
+- **PROVISÓRIO (sessão C): dia neutro (P26).** Selo `Sem hábitos` (muted), tile `Hábitos` com `—` e lista com `Nenhum hábito programado`. Calorias e Água seguem P31. Um dia só com hábitos pulados também é neutro (selo e tile iguais), mas a lista mostra os pulados.
+- **PROVISÓRIO (sessão C): hábito pulado (P27).** Na matriz da Semana tem o visual de não programado (tracejado); na lista, o status textual `Pulado` em `text-muted`. Fica fora do `X/Y` do tile.
+- **PROVISÓRIO (sessão C): toque na linha da lista (P28).** Sem ação.
+- **PROVISÓRIO (sessão C): início da semana (P29).** A setting `week.first_day` (`usecases::settings`, só leitura) define a primeira coluna da grade do Mês, o cabeçalho `D S T Q Q S S` e a semana da visão Semana. Sem a setting, domingo.
+- **PROVISÓRIO (sessão C): seleção entre visões (P30).** A seleção é uma só: trocar de visão mantém o dia, e a Semana abre na semana do dia que estava selecionado.
+- **PROVISÓRIO (sessão C): Calorias e Água (P31).** Calorias sem refeição com kcal no dia mostra `—` (ausência, nunca 0). Água sem entradas mostra `—` em dia futuro e `0 L` em hoje e no passado. As unidades seguem as configurações (kcal ou kJ, L ou oz).
+- **PROVISÓRIO (sessão C): ao abrir a aba.** Chegando de outra aba, a tela abre em hoje, na visão Mês. Voltar de Configurações ou fechar um sheet mantém visão e dia. "Ver resumo do dia" e a faixa de 7 dias abrem a visão Dia no dia pedido.
+- **PROVISÓRIO (sessão C): textos fora do design.** Subtítulo da visão Dia em dia futuro: `Programação do dia`. Subtítulo da Semana em dia neutro: `Sem hábitos no dia selecionado` (e `1 de 1 hábito` no singular). Hoje sem progresso (agregado pendente) usa o selo `Programado`.
+- **PROVISÓRIO (sessão C): detalhe da linha da lista.** Por mecanismo: subtarefas `3/5 exercícios` (`subtarefas` fora de treino); contador, duração e quantidade `12 / 20 páginas`; água `1,75 / 3 L`; alimentação `1.480 / 2.400 kcal`; checkbox a nota do dia, se houver. Dia futuro mostra só a meta (`20 páginas`, `Meta 3 L`, `Meta 2.400 kcal`).
+- **PROVISÓRIO (sessão C): medidas sem token.** Legenda com o marcador de 26 px (`Theme.status-marker`, como em [estados-visuais.md](../design-system/estados-visuais.md)) em duas linhas, e não os 16 px do `.dc.html`. Ícone da categoria da lista com 34 (40 menos 6, sem token próprio). Coluna do hábito da Semana (104) e caixa do horário (40) ficam como constantes locais em `calendario.slint`. Linha da matriz com 44 de altura (46 no design).
+- **PROVISÓRIO (sessão C): alvo de toque do cabeçalho de dia da Semana.** Cada cabeçalho tem 44 de altura e cerca de 32 de largura (sete colunas ao lado da coluna de 104). É a medida do design e não dá para chegar a 44 de largura sem mudar a coluna do hábito.
+- **PROVISÓRIO (sessão C): selo.** Usa o componente `Badge` (texto 11/600, raio 10) em vez do pílula de 12/700 do `.dc.html`.

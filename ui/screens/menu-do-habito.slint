@@ -1,121 +1,322 @@
 // Ritmo · Sheet Ações do hábito (⋮). Sheet colado embaixo, sem ✕.
 // Spec: docs/telas/estados-especiais.md (Sheet "Ações do hábito").
-// PLACEHOLDER (onda 1.5): cabeçalho do hábito e as ações. Conteúdo real da sessão S2.
+// Referência visual: docs/ritmo-design-handoff/screens/HabitMenu.dc.html.
+//
+// PROVISÓRIO (sessão C): Retomar/Restaurar no lugar de Pausar/Arquivar conforme o status e
+// Concluir/Pular hoje desligados se o hábito não é programado hoje (P17); Duplicar copia direto
+// (P3); Salvar como template usa o nome do hábito (P18). Os subtítulos de Retomar e Restaurar
+// não estão no desenho.
 
 import { Theme } from "../theme.slint";
+import { Icons } from "../icons.slint";
 import { Category } from "../types.slint";
-import { Label, CategoryIcon, PrimaryButton, SecondaryButton, TextButton, BottomSheet } from "../components.slint";
+import { Label, Icon, CategoryIcon, BottomSheet } from "../components.slint";
 import { Nav, Sheet } from "../nav.slint";
 
 export global MenuDoHabitoState {
     in property <int> habit-id;
     in property <string> name;
-    // Ex.: "Quantidade · diário · 21:30".
+    // Ex.: "Quantidade · diário · 21:30" (mecanismo, recorrência, horário).
     in property <string> detail;
     in property <Category> category;
+    // Chave do ícone do hábito (`Icons.by-name`).
+    in property <string> icon;
+    // O hábito é programado hoje? Desliga Concluir hoje e Pular hoje.
+    in property <bool> can-act-today;
+    // Falso para água e alimentação (um hábito de cada, D4).
+    in property <bool> can-duplicate;
+    in property <bool> can-pause;
+    in property <bool> can-resume;
+    in property <bool> can-archive;
+    in property <bool> can-restore;
 
-    // Toda ação fecha o sheet. Salvar como template, Pausar e Arquivar levam a Hábitos
-    // (.dc.html; PROVISÓRIO).
+    // Toda ação fecha o sheet. Editar, Ver histórico e Excluir navegam pelo `Nav`.
     callback complete-today();
     callback skip-today();
+    callback duplicate();
     callback save-as-template();
     callback pause();
+    callback resume();
     callback archive();
+    callback restore();
 }
 
-// Preencher o pai (a janela) no uso: `width: parent.width; height: parent.height;`.
-export component MenuDoHabitoScreen inherits BottomSheet {
-    open: Nav.sheet == Sheet.habit-menu;
-    sheet-height: 600px;
-    dismissed => {
-        Nav.close-sheet();
+// Botão do par Concluir hoje / Pular hoje: ícone + texto, 52 de altura. Desligado: texto em
+// text-muted e o toque não faz nada (o motivo vem escrito no sheet).
+component SheetButton inherits Rectangle {
+    in property <string> text;
+    in property <image> icon;
+    in property <bool> primary: false;
+    in property <bool> enabled: true;
+    callback clicked();
+
+    property <color> content-color: !root.enabled ? Theme.text-muted : root.primary ? Theme.on-accent : Theme.text;
+
+    height: Theme.button-height;
+    border-radius: Theme.radius-button;
+    background: !root.enabled ? Theme.surface-2
+        : root.primary ? (touch.pressed ? Theme.accent.darker(0.12) : Theme.accent)
+        : (touch.pressed ? Theme.line : Theme.surface-2);
+    animate background { duration: Theme.motion-fast; easing: ease-out; }
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-enabled: root.enabled;
+    accessible-action-default => {
+        if (root.enabled) {
+            root.clicked();
+        }
     }
 
+    touch := TouchArea {
+        enabled: root.enabled;
+        clicked => {
+            root.clicked();
+        }
+    }
     HorizontalLayout {
-        spacing: Theme.space-m;
+        padding-left: Theme.space-l;
+        padding-right: Theme.space-l;
+        spacing: Theme.space-s;
+        alignment: center;
         VerticalLayout {
             alignment: center;
-            CategoryIcon {
-                category: MenuDoHabitoState.category;
-                width: Theme.dialog-icon;
-                height: Theme.dialog-icon;
+            Icon {
+                source: root.icon;
+                tint: root.content-color;
+                size: Theme.icon-s;
+            }
+        }
+        Label {
+            text: root.text;
+            text-style: root.primary ? Theme.type-action : Theme.type-control;
+            font-weight: root.primary ? Theme.weight-bold : Theme.weight-semibold;
+            color: root.content-color;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+    }
+}
+
+// Linha da lista de ações: ícone, rótulo 15/600 e, em algumas, subtítulo. Alvo mínimo 44.
+component ActionRow inherits Rectangle {
+    in property <image> icon;
+    in property <string> label;
+    in property <string> sub;
+    in property <bool> separator: true;
+    in property <bool> destructive: false;
+    in property <bool> enabled: true;
+    callback clicked();
+
+    property <color> content-color: root.destructive ? Theme.missed : !root.enabled ? Theme.text-muted : Theme.text;
+
+    min-height: Theme.touch-min;
+    background: root.enabled && touch.pressed ? Theme.surface-2 : transparent;
+    accessible-role: button;
+    accessible-label: root.sub != "" ? "\{root.label}, \{root.sub}" : root.label;
+    accessible-enabled: root.enabled;
+    accessible-action-default => {
+        if (root.enabled) {
+            root.clicked();
+        }
+    }
+
+    touch := TouchArea {
+        enabled: root.enabled;
+        clicked => {
+            root.clicked();
+        }
+    }
+    if root.separator: Rectangle {
+        y: 0px;
+        height: Theme.border-thin;
+        background: Theme.line;
+    }
+    HorizontalLayout {
+        padding-left: Theme.space-l;
+        padding-right: Theme.space-l;
+        spacing: Theme.space-l;
+        VerticalLayout {
+            alignment: center;
+            Icon {
+                source: root.icon;
+                tint: root.content-color;
+                size: Theme.icon-m;
             }
         }
         VerticalLayout {
             horizontal-stretch: 1;
             alignment: center;
-            spacing: Theme.space-xs;
+            padding-top: Theme.space-m;
+            padding-bottom: Theme.space-m;
+            spacing: Theme.space-xxs;
             Label {
-                text: MenuDoHabitoState.name;
-                text-style: Theme.type-section;
+                text: root.label;
+                text-style: Theme.type-card-title;
+                color: root.content-color;
                 overflow: elide;
             }
-            Label {
-                text: MenuDoHabitoState.detail;
+            if root.sub != "": Label {
+                text: root.sub;
                 text-style: Theme.type-caption;
                 color: Theme.text-muted;
                 overflow: elide;
             }
         }
     }
-    HorizontalLayout {
-        spacing: Theme.space-s;
-        PrimaryButton {
-            text: "Concluir hoje";
-            clicked => {
-                MenuDoHabitoState.complete-today();
+}
+
+// Preencher o pai (a janela) no uso: `width: parent.width; height: parent.height;`.
+export component MenuDoHabitoScreen inherits BottomSheet {
+    open: Nav.sheet == Sheet.habit-menu;
+    // Altura do conteúdo + o respiro do painel (alça no topo e margem de baixo do BottomSheet).
+    sheet-height: menu-column.preferred-height + Theme.space-section + Theme.space-xs + Theme.space-xl;
+    dismissed => {
+        Nav.close-sheet();
+    }
+
+    menu-column := VerticalLayout {
+        spacing: Theme.space-m;
+
+        // Cabeçalho do hábito.
+        HorizontalLayout {
+            spacing: Theme.space-m;
+            VerticalLayout {
+                alignment: center;
+                CategoryIcon {
+                    category: MenuDoHabitoState.category;
+                    icon: Icons.by-name(MenuDoHabitoState.icon);
+                    width: Theme.dialog-icon;
+                    height: Theme.dialog-icon;
+                }
+            }
+            VerticalLayout {
+                horizontal-stretch: 1;
+                alignment: center;
+                spacing: Theme.space-xxs;
+                Label {
+                    text: MenuDoHabitoState.name;
+                    text-style: Theme.type-section;
+                    font-weight: Theme.weight-bold;
+                    overflow: elide;
+                }
+                Label {
+                    text: MenuDoHabitoState.detail;
+                    text-style: Theme.type-caption;
+                    color: Theme.text-muted;
+                    overflow: elide;
+                }
             }
         }
-        SecondaryButton {
-            text: "Pular hoje";
-            clicked => {
-                MenuDoHabitoState.skip-today();
+
+        // Concluir hoje e Pular hoje.
+        HorizontalLayout {
+            spacing: Theme.space-s;
+            SheetButton {
+                text: "Concluir hoje";
+                icon: Icons.check;
+                primary: true;
+                enabled: MenuDoHabitoState.can-act-today;
+                clicked => {
+                    MenuDoHabitoState.complete-today();
+                }
+            }
+            SheetButton {
+                text: "Pular hoje";
+                icon: Icons.skip;
+                enabled: MenuDoHabitoState.can-act-today;
+                clicked => {
+                    MenuDoHabitoState.skip-today();
+                }
             }
         }
-    }
-    SecondaryButton {
-        text: "Editar";
-        clicked => {
-            Nav.open-form-edit(MenuDoHabitoState.habit-id);
+        if !MenuDoHabitoState.can-act-today: Label {
+            text: "Hoje este hábito não está programado.";
+            text-style: Theme.type-caption;
+            color: Theme.text-muted;
         }
-    }
-    SecondaryButton {
-        text: "Duplicar";
-        clicked => {
-            Nav.open-form-duplicate(MenuDoHabitoState.habit-id);
-        }
-    }
-    SecondaryButton {
-        text: "Salvar como template";
-        clicked => {
-            MenuDoHabitoState.save-as-template();
-        }
-    }
-    SecondaryButton {
-        text: "Ver histórico";
-        clicked => {
-            Nav.open-habit(MenuDoHabitoState.habit-id);
-        }
-    }
-    HorizontalLayout {
-        spacing: Theme.space-s;
-        SecondaryButton {
-            text: "Pausar";
-            clicked => {
-                MenuDoHabitoState.pause();
+
+        // Lista de ações.
+        Rectangle {
+            background: Theme.surface;
+            border-radius: Theme.radius-card;
+            border-width: Theme.border-thin;
+            border-color: Theme.line;
+            clip: true;
+
+            VerticalLayout {
+                ActionRow {
+                    icon: Icons.edit;
+                    label: "Editar";
+                    separator: false;
+                    clicked => {
+                        Nav.open-form-edit(MenuDoHabitoState.habit-id);
+                    }
+                }
+                ActionRow {
+                    icon: Icons.copy;
+                    label: "Duplicar";
+                    sub: MenuDoHabitoState.can-duplicate ? "Cria uma cópia com as mesmas configurações" : "Só pode existir um hábito deste tipo";
+                    enabled: MenuDoHabitoState.can-duplicate;
+                    clicked => {
+                        MenuDoHabitoState.duplicate();
+                    }
+                }
+                ActionRow {
+                    icon: Icons.template;
+                    label: "Salvar como template";
+                    sub: "Reutilize em novos hábitos";
+                    clicked => {
+                        MenuDoHabitoState.save-as-template();
+                    }
+                }
+                ActionRow {
+                    icon: Icons.analytics;
+                    label: "Ver histórico";
+                    clicked => {
+                        Nav.open-habit(MenuDoHabitoState.habit-id);
+                    }
+                }
+                if MenuDoHabitoState.can-pause: ActionRow {
+                    icon: Icons.pause;
+                    label: "Pausar";
+                    sub: "Some do dia sem quebrar a sequência";
+                    clicked => {
+                        MenuDoHabitoState.pause();
+                    }
+                }
+                if MenuDoHabitoState.can-resume: ActionRow {
+                    icon: Icons.undo;
+                    label: "Retomar";
+                    sub: "Volta ao dia a partir de hoje";
+                    clicked => {
+                        MenuDoHabitoState.resume();
+                    }
+                }
+                if MenuDoHabitoState.can-archive: ActionRow {
+                    icon: Icons.archive;
+                    label: "Arquivar";
+                    sub: "Mantém o histórico e remove da lista";
+                    clicked => {
+                        MenuDoHabitoState.archive();
+                    }
+                }
+                if MenuDoHabitoState.can-restore: ActionRow {
+                    icon: Icons.undo;
+                    label: "Restaurar";
+                    sub: "Volta para a lista de ativos";
+                    clicked => {
+                        MenuDoHabitoState.restore();
+                    }
+                }
+                ActionRow {
+                    icon: Icons.trash;
+                    label: "Excluir";
+                    destructive: true;
+                    clicked => {
+                        Nav.confirm-delete(MenuDoHabitoState.habit-id);
+                    }
+                }
             }
-        }
-        SecondaryButton {
-            text: "Arquivar";
-            clicked => {
-                MenuDoHabitoState.archive();
-            }
-        }
-    }
-    TextButton {
-        text: "Excluir";
-        clicked => {
-            Nav.confirm-delete(MenuDoHabitoState.habit-id);
         }
     }
 }

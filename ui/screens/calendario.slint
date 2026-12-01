@@ -1,18 +1,475 @@
 // Ritmo · Calendário (Dia, Semana, Mês). Aba. Spec: docs/telas/calendario.md.
-// PLACEHOLDER (onda 1.5): cabeçalho com ⚙ e o segmentado de visão. Conteúdo real da sessão S4.
+//
+// Só exibe: estados (DayStatus), contagens, datas e textos chegam prontos do Rust
+// (crates/ritmo-ui/src/screens/calendario.rs). Medidas de Calendar.dc.html.
 
 import { Theme } from "../theme.slint";
 import { Icons } from "../icons.slint";
-import { Label, Card, Segmented, IconButton, ScreenHeader } from "../components.slint";
+import { Category, DayStatus, BadgeTone } from "../types.slint";
+import { Label, Card, Badge, Segmented, IconButton, ScreenHeader, DayCell, StatusMarker, CategoryIcon } from "../components.slint";
 import { Nav } from "../nav.slint";
 
+// Célula da grade do mês. `iso` (AAAA-MM-DD) volta no `select-day`.
+export struct CalendarioDay {
+    day: int,
+    iso: string,
+    status: DayStatus,
+    in-month: bool,
+    today: bool,
+    selected: bool,
+    // Acessibilidade: "30 nov, Parcial".
+    label: string,
+}
+
+// Uma semana da grade do mês (sete células).
+export struct CalendarioWeek {
+    cells: [CalendarioDay],
+}
+
+// Cabeçalho de um dia da visão Semana (letra, número e toque que seleciona).
+export struct CalendarioHead {
+    letter: string,
+    number: int,
+    iso: string,
+    selected: bool,
+    today: bool,
+    label: string,
+}
+
+// Estado de um hábito num dia da visão Semana.
+export struct CalendarioMark {
+    status: DayStatus,
+    // Acessibilidade: "Meditação, 30 nov: Concluído".
+    label: string,
+}
+
+// Linha da matriz da Semana: um hábito e os sete dias.
+export struct CalendarioRow {
+    name: string,
+    category: Category,
+    marks: [CalendarioMark],
+}
+
+// Linha da lista por horário do card do dia.
+export struct CalendarioEntry {
+    time: string,
+    name: string,
+    detail: string,
+    category: Category,
+    // Nome do ícone do hábito (assets/icons, sem .svg).
+    icon: string,
+    status: DayStatus,
+    status-text: string,
+    label: string,
+}
+
 export global CalendarioState {
-    // Visão: 0 = Dia, 1 = Semana, 2 = Mês.
+    // Visão: 0 = Dia, 1 = Semana, 2 = Mês. O Rust escreve; a troca vem por `select-view`.
     in property <int> view: 2;
-    // Dia em foco, por extenso (ex.: "Segunda, 30 de novembro").
+    // Dia selecionado (AAAA-MM-DD) e por extenso (ex.: "Segunda, 30 de novembro").
+    in property <string> selected-iso;
     in property <string> selected-label;
 
+    // Navegação de período.
+    in property <string> period-title;
+    in property <string> period-subtitle;
+
+    // Mês: letras do cabeçalho (na ordem do primeiro dia da semana) e as semanas.
+    in property <[string]> weekdays;
+    in property <[CalendarioWeek]> weeks;
+    // Semana: cabeçalhos dos sete dias e uma linha por hábito.
+    in property <[CalendarioHead]> heads;
+    in property <[CalendarioRow]> rows;
+
+    // Card do dia selecionado.
+    in property <string> card-kicker;
+    in property <string> card-badge;
+    in property <BadgeTone> card-badge-tone: BadgeTone.neutral;
+    in property <string> tile-habits;
+    in property <string> tile-calories;
+    in property <string> tile-water;
+    in property <[CalendarioEntry]> entries;
+    // Texto da lista vazia (dia sem hábito programado). Vazio = não mostra.
+    in property <string> entries-empty;
+
     callback select-view(int);
+    // Data ISO do dia tocado (mês ou cabeçalho da semana).
+    callback select-day(string);
+    // ‹ e ›: um período para trás ou para frente na visão atual.
+    callback previous();
+    callback next();
+}
+
+// Item da legenda: marcador do estado + nome.
+component LegendItem inherits Rectangle {
+    in property <DayStatus> status;
+    in property <string> label;
+
+    accessible-role: AccessibleRole.text;
+    accessible-label: root.label;
+
+    HorizontalLayout {
+        spacing: Theme.space-s;
+        VerticalLayout {
+            alignment: center;
+            StatusMarker {
+                status: root.status;
+            }
+        }
+        Label {
+            text: root.label;
+            text-style: Theme.type-caption;
+            color: Theme.text-muted;
+            vertical-alignment: center;
+        }
+    }
+}
+
+// Tile de resumo do card (Hábitos, Calorias, Água): rótulo 11 e valor 15.
+component SummaryTile inherits Rectangle {
+    in property <string> label;
+    in property <string> value;
+
+    background: Theme.surface-2;
+    border-radius: Theme.radius-input;
+    accessible-role: AccessibleRole.text;
+    accessible-label: root.label + ": " + root.value;
+
+    VerticalLayout {
+        padding-left: Theme.space-m;
+        padding-right: Theme.space-m;
+        padding-top: Theme.space-s + Theme.space-xxs;
+        padding-bottom: Theme.space-s + Theme.space-xxs;
+        spacing: Theme.space-xxs;
+        Label {
+            text: root.label;
+            text-style: Theme.type-micro;
+            color: Theme.text-muted;
+            overflow: elide;
+        }
+        Label {
+            text: root.value;
+            text-style: Theme.type-card-title;
+            overflow: elide;
+        }
+    }
+}
+
+// Linha da lista por horário. PROVISÓRIO (sessão C): sem ação ao toque (P28).
+component EntryRow inherits Rectangle {
+    in property <CalendarioEntry> entry;
+
+    // Largura da caixa do horário (sem tabular no Slint, D10), medida do design.
+    property <length> time-column: 40px;
+    // PROVISÓRIO (sessão C): quadrado do ícone da categoria com 34, sem token próprio:
+    // 34 = 40 (category-icon) - 6.
+    property <length> icon-size: Theme.category-icon - Theme.space-xs - Theme.space-xxs;
+
+    accessible-role: AccessibleRole.text;
+    accessible-label: root.entry.label;
+
+    Rectangle {
+        y: 0px;
+        height: Theme.border-thin;
+        background: Theme.line;
+    }
+    HorizontalLayout {
+        padding-top: Theme.space-s;
+        padding-bottom: Theme.space-s;
+        spacing: Theme.space-m;
+        Rectangle {
+            width: root.time-column;
+            Label {
+                width: parent.width;
+                height: parent.height;
+                text: root.entry.time;
+                text-style: Theme.type-micro;
+                color: Theme.text-muted;
+                vertical-alignment: center;
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            CategoryIcon {
+                width: root.icon-size;
+                height: root.icon-size;
+                category: root.entry.category;
+                icon: Icons.by-name(root.entry.icon);
+            }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            spacing: Theme.space-xxs;
+            Label {
+                text: root.entry.name;
+                text-style: Theme.type-card-title;
+                overflow: elide;
+            }
+            if root.entry.detail != "": Label {
+                text: root.entry.detail;
+                text-style: Theme.type-caption;
+                color: Theme.text-muted;
+                overflow: elide;
+            }
+        }
+        Label {
+            text: root.entry.status-text;
+            text-style: Theme.type-micro;
+            color: Theme.status-color(root.entry.status);
+            horizontal-alignment: right;
+            vertical-alignment: center;
+        }
+    }
+}
+
+// Visão Mês: cabeçalho da semana e as semanas de DayCell (estado agregado do dia).
+component MonthCard inherits Card {
+    content-padding: Theme.space-m;
+    content-spacing: Theme.space-xs;
+    accessible-role: AccessibleRole.groupbox;
+    accessible-label: "Mês";
+
+    HorizontalLayout {
+        for letter in CalendarioState.weekdays: Label {
+            horizontal-stretch: 1;
+            text: letter;
+            text-style: Theme.type-micro;
+            color: Theme.text-muted;
+            horizontal-alignment: center;
+        }
+    }
+    for week in CalendarioState.weeks: HorizontalLayout {
+        for cell in week.cells: Rectangle {
+            horizontal-stretch: 1;
+            height: Theme.day-cell-height;
+            DayCell {
+                x: (parent.width - self.width) / 2;
+                day: cell.day;
+                status: cell.status;
+                selected: cell.selected;
+                today: cell.today;
+                outside-month: !cell.in-month;
+                accessible-label: cell.label;
+                clicked => {
+                    // PROVISÓRIO (sessão C): dia de outro mês não é selecionável (P24).
+                    if (cell.in-month) {
+                        CalendarioState.select-day(cell.iso);
+                    }
+                }
+            }
+        }
+    }
+}
+
+// Visão Semana: matriz hábito × dia. Cabeçalho seleciona o dia.
+component WeekCard inherits Card {
+    content-padding: Theme.space-m;
+    content-spacing: Theme.space-s;
+    accessible-role: AccessibleRole.groupbox;
+    accessible-label: "Semana";
+
+    // Coluna do nome do hábito, medida do design (Calendar.dc.html), sem token. PROVISÓRIO
+    // (sessão C): com ela, cada cabeçalho de dia tem ~32 de largura (44 de altura); o design
+    // não deixa 44 de largura em sete colunas.
+    property <length> label-column: 104px;
+
+    HorizontalLayout {
+        Rectangle {
+            width: root.label-column;
+            Label {
+                width: parent.width;
+                height: parent.height;
+                text: "Hábito";
+                text-style: Theme.type-micro;
+                color: Theme.text-muted;
+                vertical-alignment: bottom;
+            }
+        }
+        for head in CalendarioState.heads: Rectangle {
+            horizontal-stretch: 1;
+            min-height: Theme.touch-min;
+            border-radius: Theme.radius-chip;
+            background: head.selected ? Theme.text : transparent;
+            accessible-role: AccessibleRole.button;
+            accessible-label: head.label;
+            accessible-checkable: true;
+            accessible-checked: head.selected;
+            accessible-action-default => {
+                CalendarioState.select-day(head.iso);
+            }
+
+            TouchArea {
+                clicked => {
+                    CalendarioState.select-day(head.iso);
+                }
+            }
+            VerticalLayout {
+                alignment: center;
+                spacing: Theme.space-xxs;
+                Label {
+                    text: head.letter;
+                    text-style: Theme.type-micro;
+                    color: head.selected ? Theme.bg : (head.today ? Theme.accent : Theme.text);
+                    horizontal-alignment: center;
+                }
+                Label {
+                    text: "\{head.number}";
+                    text-style: Theme.type-action;
+                    color: head.selected ? Theme.bg : (head.today ? Theme.accent : Theme.text);
+                    horizontal-alignment: center;
+                }
+            }
+        }
+    }
+    VerticalLayout {
+        for row in CalendarioState.rows: Rectangle {
+            height: Theme.touch-min;
+            Rectangle {
+                y: 0px;
+                height: Theme.border-thin;
+                background: Theme.line;
+            }
+            HorizontalLayout {
+                Rectangle {
+                    width: root.label-column;
+                    HorizontalLayout {
+                        spacing: Theme.space-s;
+                        VerticalLayout {
+                            alignment: center;
+                            Rectangle {
+                                width: Theme.dot;
+                                height: Theme.dot;
+                                border-radius: self.height / 2;
+                                background: Theme.category-color(row.category);
+                            }
+                        }
+                        Label {
+                            horizontal-stretch: 1;
+                            text: row.name;
+                            text-style: Theme.type-micro;
+                            vertical-alignment: center;
+                            overflow: elide;
+                        }
+                    }
+                }
+                for mark in row.marks: Rectangle {
+                    horizontal-stretch: 1;
+                    StatusMarker {
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2;
+                        size: Theme.status-marker-week;
+                        status: mark.status;
+                        accessible-role: AccessibleRole.image;
+                        accessible-label: mark.label;
+                    }
+                }
+            }
+        }
+    }
+}
+
+// Legenda dos cinco estados (some na visão Dia). PROVISÓRIO (sessão C): marcador de 26
+// (`Theme.status-marker`, estados-visuais.md) em duas linhas, e não os 16 do `.dc.html`.
+component Legend inherits Rectangle {
+    accessible-role: AccessibleRole.groupbox;
+    accessible-label: "Legenda";
+
+    VerticalLayout {
+        spacing: Theme.space-s;
+        HorizontalLayout {
+            spacing: Theme.space-l;
+            alignment: start;
+            LegendItem {
+                status: DayStatus.done;
+                label: "Concluído";
+            }
+            LegendItem {
+                status: DayStatus.partial;
+                label: "Parcial";
+            }
+            LegendItem {
+                status: DayStatus.pending;
+                label: "Pendente";
+            }
+        }
+        HorizontalLayout {
+            spacing: Theme.space-l;
+            alignment: start;
+            LegendItem {
+                status: DayStatus.missed;
+                label: "Não cumprido";
+            }
+            LegendItem {
+                status: DayStatus.unscheduled;
+                label: "Não programado";
+            }
+        }
+    }
+}
+
+// Card do dia selecionado: rótulo, data, selo, três tiles e a lista por horário.
+component DayCard inherits Card {
+    content-spacing: Theme.space-m;
+    accessible-role: AccessibleRole.groupbox;
+    accessible-label: "Resumo do dia selecionado";
+
+    HorizontalLayout {
+        spacing: Theme.space-m;
+        VerticalLayout {
+            horizontal-stretch: 1;
+            spacing: Theme.space-xxs;
+            Label {
+                text: CalendarioState.card-kicker;
+                text-style: Theme.type-label-caps;
+                color: Theme.text-muted;
+                overflow: elide;
+            }
+            Label {
+                text: CalendarioState.selected-label;
+                text-style: Theme.type-section;
+                wrap: word-wrap;
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            Badge {
+                text: CalendarioState.card-badge;
+                tone: CalendarioState.card-badge-tone;
+            }
+        }
+    }
+    HorizontalLayout {
+        spacing: Theme.space-s;
+        SummaryTile {
+            horizontal-stretch: 1;
+            label: "Hábitos";
+            value: CalendarioState.tile-habits;
+        }
+        SummaryTile {
+            horizontal-stretch: 1;
+            label: "Calorias";
+            value: CalendarioState.tile-calories;
+        }
+        SummaryTile {
+            horizontal-stretch: 1;
+            label: "Água";
+            value: CalendarioState.tile-water;
+        }
+    }
+    VerticalLayout {
+        for entry in CalendarioState.entries: EntryRow {
+            entry: entry;
+        }
+        if CalendarioState.entries.length == 0 && CalendarioState.entries-empty != "": Label {
+            text: CalendarioState.entries-empty;
+            text-style: Theme.type-body;
+            color: Theme.text-muted;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            min-height: Theme.touch-min;
+        }
+    }
 }
 
 export component CalendarioScreen inherits Rectangle {
@@ -23,7 +480,6 @@ export component CalendarioScreen inherits Rectangle {
         padding-right: Theme.page-x;
         padding-top: Theme.space-xl;
         spacing: Theme.space-l;
-        alignment: start;
 
         ScreenHeader {
             title: "Calendário";
@@ -35,27 +491,59 @@ export component CalendarioScreen inherits Rectangle {
                 }
             }
         }
-        Segmented {
-            options: ["Dia", "Semana", "Mês"];
-            current: CalendarioState.view;
-            selected(index) => {
-                CalendarioState.select-view(index);
-            }
-        }
-        Card {
-            Label {
-                text: "Dia em foco";
-                text-style: Theme.type-label-caps;
-                color: Theme.text-muted;
-            }
-            Label {
-                text: CalendarioState.selected-label;
-                text-style: Theme.type-section;
-            }
-            Label {
-                text: "Tela em construção.";
-                text-style: Theme.type-caption;
-                color: Theme.text-muted;
+        Flickable {
+            vertical-stretch: 1;
+            VerticalLayout {
+                padding-bottom: Theme.space-xxl;
+                alignment: start;
+                spacing: Theme.space-l;
+
+                Segmented {
+                    options: ["Dia", "Semana", "Mês"];
+                    current: CalendarioState.view;
+                    selected(index) => {
+                        CalendarioState.select-view(index);
+                    }
+                }
+                HorizontalLayout {
+                    spacing: Theme.space-s;
+                    IconButton {
+                        icon: Icons.chevron-left;
+                        accessible-label: "Período anterior";
+                        clicked => {
+                            CalendarioState.previous();
+                        }
+                    }
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        alignment: center;
+                        spacing: Theme.space-xxs;
+                        Label {
+                            text: CalendarioState.period-title;
+                            text-style: Theme.type-section;
+                            horizontal-alignment: center;
+                            overflow: elide;
+                        }
+                        Label {
+                            text: CalendarioState.period-subtitle;
+                            text-style: Theme.type-caption;
+                            color: Theme.text-muted;
+                            horizontal-alignment: center;
+                            overflow: elide;
+                        }
+                    }
+                    IconButton {
+                        icon: Icons.chevron-right;
+                        accessible-label: "Próximo período";
+                        clicked => {
+                            CalendarioState.next();
+                        }
+                    }
+                }
+                if CalendarioState.view == 2: MonthCard { }
+                if CalendarioState.view == 1: WeekCard { }
+                if CalendarioState.view != 0: Legend { }
+                DayCard { }
             }
         }
     }

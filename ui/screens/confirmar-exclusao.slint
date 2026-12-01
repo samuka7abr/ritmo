@@ -1,6 +1,9 @@
 // Ritmo · Diálogo de exclusão de hábito. Diálogo central sobre scrim.
 // Spec: docs/telas/estados-especiais.md (Diálogo de exclusão).
-// PLACEHOLDER (onda 1.5): ConfirmDialog ligado ao Nav e ao estado. Conteúdo real da sessão S2.
+// Referência visual: docs/ritmo-design-handoff/screens/ConfirmDelete.dc.html.
+//
+// O título e o texto (com a contagem real de registros, singular e zero) vêm prontos do Rust.
+// `arquivar` não sai em negrito na dica: o `Text` do Slint não mistura pesos.
 
 import { Theme } from "../theme.slint";
 import { ConfirmDialog } from "../components.slint";
@@ -11,10 +14,13 @@ export global ConfirmarExclusaoState {
     // Ex.: "Excluir “Leitura”?" (aspas curvas, nome entre elas).
     in property <string> title;
     // Ex.: "O hábito e os 214 registros do histórico serão apagados deste aparelho. Não é
-    // possível desfazer."
+    // possível desfazer." Com 1 registro: "O hábito e 1 registro ..."; com 0: "O hábito será
+    // apagado deste aparelho. Não é possível desfazer."
     in property <string> message;
+    // Falso quando o hábito já está arquivado: some a sugestão e o botão Arquivar.
+    in property <bool> can-archive: true;
 
-    // Depois de excluir ou arquivar o destino é Hábitos (.dc.html; PROVISÓRIO).
+    // Depois de excluir ou arquivar, o Rust fecha o diálogo e tira o Detalhe da pilha (P20).
     callback confirm-delete();
     callback archive();
 }
@@ -24,9 +30,9 @@ export component ConfirmarExclusaoScreen inherits ConfirmDialog {
     open: Nav.dialog == Dialog.confirm-delete;
     title: ConfirmarExclusaoState.title;
     message: ConfirmarExclusaoState.message;
-    hint: "Prefere arquivar? O hábito sai da lista e o histórico continua nas análises.";
+    hint: ConfirmarExclusaoState.can-archive ? "Prefere arquivar? O hábito sai da lista e o histórico continua nas análises." : "";
     confirm-text: "Excluir definitivamente";
-    alternate-text: "Arquivar";
+    alternate-text: ConfirmarExclusaoState.can-archive ? "Arquivar" : "";
     confirmed => {
         ConfirmarExclusaoState.confirm-delete();
     }
