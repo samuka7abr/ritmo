@@ -103,15 +103,15 @@ Conteúdo:
 
 Escolhas provisórias implementadas em `reminders.rs` (numeração dos itens abaixo). Valem até o usuário decidir; ao decidir, remova a marca e o item.
 
-- **PROVISÓRIO (onda 1) — itens 1 e 2:** o lembrete só dispara em dia programado e não pulado. Hábito pausado, arquivado, fora do período ou sem recorrência no dia (`HabitDayStatus::NotScheduled`), ou pulado (`Skipped`), não lembra.
-- **PROVISÓRIO (onda 1) — item 3:** "pendente" em `only_if_pending` e na sequência em risco significa não concluído: pendente ou parcial. O caso 4 da tabela exibe. Com a leitura estrita, a hidratação (`only_if_pending = 1` no seed) pararia de lembrar no primeiro gole.
-- **PROVISÓRIO (onda 1) — item 4:** a sequência em risco não exige sequência atual maior que zero.
-- **PROVISÓRIO (onda 1) — item 5:** a notificação suprimida pelo não perturbe é descartada, não adiada.
-- **PROVISÓRIO (onda 1) — item 6:** a janela do não perturbe inclui o início e exclui o fim (`[22:00, 07:00)`). Com início igual ao fim, nada é suprimido.
-- **PROVISÓRIO (onda 1) — item 7:** a ação "Concluir" não aparece em hábito bloqueado por dependência (`show_complete_action`).
-- **PROVISÓRIO (onda 1) — item 9:** o primeiro disparo do intervalo é `window_start`, os seguintes somam `interval_minutes`, e `window_end` é inclusivo (09:00 a 21:00 com 120 min dispara às 09, 11, 13, 15, 17, 19 e 21 h). `time` é ignorado numa linha por intervalo. Intervalo zero ou janela invertida não dispara e é rejeitado na validação.
-- **PROVISÓRIO (onda 2) — item 8:** título do resumo do dia = `Resumo do dia`; da sequência em risco = `Sequência em risco`; nenhuma notificação tem corpo (`reminders::DAILY_SUMMARY_TITLE`, `STREAK_RISK_TITLE`).
-- Agendamento: `schedule_alarms` devolve os disparos de "agora" até 24 h depois, aplicando as mesmas decisões do disparo. No Android o receptor **não decide de novo**: o Rust reconstrói a lista a cada mudança de estado e o receptor só exibe o que foi agendado (PROVISÓRIO, ver [android.md](../arquitetura/android.md)). As funções `should_display_*` continuam sendo a decisão, aplicada ao agendar. Quem agenda deve reconstruir a lista quando o progresso do dia mudar, porque o `only_if_pending` de hoje é avaliado no agendamento.
+- **[PROVISÓRIO](../pendencias.md#lembretes-dias-programados) — itens 1 e 2:** o lembrete só dispara em dia programado e não pulado. Hábito pausado, arquivado, fora do período ou sem recorrência no dia (`HabitDayStatus::NotScheduled`), ou pulado (`Skipped`), não lembra.
+- **[PROVISÓRIO](../pendencias.md#lembretes-pendente-parcial) — item 3:** "pendente" em `only_if_pending` e na sequência em risco significa não concluído: pendente ou parcial. O caso 4 da tabela exibe. Com a leitura estrita, a hidratação (`only_if_pending = 1` no seed) pararia de lembrar no primeiro gole.
+- **[PROVISÓRIO](../pendencias.md#lembretes-sequencia-risco) — item 4:** a sequência em risco não exige sequência atual maior que zero.
+- **[PROVISÓRIO](../pendencias.md#lembretes-nao-perturbe) — item 5:** a notificação suprimida pelo não perturbe é descartada, não adiada.
+- **[PROVISÓRIO](../pendencias.md#lembretes-nao-perturbe) — item 6:** a janela do não perturbe inclui o início e exclui o fim (`[22:00, 07:00)`). Com início igual ao fim, nada é suprimido.
+- **[PROVISÓRIO](../pendencias.md#lembretes-concluir-bloqueado) — item 7:** a ação "Concluir" não aparece em hábito bloqueado por dependência (`show_complete_action`).
+- **[PROVISÓRIO](../pendencias.md#lembretes-intervalo) — item 9:** o primeiro disparo do intervalo é `window_start`, os seguintes somam `interval_minutes`, e `window_end` é inclusivo (09:00 a 21:00 com 120 min dispara às 09, 11, 13, 15, 17, 19 e 21 h). `time` é ignorado numa linha por intervalo. Intervalo zero ou janela invertida não dispara e é rejeitado na validação.
+- **[PROVISÓRIO](../pendencias.md#lembretes-titulos) — item 8:** título do resumo do dia = `Resumo do dia`; da sequência em risco = `Sequência em risco`; nenhuma notificação tem corpo (`reminders::DAILY_SUMMARY_TITLE`, `STREAK_RISK_TITLE`).
+- Agendamento: `schedule_alarms` devolve os disparos de "agora" até 24 h depois, aplicando as mesmas decisões do disparo. No Android o receptor **não decide de novo**: o Rust reconstrói a lista a cada mudança de estado e o receptor só exibe o que foi agendado ([PROVISÓRIO](../pendencias.md#android-receptor-so-exibe), ver [android.md](../arquitetura/android.md)). As funções `should_display_*` continuam sendo a decisão, aplicada ao agendar. Quem agenda deve reconstruir a lista quando o progresso do dia mudar, porque o `only_if_pending` de hoje é avaliado no agendamento.
 
 1. **Dias do lembrete.** O handoff não diz se o lembrete dispara só em dias programados do hábito ou todo dia no horário. Um hábito semanal de segunda com lembrete às 18:30 pode, lido literalmente, notificar todos os dias.
 2. **Lembretes de hábito pausado, arquivado ou fora do período.** Não está dito se param.

@@ -59,7 +59,7 @@ Ao gravar:
 | Prévia | total de kcal do dia mais o valor digitado, contra a meta de kcal de `nutrition_goal` (decisão D5); na edição, sem o kcal antigo da refeição editada |
 | Cor dos nutrientes | proteínas = estudos, carboidratos = alimentação, gorduras = treino, fibras = accent. Calorias usa a cor do texto e sódio usa a cor de sono, no `.dc.html`. Açúcar: `text-muted` |
 
-A prévia só soma calorias. Se `Calorias` está vazio, a prévia mostra o total atual do dia sem acréscimo (regra: vazio não conta). Sem meta de kcal, mostra só o total (`2.090 kcal`) e a barra some.
+A prévia só soma calorias. Se `Calorias` está vazio, a prévia mostra o total atual do dia sem acréscimo (regra: vazio não conta). Sem meta de kcal, mostra só o total (`2.090 kcal`) e a barra some. Dia sem nenhuma kcal informada: a prévia mostra `0 / 2.400 kcal`, enquanto a tela Alimentação mostra `—` ([PROVISÓRIO](../pendencias.md#nova-refeicao-previa-sem-kcal)).
 
 ## Estados
 
@@ -74,23 +74,23 @@ A prévia só soma calorias. Se `Calorias` está vazio, a prévia mostra o total
 
 `Nova refeição`, `Usar refeição salva`, `Nome`, `Horário`, `Nutrientes`, `Todos opcionais`, `Calorias`, `Proteínas`, `Carboidratos`, `Gorduras`, `Fibras`, `Não informado`, `Outro nutriente (sódio, açúcar…)`, `Campos vazios não contam como zero e ficam fora dos totais do dia.`, `Depois de adicionar`, `Salvar como refeição reutilizável`, `Cancelar`, `Adicionar refeição`.
 
-Sem texto no design (PROVISÓRIO): `Editar refeição`, `Salvar`, `Excluir refeição`, `Informe o nome`, `Horário inválido`, `Valor inválido`, `Remover <nutriente>` (rótulo de acessibilidade do ✕), `HH:MM` (placeholder do horário).
+Sem texto no design ([PROVISÓRIO](../pendencias.md#nova-refeicao-textos)): `Editar refeição`, `Salvar`, `Excluir refeição`, `Informe o nome`, `Horário inválido`, `Valor inválido`, `Remover <nutriente>` (rótulo de acessibilidade do ✕), `HH:MM` (placeholder do horário).
 
 ## Divergências / Em aberto
 
-Decisões **PROVISÓRIO (onda 2)**, implementadas e marcadas no código. Valem até o usuário decidir; ao decidir, remova a marca.
+Decisões **[PROVISÓRIO](../pendencias.md#area-alimentacao)**, implementadas e marcadas no código. Valem até o usuário decidir; ao decidir, remova a marca.
 
-- **S1 — Validação.** Nome obrigatório (sem espaços nas pontas). Horário `HH:MM` de 00:00 a 23:59 (`H:MM` também vale). Nutriente aceita vírgula ou ponto como decimal e deve ser maior ou igual a zero (negativo, letras e dois separadores são erro). Erro vira a mensagem curta sob o campo; o do nome só aparece depois de o usuário mexer no campo (a criação abre sem erro) e o botão primário fica desabilitado enquanto houver erro. Regra no domínio (`validate_meal_form`).
-- **S2 — Refeição sem nenhum nutriente.** Pode ser gravada só com nome e horário.
-- **S3 — Valores iniciais.** Nome vazio, horário atual do relógio do app, data de hoje (o sheet não conhece o dia mostrado da Alimentação, que só existe para hoje).
-- **S4 — Salvar como reutilizável.** Desmarcado ao abrir (o `.dc.html` abre marcado). Com o nome de uma refeição salva que já existe, cria outra; não sobrescreve nem avisa. A refeição é gravada antes da salva.
-- **S5 — Modo edição.** Título `Editar refeição`, botão `Salvar`, `Excluir refeição` (sem confirmação extra). A prévia desconta o kcal antigo da refeição editada. Campo esvaziado apaga a linha. A data e a origem (`saved_meal_id`) não mudam. A opção de reutilizável continua disponível.
-- **S6 — Outro nutriente.** Acrescenta o próximo extra do catálogo ainda não adicionado (sódio, depois açúcar). Cada extra tem ✕ de 44; remover esvazia o valor. O link some sem extras. Extra com valor na refeição editada ou na salva já aparece. Cor do açúcar: `text-muted` (o `.dc.html` só colore o sódio).
-- **S7 — Retorno.** Depois de gravar ou excluir, o sheet fecha e volta para quem abriu (Alimentação ou a aba do (+)).
-- **S8 — Teclado e rolagem.** O conteúdo rola (`Flickable`) e o rodapé fica fixo. O comportamento exato com o teclado do Android ainda precisa de teste em aparelho.
-- **S9 — Chip de refeição salva.** Toque copia nome e nutrientes (ausente fica vazio), marca o chip e grava `saved_meal_id` na refeição criada. Tocar de novo copia de novo. Vale o §6.6, não o `.dc.html` (que só marca o chip).
-- **S10 — Prévia.** Só calorias. `Calorias` vazio ou inválido: total atual sem acréscimo. Sem meta de kcal: só o total e a barra some. A barra para em cheio acima da meta.
-- **kJ.** Com `unit.energy` em kJ o campo de calorias, a prévia e o rótulo usam kJ; o valor digitado é convertido (`kJ / 4,184`) antes de gravar, sem arredondar. Ao editar, o kcal gravado aparece em kJ com até 2 casas, então gravar sem mexer pode mudar o kcal em até 0,002.
+- **[S1 — Validação.](../pendencias.md#nova-refeicao-validacao)** Nome obrigatório (sem espaços nas pontas). Horário `HH:MM` de 00:00 a 23:59 (`H:MM` também vale). Nutriente aceita vírgula ou ponto como decimal e deve ser maior ou igual a zero (negativo, letras e dois separadores são erro). Erro vira a mensagem curta sob o campo; o do nome só aparece depois de o usuário mexer no campo (a criação abre sem erro) e o botão primário fica desabilitado enquanto houver erro. Regra no domínio (`validate_meal_form`).
+- **[S2 — Refeição sem nenhum nutriente.](../pendencias.md#nova-refeicao-validacao)** Pode ser gravada só com nome e horário.
+- **[S3 — Valores iniciais.](../pendencias.md#nova-refeicao-valores-iniciais)** Nome vazio, horário atual do relógio do app, data de hoje (o sheet não conhece o dia mostrado da Alimentação, que só existe para hoje).
+- **[S4 — Salvar como reutilizável.](../pendencias.md#nova-refeicao-salvar-reutilizavel)** Desmarcado ao abrir (o `.dc.html` abre marcado). Com o nome de uma refeição salva que já existe, cria outra; não sobrescreve nem avisa. A refeição é gravada antes da salva.
+- **[S5 — Modo edição.](../pendencias.md#nova-refeicao-edicao)** Título `Editar refeição`, botão `Salvar`, `Excluir refeição` (sem confirmação extra). A prévia desconta o kcal antigo da refeição editada. Campo esvaziado apaga a linha. A data e a origem (`saved_meal_id`) não mudam. A opção de reutilizável continua disponível.
+- **[S6 — Outro nutriente.](../pendencias.md#nova-refeicao-outro-nutriente)** Acrescenta o próximo extra do catálogo ainda não adicionado (sódio, depois açúcar). Cada extra tem ✕ de 44; remover esvazia o valor. O link some sem extras. Extra com valor na refeição editada ou na salva já aparece. Cor do açúcar: `text-muted` (o `.dc.html` só colore o sódio).
+- **[S7 — Retorno.](../pendencias.md#sheet-destino-pilha)** Depois de gravar ou excluir, o sheet fecha e volta para quem abriu (Alimentação ou a aba do (+)).
+- **[S8 — Teclado e rolagem.](../pendencias.md#nova-refeicao-teclado)** O conteúdo rola (`Flickable`) e o rodapé fica fixo. O comportamento exato com o teclado do Android ainda precisa de teste em aparelho.
+- **[S9 — Chip de refeição salva.](../pendencias.md#nova-refeicao-chip-salva)** Toque copia nome e nutrientes (ausente fica vazio), marca o chip e grava `saved_meal_id` na refeição criada. Tocar de novo copia de novo. Vale o §6.6, não o `.dc.html` (que só marca o chip).
+- **[S10 — Prévia.](../pendencias.md#nova-refeicao-previa)** Só calorias. `Calorias` vazio ou inválido: total atual sem acréscimo. Sem meta de kcal: só o total e a barra some. A barra para em cheio acima da meta.
+- **[kJ.](../pendencias.md#nova-refeicao-kj)** Com `unit.energy` em kJ o campo de calorias, a prévia e o rótulo usam kJ; o valor digitado é convertido (`kJ / 4,184`) antes de gravar, sem arredondar. Ao editar, o kcal gravado aparece em kJ com até 2 casas, então gravar sem mexer pode mudar o kcal em até 0,002.
 - Se a gravação encontra o hábito de alimentação ausente (D4), o sheet fecha e abre a criação do hábito de alimentação.
 
 Divergências do `.dc.html` (visuais, por tokens e decisões de design system):

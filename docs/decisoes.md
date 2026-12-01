@@ -49,7 +49,7 @@ No máximo um hábito com `kind = 'water'` e um com `kind = 'food'` (índice ún
 - Dia sem nenhum hábito programado: estado **neutro** (visual de não programado, tracejado), % do dia "—", fora da sequência e de todos os denominadores (taxa, dias perfeitos, heatmap).
 
 ### D14. Duplicar é cópia direta (PROVISÓRIO)
-**PROVISÓRIO, tomada na integração final sem confirmação do usuário.** `Duplicar`, no sheet Ações do hábito e no Detalhe, faz a cópia direta do §6.8 do DESIGN.md (configuração + subtarefas, nome `<nome> (cópia)`, sem registros) pelo mesmo caso de uso (`habits::duplicate_habit`). Não abre o Formulário. Depois da cópia, o sheet fecha e o Detalhe fica no original, já atualizado; nenhum dos dois mostra snackbar.
+**[PROVISÓRIO](pendencias.md#duplicar-copia-direta), tomada na integração final sem confirmação do usuário.** `Duplicar`, no sheet Ações do hábito e no Detalhe, faz a cópia direta do §6.8 do DESIGN.md (configuração + subtarefas, nome `<nome> (cópia)`, sem registros) pelo mesmo caso de uso (`habits::duplicate_habit`). Não abre o Formulário. Depois da cópia, o sheet fecha e o Detalhe fica no original, já atualizado; nenhum dos dois mostra snackbar.
 
 Motivo: os `.dc.html` (HabitDetail, HabitMenu) abrem o Formulário, mas o DESIGN.md vem antes deles na precedência do [`CLAUDE.md`](../CLAUDE.md), e os dois pontos de entrada faziam coisas diferentes. Revisão: [pendencias.md](pendencias.md#duplicar-copia-direta).
 

@@ -18,7 +18,7 @@ Legenda de origem usada nas tabelas:
 3. Data de referência fixa: **segunda-feira, 2026-11-30, 16:40**. Entra pelo relógio injetado ([estrutura](../arquitetura/estrutura-do-projeto.md)). Todas as datas abaixo são absolutas.
 4. Os IDs são fixos e explícitos, para os testes poderem referenciar os hábitos.
 5. Dados do dia de hoje são literais do §7. O histórico é sintético, gerado por regras determinísticas (gerador com semente fixa) que reproduzem a sequência atual e o recorde do §7.
-6. **PROVISÓRIO (onda 1):** modo relativo implementado em `seed(conn, today)`. `today` pode ser a data de referência ou diferir dela por um múltiplo de 7 dias; todas as datas se deslocam juntas e os dias da semana se mantêm (Upper Body continua na segunda-feira). Outro `today` falha com `StorageError::SeedDateNotAligned`. Com `today` = referência, é o seed literal descrito aqui.
+6. **[PROVISÓRIO](../pendencias.md#seed-modo-relativo):** modo relativo implementado em `seed(conn, today)`. `today` pode ser a data de referência ou diferir dela por um múltiplo de 7 dias; todas as datas se deslocam juntas e os dias da semana se mantêm (Upper Body continua na segunda-feira). Outro `today` falha com `StorageError::SeedDateNotAligned`. Com `today` = referência, é o seed literal descrito aqui.
 
 ## 1. Hábitos
 
@@ -249,7 +249,7 @@ Nomes das telas de Alimentação e de Nova refeição. Valores de nutrientes mar
 
 ### Templates embutidos (`template.builtin` = 1)
 
-As telas de Hábitos e de Estado vazio mostram conjuntos diferentes de nomes. O seed carrega a união, depois que o formato do `payload` for definido (pendência 8 em [banco](banco.md)). **PROVISÓRIO (onda 1):** o formato segue indefinido, então o seed não carrega templates e a tabela `template` fica vazia (contagem 0):
+As telas de Hábitos e de Estado vazio mostram conjuntos diferentes de nomes. O seed carrega a união, depois que o formato do `payload` for definido (pendência 8 em [banco](banco.md)). **[PROVISÓRIO](../pendencias.md#templates-builtin-conteudo):** o formato segue indefinido, então o seed não carrega templates e a tabela `template` fica vazia (contagem 0):
 
 | Nome | Descrição | Tela |
 |---|---|---|

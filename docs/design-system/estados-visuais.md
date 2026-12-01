@@ -32,7 +32,7 @@ Detalhes da referência (`Components.dc.html`, função `mark`):
 
 Implementação: `StatusMarker` (`ui/components/habits.slint`) desenha os cinco estados em qualquer tamanho (legenda 26, semana 24, mês 38); o `DayCell` o usa com o número do dia.
 
-**Célula com número (Mês), PROVISÓRIO (onda 1):** o número substitui o ícone (check, ×) e a forma do círculo continua. Para o número seguir legível sobre a metade cheia do parcial, essa metade usa `partial-half` (`partial` a 50%) em vez de `partial` cheio, e o número usa `text` (`on-accent` no concluído, `text-muted` no não programado). Sem número (legenda, visão Semana) a metade é `partial` cheio, como no design. O número em `text` no não cumprido também evita o contraste baixo de `missed` sobre `missed-soft` ([acessibilidade.md](acessibilidade.md)).
+**Célula com número (Mês), [PROVISÓRIO](../pendencias.md#partial-half):** o número substitui o ícone (check, ×) e a forma do círculo continua. Para o número seguir legível sobre a metade cheia do parcial, essa metade usa `partial-half` (`partial` a 50%) em vez de `partial` cheio, e o número usa `text` (`on-accent` no concluído, `text-muted` no não programado). Sem número (legenda, visão Semana) a metade é `partial` cheio, como no design. O número em `text` no não cumprido também evita o contraste baixo de `missed` sobre `missed-soft` ([acessibilidade.md](acessibilidade.md)).
 
 ### Estado do hábito por dia (decisão D2)
 

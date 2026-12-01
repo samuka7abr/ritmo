@@ -75,7 +75,7 @@ Não são de nenhuma tela. Mudança só pelas regras da próxima seção.
 7. **Método de porta novo**: acrescente ao trait da área em `ritmo-app/src/ports/<área>.rs`, a implementação em memória (`memory/<área>.rs`) e a do SQLite (`ritmo-storage/src/repo/<área>.rs`), de forma aditiva e no mesmo commit. Trait da área de outro grupo: só o método novo, sem tocar nos existentes.
 8. **Migration nova** = número livre que não colida com as faixas acima nem com as aplicadas, nunca editar migration aplicada ([banco.md](../dados/banco.md)).
 9. **Nada de valor visual solto** fora de `ui/theme.slint` (cor, fonte, espaço, raio). Estado = forma + cor, alvo de toque mínimo 44×44 ([acessibilidade.md](../design-system/acessibilidade.md)).
-10. **Marque o que decidiu sem doc** com `PROVISÓRIO` no código e na spec da tela, registre a entrada em [pendencias.md](../pendencias.md) e leve ao usuário. Item "Em aberto" não se decide sozinho ([fluxo-de-trabalho.md](fluxo-de-trabalho.md)).
+10. **Marque o que decidiu sem doc** com `PROVISÓRIO` no código e na spec da tela (na spec, como link `[PROVISÓRIO](../pendencias.md#<slug>)` para a entrada), registre a entrada em [pendencias.md](../pendencias.md) e leve ao usuário. Item "Em aberto" não se decide sozinho ([fluxo-de-trabalho.md](fluxo-de-trabalho.md)).
 
 ## Como acrescentar uma tela nova
 

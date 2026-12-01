@@ -123,26 +123,26 @@ Voltar de uma tela empilhada devolve o usuário à tela de onde ele veio (aba ou
 
 ## Decisões provisórias de navegação
 
-**PROVISÓRIO:** a navegação (`ui/nav.slint`, `ui/app.slint`, `crates/ritmo-ui/src/nav.rs`) precisou escolher um comportamento conservador para cada ponto em aberto acima, sem decisão do usuário. Todas as telas da tabela "Telas empilhadas e abas" estão ligadas a ela. Cada item continua "Em aberto" e deve ser confirmado; mudar a escolha é editar o `Navigator` (e seus testes) e esta lista.
+**[PROVISÓRIO](../pendencias.md#area-navegacao):** a navegação (`ui/nav.slint`, `ui/app.slint`, `crates/ritmo-ui/src/nav.rs`) precisou escolher um comportamento conservador para cada ponto em aberto acima, sem decisão do usuário. Todas as telas da tabela "Telas empilhadas e abas" estão ligadas a ela. Cada item continua "Em aberto" e deve ser confirmado; mudar a escolha é editar o `Navigator` (e seus testes) e esta lista.
 
 | Ponto em aberto | Escolha implementada |
 |---|---|
-| Voltar na raiz do Dashboard | O `Navigator` devolve `BackOutcome::Exit` ("sair"): `Nav.back()` devolve `false` e a tecla é rejeitada. O backend Android do Slint encerra a Activity quando nenhum handler aceita o `Key.Back`; no desktop não acontece nada |
-| Aba em que o app abre | A da setting `home.screen` (Tela inicial): `dashboard`, `calendar`, `habits` ou `analytics`; valor desconhecido abre o Dashboard (`settings::HomeScreen`, lido em `Ui::new`). Voltar na raiz dela segue a linha abaixo |
-| Voltar na raiz de outra aba | Vai ao Dashboard |
-| Toque no scrim | Fecha o sheet (`Nav.close-sheet`) e cancela o diálogo (`Nav.close-dialog`) |
-| Sheet que leva a outra tela | O sheet fecha, a tela entra na pilha **sobre a aba de origem**, e voltar cai nessa aba (regra de pilha, não os destinos fixos do `.dc.html`) |
-| Registro rápido › Refeição | Substitui o sheet Novo hábito pelo sheet Nova refeição. Ao Adicionar, o sheet só fecha e o usuário fica onde estava. A regra D4 (sem hábito de Alimentação abre o Formulário) é da tela, não do `Navigator` |
-| Registro rápido › Água | Fecha o sheet e abre Hidratação sobre a aba de origem |
-| `Usar template` no sheet Novo hábito | Fecha o sheet e vai à aba Hábitos (limpa a pilha) |
-| Dia completo fora do Dashboard | `show-day-complete` empilha em qualquer origem; quem decide o gatilho e "uma vez por dia" é o Rust (S1). Voltar volta à tela de baixo. `Voltar ao início` e ✕ vão ao Dashboard (limpam a pilha); `Ver resumo do dia` abre o Calendário em foco no dia de hoje (visão Dia) |
-| Duplicar (Detalhe, sheet de ações) | Cópia direta do §6.8 nos dois, sem Formulário: o sheet fecha e o Detalhe fica onde está ([D14](../decisoes.md#d14-duplicar-é-cópia-direta-provisório)) |
-| Card de template, `Novo template`, `Usar` | Abre o Formulário em modo template (`open-form-template(id)`, 0 = novo template), como no `.dc.html` |
-| `Editar metas` na Alimentação | Abre o Formulário em edição do hábito de Alimentação |
-| Excluir, Arquivar, Pausar, Salvar como template, Salvar o Formulário | Vão à aba Hábitos e limpam a pilha (destinos do `.dc.html`), mesmo quando a origem é o Dashboard ou Analytics |
-| Fechar o Formulário com alterações | Descarta direto (sem confirmação) |
-| Trocar de aba | Limpa pilha, sheet, diálogo e o foco do Calendário. Não preserva rolagem nem filtros |
-| `Ver histórico` no sheet de ações aberto sobre o Detalhe do mesmo hábito | Não empilha um Detalhe igual (a tela de baixo já é ele) |
-| Linha de hábito no Dashboard | Abre a tela pelo tipo do hábito (`kind`): treino abre Treino, alimentação abre Alimentação, hidratação abre Hidratação, o resto abre o Detalhe. No Analytics a linha sempre abre o Detalhe |
+| [Voltar na raiz do Dashboard](../pendencias.md#voltar-raiz-dashboard) | O `Navigator` devolve `BackOutcome::Exit` ("sair"): `Nav.back()` devolve `false` e a tecla é rejeitada. O backend Android do Slint encerra a Activity quando nenhum handler aceita o `Key.Back`; no desktop não acontece nada |
+| [Aba em que o app abre](../pendencias.md#voltar-raiz-tela-inicial) | A da setting `home.screen` (Tela inicial): `dashboard`, `calendar`, `habits` ou `analytics`; valor desconhecido abre o Dashboard (`settings::HomeScreen`, lido em `Ui::new`). Voltar na raiz dela segue a linha abaixo |
+| [Voltar na raiz de outra aba](../pendencias.md#voltar-raiz-tela-inicial) | Vai ao Dashboard |
+| [Toque no scrim](../pendencias.md#scrim-fecha) | Fecha o sheet (`Nav.close-sheet`) e cancela o diálogo (`Nav.close-dialog`) |
+| [Sheet que leva a outra tela](../pendencias.md#sheet-destino-pilha) | O sheet fecha, a tela entra na pilha **sobre a aba de origem**, e voltar cai nessa aba (regra de pilha, não os destinos fixos do `.dc.html`) |
+| [Registro rápido › Refeição](../pendencias.md#registro-rapido-cartao-existente) | Substitui o sheet Novo hábito pelo sheet Nova refeição. Ao Adicionar, o sheet só fecha e o usuário fica onde estava. A regra D4 (sem hábito de Alimentação abre o Formulário) é da tela, não do `Navigator` |
+| [Registro rápido › Água](../pendencias.md#registro-rapido-cartao-existente) | Fecha o sheet e abre Hidratação sobre a aba de origem |
+| [`Usar template` no sheet Novo hábito](../pendencias.md#sheet-usar-template) | Fecha o sheet e vai à aba Hábitos (limpa a pilha) |
+| [Dia completo fora do Dashboard](../pendencias.md#dia-completo-fora-dashboard) | `show-day-complete` empilha em qualquer origem; quem decide o gatilho e "uma vez por dia" é o Rust (S1). Voltar volta à tela de baixo. `Voltar ao início` e ✕ vão ao Dashboard (limpam a pilha); `Ver resumo do dia` abre o Calendário em foco no dia de hoje (visão Dia) |
+| [Duplicar (Detalhe, sheet de ações)](../pendencias.md#duplicar-copia-direta) | Cópia direta do §6.8 nos dois, sem Formulário: o sheet fecha e o Detalhe fica onde está ([D14](../decisoes.md#d14-duplicar-é-cópia-direta-provisório)) |
+| [Card de template, `Novo template`, `Usar`](../pendencias.md#template-usar-formulario) | Abre o Formulário em modo template (`open-form-template(id)`, 0 = novo template), como no `.dc.html` |
+| [`Editar metas` na Alimentação](../pendencias.md#alimentacao-editar-metas) | Abre o Formulário em edição do hábito de Alimentação |
+| [Excluir, Arquivar, Pausar, Salvar como template, Salvar o Formulário](../pendencias.md#exclusao-destino) | Vão à aba Hábitos e limpam a pilha (destinos do `.dc.html`), mesmo quando a origem é o Dashboard ou Analytics |
+| [Fechar o Formulário com alterações](../pendencias.md#form-descartar-sem-confirmar) | Descarta direto (sem confirmação) |
+| [Trocar de aba](../pendencias.md#trocar-aba-limpa-estado) | Limpa pilha, sheet, diálogo e o foco do Calendário. Não preserva rolagem nem filtros |
+| [`Ver histórico` no sheet de ações aberto sobre o Detalhe do mesmo hábito](../pendencias.md#navegacao-detalhes) | Não empilha um Detalhe igual (a tela de baixo já é ele) |
+| [Linha de hábito no Dashboard](../pendencias.md#navegacao-detalhes) | Abre a tela pelo tipo do hábito (`kind`): treino abre Treino, alimentação abre Alimentação, hidratação abre Hidratação, o resto abre o Detalhe. No Analytics a linha sempre abre o Detalhe |
 
 Tecla voltar: o `app.slint` trata `Escape` (desktop) e `Key.Back` (botão voltar do Android) chamando `Nav.back()`. Pelo código do backend `backend-android-activity-06` do Slint 1.19.1 (`javahelper.rs`), o botão voltar chega como `Key.Back` (`KeyPressed` e `KeyReleased`) e, se nenhum dos dois for aceito, o backend chama `Activity.finish()`: é isso que implementa o "sair" provisório. Confirmado só na leitura do código e no teste headless (`crates/ritmo-ui/tests/navigation.rs`); falta conferir em aparelho ([../arquitetura/android.md](../arquitetura/android.md)).

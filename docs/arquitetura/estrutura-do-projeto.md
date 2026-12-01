@@ -86,9 +86,9 @@ Contrato para quem implementa as portas de dados (SQLite):
 - Restrições do banco (índices únicos de água e alimentação, `CHECK`s) viram `AppError::Conflict` ou `AppError::Storage`. A Aplicação valida antes (D4, ciclos, metas), então esses erros indicam bug ou concorrência.
 - `delete_*` devolvem `false` quando a linha não existia; `update_*` devolvem `AppError::NotFound`.
 
-Decisões PROVISÓRIAS da Aplicação (onda 1), válidas até o usuário decidir:
+Decisões [PROVISÓRIAS](../pendencias.md#aplicacao-decisoes-onda-1) da Aplicação (onda 1), válidas até o usuário decidir:
 
-- Sequência atual e recorde: varredura dos dias do início do hábito mais antigo até hoje, calculando cada dia com o domínio (sem tabela de agregados, [banco](../dados/banco.md), pendência 2).
+- Sequência atual e recorde: varredura dos dias do início do hábito mais antigo até hoje, calculando cada dia com o domínio (sem tabela de agregados, [banco](../dados/banco.md), pendência 2; [PROVISÓRIO](../pendencias.md#varredura-sem-agregados)).
 - Mudar o tipo de um hábito de água ou alimentação, ou torná-lo um deles, é rejeitado (os registros pertencem ao hábito). Editar `start_date` não mexe nos períodos de status.
 - Em alimentação, `goal_min` e `goal_ideal` do formulário são zerados (decisão D5). Hábito de água exige `goal_ideal`.
 - O bloqueio por dependência não é imposto nos casos de uso de registro: a UI desabilita o check (`TodayHabit::blocked_by`).
