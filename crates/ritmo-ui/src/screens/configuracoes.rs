@@ -413,7 +413,7 @@ fn with_picker(
     let spawned = std::thread::Builder::new()
         .name("ritmo-seletor".to_string())
         .spawn(move || {
-            let answer = pick(picker.as_ref());
+            let answer = run_picker(move || pick(picker.as_ref()));
             let delivered = slint::invoke_from_event_loop(move || deliver(answer));
             if let Err(error) = delivered {
                 eprintln!("ritmo: seletor de arquivos: a resposta não voltou à UI: {error}");
@@ -424,6 +424,22 @@ fn with_picker(
             "não abriu o seletor de arquivos: {error}"
         ))));
     }
+}
+
+/// Já há um seletor aberto em outra thread? Exportar e Importar voltam antes de preparar o
+/// temporário, senão ele ficaria órfão no cache.
+fn picker_busy() -> bool {
+    PICKER_PENDING.with_borrow(Option::is_some)
+}
+
+/// Roda o seletor; pânico vira erro, para a resposta sempre voltar à UI e `PICKER_PENDING` nunca
+/// ficar preso.
+fn run_picker(pick: impl FnOnce() -> AppResult<bool>) -> AppResult<bool> {
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(pick)).unwrap_or_else(|_| {
+        Err(AppError::Platform(
+            "o seletor de arquivos falhou".to_string(),
+        ))
+    })
 }
 
 /// A resposta do seletor, já na thread da UI.
@@ -447,6 +463,9 @@ impl BackupPicker for PlatformPicker<'_> {
 }
 
 fn export_backup(ctx: &UiCtx) {
+    if picker_busy() {
+        return;
+    }
     clear_message(ctx);
     let pending = match backup::start_export(&ctx.app) {
         Ok(pending) => pending,
@@ -491,6 +510,11 @@ fn cancel_import(ctx: &UiCtx) {
 }
 
 fn confirm_import(ctx: &UiCtx) {
+    if picker_busy() {
+        with_flows(|flows| flows.import = flows.import.reset());
+        sync_dialog(ctx);
+        return;
+    }
     let confirmed = with_flows(|flows| {
         flows.import = flows.import.confirm();
         flows.import.is_confirmed()
@@ -622,6 +646,18 @@ mod tests {
     use ritmo_domain::reminders::NotificationSettings;
 
     use super::*;
+
+    #[test]
+    fn a_panicking_picker_becomes_an_error() {
+        assert_eq!(run_picker(|| Ok(true)), Ok(true));
+        assert_eq!(
+            run_picker(|| panic!("seletor de teste quebrou")),
+            Err(AppError::Platform(
+                "o seletor de arquivos falhou".to_string()
+            ))
+        );
+        assert!(!picker_busy(), "sem seletor aberto nesta thread");
+    }
 
     fn defaults() -> ConfigView {
         ConfigView::new(&AppSettings::default(), None, false)
