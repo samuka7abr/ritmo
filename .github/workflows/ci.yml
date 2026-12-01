@@ -1,0 +1,50 @@
+# Lint e testes do workspace Rust (desktop Linux).
+# A versão do Rust vem de rust-toolchain.toml.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  # .cargo/config.toml aponta PKG_CONFIG_PATH para o stub de fontconfig do desktop Fedora
+  # (tools/pkgconfig). Aqui o libfontconfig-dev está instalado: usar o pkg-config do sistema.
+  # O [env] do cargo não sobrescreve variável já definida.
+  PKG_CONFIG_PATH: /usr/lib/x86_64-linux-gnu/pkgconfig
+
+jobs:
+  rust:
+    name: fmt, clippy e testes
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Dependências de sistema do Slint
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            pkg-config libfontconfig-dev libfreetype-dev \
+            libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev \
+            libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl-dev libegl-dev
+
+      - name: Toolchain (rust-toolchain.toml)
+        run: rustup show active-toolchain || rustup toolchain install
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: cargo fmt
+        run: cargo fmt --all --check
+
+      - name: cargo clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: cargo test
+        run: cargo test --workspace
