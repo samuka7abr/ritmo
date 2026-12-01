@@ -94,7 +94,7 @@ Exemplos:
 - Hábitos com sheet de ações aberto: voltar fecha o sheet e fica em Hábitos.
 - Alimentação com sheet Nova refeição: voltar fecha o sheet e fica em Alimentação.
 
-Implementação em Rust/Slint: [DESIGN.md §8](../ritmo-design-handoff/DESIGN.md) ("Voltar") e [../arquitetura/android.md](../arquitetura/android.md). A pilha vive no `Navigator` (`crates/ritmo-ui/src/nav.rs`, com testes dos exemplos acima) e é espelhada no global `Nav` de `ui/nav.slint`. As escolhas do esqueleto para os pontos em aberto estão em [Decisões provisórias do esqueleto](#decisões-provisórias-do-esqueleto-onda-15).
+Implementação em Rust/Slint: [DESIGN.md §8](../ritmo-design-handoff/DESIGN.md) ("Voltar") e [../arquitetura/android.md](../arquitetura/android.md). A pilha vive no `Navigator` (`crates/ritmo-ui/src/nav.rs`, com testes dos exemplos acima) e é espelhada no global `Nav` de `ui/nav.slint`. As escolhas para os pontos em aberto estão em [Decisões provisórias de navegação](#decisões-provisórias-de-navegação).
 
 Voltar de uma tela empilhada devolve o usuário à tela de onde ele veio (aba ou outra empilhada). O `.dc.html` usa destinos fixos em vários voltares (por exemplo, Configurações, Treino e Hidratação voltam sempre ao Dashboard). Isso é simplificação do protótipo: siga a pilha.
 
@@ -109,7 +109,7 @@ Voltar de uma tela empilhada devolve o usuário à tela de onde ele veio (aba ou
 
 ## Divergências / Em aberto
 
-- Voltar com o gesto na raiz de uma aba (Dashboard, por exemplo): sair do app, ir para o Dashboard, outra regra? Não definido. Setting "Tela inicial" ([configuracoes.md](configuracoes.md)) existe e também não tem opções desenhadas.
+- Voltar com o gesto na raiz de uma aba (Dashboard, por exemplo): sair do app, ir para o Dashboard, outra regra? Não definido. A setting "Tela inicial" ([configuracoes.md](configuracoes.md)) escolhe a aba em que o app abre; com ela em outra aba, voltar na raiz dessa aba ainda vai ao Dashboard antes de sair.
 - Toque no scrim de sheet ou diálogo fecha? Não definido. O `.dc.html` não tem handler no scrim.
 - Sheet que leva a outra tela (Novo hábito, Refeição ou Água): o sheet fecha e, ao voltar, o usuário cai onde? O `.dc.html` volta para Alimentação (Nova refeição) e Dashboard (Hidratação). Pela regra de pilha seria a aba de origem do (+). Confirmar.
 - Nova refeição aberta a partir do sheet (+): depois de Adicionar, o usuário fica na aba de origem ou vai para Alimentação? Não definido.
@@ -121,13 +121,14 @@ Voltar de uma tela empilhada devolve o usuário à tela de onde ele veio (aba ou
 - Dia completo: o fundo usa o token `accent-soft` (decisão D12). Os cartões usam um tom esverdeado próprio no `.dc.html` que não é token. Qual token usar neles não está definido. Ver [../design-system/tokens.md](../design-system/tokens.md).
 - Trocar de aba preserva rolagem e filtros da aba que saiu? O design não diz.
 
-## Decisões provisórias do esqueleto (onda 1.5)
+## Decisões provisórias de navegação
 
-**PROVISÓRIO:** o esqueleto de navegação (`ui/nav.slint`, `ui/app.slint`, `crates/ritmo-ui/src/nav.rs`) precisou escolher um comportamento conservador para cada ponto em aberto acima, sem decisão do usuário. Cada item continua "Em aberto" e deve ser confirmado; mudar a escolha é editar o `Navigator` (e seus testes) e esta lista.
+**PROVISÓRIO:** a navegação (`ui/nav.slint`, `ui/app.slint`, `crates/ritmo-ui/src/nav.rs`) precisou escolher um comportamento conservador para cada ponto em aberto acima, sem decisão do usuário. Todas as telas da tabela "Telas empilhadas e abas" estão ligadas a ela. Cada item continua "Em aberto" e deve ser confirmado; mudar a escolha é editar o `Navigator` (e seus testes) e esta lista.
 
-| Ponto em aberto | Escolha do esqueleto |
+| Ponto em aberto | Escolha implementada |
 |---|---|
-| Voltar na raiz do Dashboard | O `Navigator` devolve `BackOutcome::Exit` ("sair"): `Nav.back()` devolve `false` e a tecla é rejeitada. O backend Android do Slint encerra a Activity quando nenhum handler aceita o `Key.Back`; no desktop não acontece nada. Setting "Tela inicial" não é lida |
+| Voltar na raiz do Dashboard | O `Navigator` devolve `BackOutcome::Exit` ("sair"): `Nav.back()` devolve `false` e a tecla é rejeitada. O backend Android do Slint encerra a Activity quando nenhum handler aceita o `Key.Back`; no desktop não acontece nada |
+| Aba em que o app abre | A da setting `home.screen` (Tela inicial): `dashboard`, `calendar`, `habits` ou `analytics`; valor desconhecido abre o Dashboard (`settings::HomeScreen`, lido em `Ui::new`). Voltar na raiz dela segue a linha abaixo |
 | Voltar na raiz de outra aba | Vai ao Dashboard |
 | Toque no scrim | Fecha o sheet (`Nav.close-sheet`) e cancela o diálogo (`Nav.close-dialog`) |
 | Sheet que leva a outra tela | O sheet fecha, a tela entra na pilha **sobre a aba de origem**, e voltar cai nessa aba (regra de pilha, não os destinos fixos do `.dc.html`) |

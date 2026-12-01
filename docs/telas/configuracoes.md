@@ -122,6 +122,6 @@ Escolhas provisórias implementadas (valem até o usuário decidir; ao decidir, 
 
 Ainda em aberto:
 
-- **Efeito do primeiro dia da semana e da tela inicial.** Nada lê `week.first_day` nem `home.screen` ainda: o Calendário e os heatmaps (que no §5.1 têm linhas de dom a sáb) seguem começando no domingo e o app abre no Dashboard.
+- **Efeito do primeiro dia da semana e da tela inicial.** `week.first_day` define a primeira coluna do Calendário (Mês e Semana, [calendario.md](calendario.md)) e a semana do Analytics; os heatmaps do Dashboard e do Analytics seguem de domingo a sábado (§5.1). `home.screen` define a aba em que o app abre (`settings::HomeScreen`, [navegacao.md](navegacao.md)); valor desconhecido abre o Dashboard. Voltar na raiz dessa aba ainda vai ao Dashboard antes de sair (em aberto em navegacao.md).
 - **Peso.** A unidade `kg` / `lb` não tem uso no design: não existe campo de peso no app. A carga dos exercícios é texto livre (`60 kg`). A setting fica na tela (como no `.dc.html`) ou sai?
 - **Tema `Sistema` no `.dc.html`.** O cartão não tem destino próprio (link `#`) e os outros dois apontam para a versão Light e Dark da própria tela. Isso é do protótipo, não do app.
