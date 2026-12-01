@@ -65,4 +65,6 @@ Consequências:
 
 O handoff não define orçamentos de desempenho. A decidir antes da etapa de Analytics (§9, item 9): tempo de abertura, latência do toque até a UI atualizada, tempo de abertura de Analytics em um ano de histórico.
 
+**Primeira medição (tela Analytics, seed, build de debug, máquina carregada).** `load_analytics` sobre o seed (182 dias de histórico, 15 hábitos), pelo teste `measure_the_screen_with_the_seed` (`cargo test -p ritmo-storage --test aggregates measure -- --nocapture`): o primeiro acesso, que calcula e grava o cache (`Semana`), levou cerca de 42 ms; os acessos seguintes, lendo o cache, de 6 a 44 ms conforme o período (`Mês` 11 ms, `Ano` 21 ms, `Período` 44 ms, tudo com ruído de carga). Debug é bem mais lento que release e o seed é pequeno: serve só para pegar regressão grosseira (o teste falha acima de 5 s). O cálculo roda na thread de UI; falta medir em release e com vários anos de histórico antes de decidir mover para outra thread.
+
 O seed padrão ([seed](../dados/seed.md)) tem cerca de 15 semanas de histórico e é pequeno demais para validar desempenho. Medir com uma base sintética de vários anos, gerada pelas mesmas regras. O perfil e o tamanho dessa base são pendentes e pertencem a `docs/qualidade/`.

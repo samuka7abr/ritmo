@@ -65,8 +65,11 @@ impl DayAggregate {
 
 pub trait AggregateRepo {
     /// Resumos do cache no intervalo, por data. Só os dias já calculados.
-    fn day_aggregates_between(&self, from: NaiveDate, to: NaiveDate)
-    -> AppResult<Vec<DayAggregate>>;
+    fn day_aggregates_between(
+        &self,
+        from: NaiveDate,
+        to: NaiveDate,
+    ) -> AppResult<Vec<DayAggregate>>;
 
     /// Resultado de cada hábito programado em cada dia do cache no intervalo,
     /// por data e hábito.

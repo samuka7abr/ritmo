@@ -161,10 +161,7 @@ pub fn resolve_period(kind: PeriodKind, today: NaiveDate, first: Weekday) -> Per
             let start = minus_days(today, CUSTOM_PERIOD_DAYS - 1);
             (
                 DateRange::new(start, today),
-                DateRange::new(
-                    minus_days(start, CUSTOM_PERIOD_DAYS),
-                    minus_days(start, 1),
-                ),
+                DateRange::new(minus_days(start, CUSTOM_PERIOD_DAYS), minus_days(start, 1)),
             )
         }
     };
@@ -634,11 +631,7 @@ pub fn quantity_stats(
     QuantityStats {
         average,
         recorded_days: u32::try_from(recorded.len()).unwrap_or(u32::MAX),
-        recent: days
-            .iter()
-            .skip(skip)
-            .map(|fact| fact.progress)
-            .collect(),
+        recent: days.iter().skip(skip).map(|fact| fact.progress).collect(),
     }
 }
 
@@ -839,7 +832,12 @@ mod tests {
         }
     }
 
-    fn fact(habit: i64, date: NaiveDate, state: HabitDayState, progress: Option<f64>) -> HabitDayFact {
+    fn fact(
+        habit: i64,
+        date: NaiveDate,
+        state: HabitDayState,
+        progress: Option<f64>,
+    ) -> HabitDayFact {
         HabitDayFact {
             habit_id: HabitId(habit),
             date,
@@ -859,18 +857,33 @@ mod tests {
         assert_eq!(week_start(TODAY, Weekday::Sun), date(2026, 11, 29));
         assert_eq!(week_start(TODAY, Weekday::Mon), date(2026, 11, 30));
         assert_eq!(week_start(TODAY, Weekday::Sat), date(2026, 11, 28));
-        assert_eq!(week_start(date(2026, 12, 5), Weekday::Mon), date(2026, 11, 30));
+        assert_eq!(
+            week_start(date(2026, 12, 5), Weekday::Mon),
+            date(2026, 11, 30)
+        );
     }
 
     #[test]
     fn week_period_is_the_current_week_and_the_one_before() {
         let sunday_first = resolve_period(PeriodKind::Week, TODAY, Weekday::Sun);
-        assert_eq!(sunday_first.current, range(date(2026, 11, 29), date(2026, 12, 5)));
-        assert_eq!(sunday_first.previous, range(date(2026, 11, 22), date(2026, 11, 28)));
+        assert_eq!(
+            sunday_first.current,
+            range(date(2026, 11, 29), date(2026, 12, 5))
+        );
+        assert_eq!(
+            sunday_first.previous,
+            range(date(2026, 11, 22), date(2026, 11, 28))
+        );
 
         let monday_first = resolve_period(PeriodKind::Week, TODAY, Weekday::Mon);
-        assert_eq!(monday_first.current, range(date(2026, 11, 30), date(2026, 12, 6)));
-        assert_eq!(monday_first.previous, range(date(2026, 11, 23), date(2026, 11, 29)));
+        assert_eq!(
+            monday_first.current,
+            range(date(2026, 11, 30), date(2026, 12, 6))
+        );
+        assert_eq!(
+            monday_first.previous,
+            range(date(2026, 11, 23), date(2026, 11, 29))
+        );
     }
 
     #[test]
@@ -983,7 +996,10 @@ mod tests {
         };
         // 84,6% e 79,4% aparecem como 85% e 79%: a variação é +6, não os 5,2 crus.
         assert_eq!(rate_variation(&current, &previous), Some(Variation::Up(6)));
-        assert_eq!(rate_variation(&previous, &current), Some(Variation::Down(6)));
+        assert_eq!(
+            rate_variation(&previous, &current),
+            Some(Variation::Down(6))
+        );
         assert_eq!(rate_variation(&current, &current), Some(Variation::Same));
     }
 
@@ -1053,7 +1069,10 @@ mod tests {
         ];
         let best = best_run(&days, range(date(2026, 1, 1), date(2026, 12, 31)));
         assert_eq!(best.map(|b| b.length), Some(2));
-        assert_eq!(best_run(&[], range(date(2026, 1, 1), date(2026, 12, 31))), None);
+        assert_eq!(
+            best_run(&[], range(date(2026, 1, 1), date(2026, 12, 31))),
+            None
+        );
     }
 
     #[test]
@@ -1299,7 +1318,10 @@ mod tests {
         let window = range(date(2026, 11, 1), date(2026, 11, 10));
         assert_eq!(informed_mean(&[], Some(window)).average, None);
         let none = informed_mean(&[(date(2026, 11, 1), 5.0)], None);
-        assert_eq!((none.average, none.days_informed, none.days_in_window), (None, 0, 0));
+        assert_eq!(
+            (none.average, none.days_informed, none.days_in_window),
+            (None, 0, 0)
+        );
     }
 
     #[test]

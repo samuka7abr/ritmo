@@ -45,10 +45,8 @@ struct TempDb(PathBuf);
 
 impl TempDb {
     fn new(name: &str) -> Self {
-        let path = std::env::temp_dir().join(format!(
-            "ritmo-aggregates-{}-{name}.db",
-            std::process::id()
-        ));
+        let path =
+            std::env::temp_dir().join(format!("ritmo-aggregates-{}-{name}.db", std::process::id()));
         let db = TempDb(path);
         db.remove();
         db
@@ -215,11 +213,7 @@ const TRIGGER_CASES: &[(&str, &str, &[&str])] = &[
         "UPDATE habit SET weekdays_mask = 62 WHERE id = 1",
         NONE,
     ),
-    (
-        "habit delete",
-        "DELETE FROM habit WHERE id = 15",
-        NONE,
-    ),
+    ("habit delete", "DELETE FROM habit WHERE id = 15", NONE),
     (
         "habit_status_period insert",
         "INSERT INTO habit_status_period (habit_id, status, from_date, to_date) \
@@ -246,11 +240,7 @@ const TRIGGER_CASES: &[(&str, &str, &[&str])] = &[
         "UPDATE subtask SET name = 'Outro nome' WHERE id = 1",
         NONE,
     ),
-    (
-        "subtask delete",
-        "DELETE FROM subtask WHERE id = 18",
-        NONE,
-    ),
+    ("subtask delete", "DELETE FROM subtask WHERE id = 18", NONE),
     (
         "nutrition_goal insert",
         "INSERT INTO nutrition_goal (nutrient, daily_target) VALUES ('sodium', 2000)",
@@ -289,7 +279,11 @@ fn triggers_only_delete_what_a_write_made_stale() {
         let conn = conn_with_cache();
         conn.execute_batch(sql)
             .unwrap_or_else(|err| panic!("{name}: a escrita falhou ({err}): {sql}"));
-        assert_eq!(dates(&conn, "day_aggregate"), *kept, "{name}: day_aggregate");
+        assert_eq!(
+            dates(&conn, "day_aggregate"),
+            *kept,
+            "{name}: day_aggregate"
+        );
         assert_eq!(
             dates(&conn, "habit_day_aggregate"),
             *kept,
@@ -301,7 +295,8 @@ fn triggers_only_delete_what_a_write_made_stale() {
 #[test]
 fn deleting_a_habit_cascades_to_its_aggregate_rows() {
     let conn = conn_with_cache();
-    conn.execute_batch("DELETE FROM habit WHERE id = 1").expect("exclui");
+    conn.execute_batch("DELETE FROM habit WHERE id = 1")
+        .expect("exclui");
     assert_eq!(count(&conn, "SELECT COUNT(*) FROM habit_day_aggregate"), 0);
 }
 
@@ -395,11 +390,12 @@ fn clear_aggregates_empties_the_cache_and_the_next_read_rebuilds_it() {
     assert!(!cached_dates(&app).is_empty());
     clear_aggregates(&app).expect("limpa");
     assert!(cached_dates(&app).is_empty());
-    assert!(app
-        .store()
-        .habit_day_aggregates_between(date(2020, 1, 1), date(2030, 1, 1))
-        .expect("lê")
-        .is_empty());
+    assert!(
+        app.store()
+            .habit_day_aggregates_between(date(2020, 1, 1), date(2030, 1, 1))
+            .expect("lê")
+            .is_empty()
+    );
     ensure_aggregates(&app, date(2026, 8, 16), date(2026, 11, 29)).expect("refaz");
     assert!(cached_dates(&app).contains(&"2026-11-29".to_string()));
 }

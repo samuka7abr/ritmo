@@ -43,18 +43,34 @@ fn the_period_selector_recalculates_the_screen_and_the_empty_state_shows_dashes(
     assert!(!state.get_empty());
     assert_eq!(
         kpi_labels(&state),
-        ["Taxa de conclusão", "Dias perfeitos", "Streak atual", "Hábitos ativos"]
+        [
+            "Taxa de conclusão",
+            "Dias perfeitos",
+            "Streak atual",
+            "Hábitos ativos"
+        ]
     );
     assert_eq!(state.get_heat_first().row_count(), 182);
     assert_eq!(state.get_heat_second().row_count(), 182);
     assert_eq!(state.get_heat_title().as_str(), "2026");
     assert_eq!(state.get_weekdays().row_count(), 7);
-    assert_eq!(state.get_rates().row_count(), 3, "meditação, água e alimentação");
+    assert_eq!(
+        state.get_rates().row_count(),
+        3,
+        "meditação, água e alimentação"
+    );
     assert!(state.get_has_hydration());
     assert!(state.get_has_nutrition());
     assert_eq!(state.get_water_bars().row_count(), 30);
     assert_eq!(state.get_kcal_bars().row_count(), 30);
-    assert_eq!(state.get_kcal_axis().row_data(0).map(|s| s.to_string()).as_deref(), Some("1 nov"));
+    assert_eq!(
+        state
+            .get_kcal_axis()
+            .row_data(0)
+            .map(|s| s.to_string())
+            .as_deref(),
+        Some("1 nov")
+    );
     assert_eq!(state.get_error_text().as_str(), "");
 
     // Ano: o terceiro e o quarto KPI trocam.
@@ -62,7 +78,12 @@ fn the_period_selector_recalculates_the_screen_and_the_empty_state_shows_dashes(
     assert_eq!(state.get_period(), 2);
     assert_eq!(
         kpi_labels(&state),
-        ["Taxa de conclusão", "Dias perfeitos", "Maior streak", "Hábitos criados"]
+        [
+            "Taxa de conclusão",
+            "Dias perfeitos",
+            "Maior streak",
+            "Hábitos criados"
+        ]
     );
     assert_eq!(state.get_range_text().as_str(), "jan – nov 2026");
     assert_eq!(state.get_compare_text().as_str(), "comparado a 2025");
@@ -96,7 +117,9 @@ fn the_period_selector_recalculates_the_screen_and_the_empty_state_shows_dashes(
     // Sem nenhum hábito: KPIs com `—` e nenhuma seção de dados.
     let empty = Ui::new(Rc::new(test_env().app)).expect("janela vazia");
     let empty_window = empty.window();
-    empty_window.global::<Nav>().invoke_select_tab(Tab::Analytics);
+    empty_window
+        .global::<Nav>()
+        .invoke_select_tab(Tab::Analytics);
     let state = empty_window.global::<AnalyticsState>();
     assert!(state.get_empty());
     assert_eq!(state.get_kpis().row_count(), 4);
@@ -105,5 +128,9 @@ fn the_period_selector_recalculates_the_screen_and_the_empty_state_shows_dashes(
     assert_eq!(state.get_quants().row_count(), 0);
     assert!(!state.get_has_hydration());
     assert!(!state.get_has_nutrition());
-    assert_eq!(state.get_heat_first().row_count(), 182, "o heatmap segue desenhado");
+    assert_eq!(
+        state.get_heat_first().row_count(),
+        182,
+        "o heatmap segue desenhado"
+    );
 }

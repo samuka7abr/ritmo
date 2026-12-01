@@ -18,9 +18,8 @@ use ritmo_app::usecases::analytics::{
 };
 use ritmo_app::usecases::settings::load_settings;
 use ritmo_domain::analytics::{
-    Bucket, DateRange, DayHeat, Granularity, HEATMAP_WEEKS, PeriodKind, Variation, WeekRate,
-    AXIS_LABELS, axis_indices, heat_level, perfect_days_variation, rate_variation,
-    rounded_percent,
+    AXIS_LABELS, Bucket, DateRange, DayHeat, Granularity, HEATMAP_WEEKS, PeriodKind, Variation,
+    WeekRate, axis_indices, heat_level, perfect_days_variation, rate_variation, rounded_percent,
 };
 use ritmo_domain::day::DaySummary;
 use ritmo_domain::habit::HabitKind;
@@ -254,15 +253,17 @@ pub(crate) fn kpis(view: &AnalyticsView) -> Vec<AnalyticsKpi> {
         ("Streak atual", "Hábitos ativos")
     };
     if view.empty {
-        return [
-            "Taxa de conclusão",
-            "Dias perfeitos",
-            third,
-            fourth,
-        ]
-        .into_iter()
-        .map(|label| kpi(label, NO_VALUE.to_owned(), String::new(), AnalyticsTone::Neutral))
-        .collect();
+        return ["Taxa de conclusão", "Dias perfeitos", third, fourth]
+            .into_iter()
+            .map(|label| {
+                kpi(
+                    label,
+                    NO_VALUE.to_owned(),
+                    String::new(),
+                    AnalyticsTone::Neutral,
+                )
+            })
+            .collect();
     }
 
     let rate_change = rate_variation(&view.completion, &view.previous_completion);
@@ -281,7 +282,10 @@ pub(crate) fn kpis(view: &AnalyticsView) -> Vec<AnalyticsKpi> {
     let perfect_value = if year {
         view.completion.perfect_days.to_string()
     } else {
-        format!("{} de {}", view.completion.perfect_days, view.completion.days)
+        format!(
+            "{} de {}",
+            view.completion.perfect_days, view.completion.days
+        )
     };
     let second = kpi(
         "Dias perfeitos",
@@ -595,11 +599,13 @@ pub(crate) fn weekdays(view: &AnalyticsView) -> Vec<AnalyticsWeekday> {
         .enumerate()
         .map(|(index, entry)| AnalyticsWeekday {
             label: WEEKDAY_LABELS[index].into(),
-            value: entry.rate.map_or_else(
-                || NO_VALUE.to_owned(),
-                |rate| format!("{}%", rounded_percent(rate)),
-            )
-            .into(),
+            value: entry
+                .rate
+                .map_or_else(
+                    || NO_VALUE.to_owned(),
+                    |rate| format!("{}%", rounded_percent(rate)),
+                )
+                .into(),
             fraction: entry.rate.unwrap_or(0.0) as f32,
             best: view.best_weekday == Some(entry.weekday),
         })
@@ -635,7 +641,8 @@ pub(crate) fn rates(view: &AnalyticsView) -> Vec<AnalyticsRate> {
 // ------------------------------------------------------------------ metas quantitativas
 
 fn trim_zero(text: String) -> String {
-    text.strip_suffix(",0").map_or_else(|| text.clone(), str::to_owned)
+    text.strip_suffix(",0")
+        .map_or_else(|| text.clone(), str::to_owned)
 }
 
 /// `7h12`.
@@ -722,10 +729,10 @@ fn quant_bars(card: &QuantityCard) -> Vec<AnalyticsBar> {
 }
 
 pub(crate) fn quant(card: &QuantityCard) -> AnalyticsQuant {
-    let value = card
-        .stats
-        .average
-        .map_or_else(|| NO_VALUE.to_owned(), |avg| quantity_text(avg, card.unit.as_deref()));
+    let value = card.stats.average.map_or_else(
+        || NO_VALUE.to_owned(),
+        |avg| quantity_text(avg, card.unit.as_deref()),
+    );
     AnalyticsQuant {
         id: i32::try_from(card.habit_id.0).unwrap_or_default(),
         name: card.name.as_str().into(),
@@ -882,7 +889,9 @@ pub(crate) fn macro_row(stat: &MacroStat) -> AnalyticsMacro {
 pub(crate) fn coverage_note(macros: &[MacroStat]) -> String {
     let sentences: Vec<String> = macros
         .iter()
-        .filter(|stat| stat.mean.days_informed > 0 && stat.mean.days_informed < stat.mean.days_in_window)
+        .filter(|stat| {
+            stat.mean.days_informed > 0 && stat.mean.days_informed < stat.mean.days_in_window
+        })
         .map(|stat| {
             let participle = if stat.nutrient == Nutrient::Carbs {
                 "registrados"
@@ -910,11 +919,8 @@ fn apply_nutrition(state: &AnalyticsState, view: &AnalyticsView, units: Units) {
         return;
     };
     let text = nutrition_text(nutrition, units.energy);
-    let (bars, goal_position) = bar_series(
-        &nutrition.kcal_bars,
-        nutrition.kcal_goal,
-        BarStyle::Energy,
-    );
+    let (bars, goal_position) =
+        bar_series(&nutrition.kcal_bars, nutrition.kcal_goal, BarStyle::Energy);
     state.set_has_nutrition(true);
     state.set_kcal_average(text.average.into());
     state.set_kcal_unit(units.energy.as_str().into());
@@ -1169,20 +1175,35 @@ mod tests {
     fn the_period_range_and_the_comparison_read_like_the_design() {
         let pair = |kind| resolve_period(kind, TODAY, chrono::Weekday::Sun);
         let week = pair(PeriodKind::Week);
-        assert_eq!(range_text(PeriodKind::Week, week.current, TODAY), "29 – 30 nov 2026");
-        assert_eq!(compare_label(PeriodKind::Week, week.previous), "22 – 28 nov");
+        assert_eq!(
+            range_text(PeriodKind::Week, week.current, TODAY),
+            "29 – 30 nov 2026"
+        );
+        assert_eq!(
+            compare_label(PeriodKind::Week, week.previous),
+            "22 – 28 nov"
+        );
         let month = pair(PeriodKind::Month);
-        assert_eq!(range_text(PeriodKind::Month, month.current, TODAY), "1 – 30 nov 2026");
+        assert_eq!(
+            range_text(PeriodKind::Month, month.current, TODAY),
+            "1 – 30 nov 2026"
+        );
         assert_eq!(compare_label(PeriodKind::Month, month.previous), "outubro");
         let year = pair(PeriodKind::Year);
-        assert_eq!(range_text(PeriodKind::Year, year.current, TODAY), "jan – nov 2026");
+        assert_eq!(
+            range_text(PeriodKind::Year, year.current, TODAY),
+            "jan – nov 2026"
+        );
         assert_eq!(compare_label(PeriodKind::Year, year.previous), "2025");
         let custom = pair(PeriodKind::Custom);
         assert_eq!(
             range_text(PeriodKind::Custom, custom.current, TODAY),
             "02/09 – 30/11/2026"
         );
-        assert_eq!(compare_label(PeriodKind::Custom, custom.previous), "jun – set");
+        assert_eq!(
+            compare_label(PeriodKind::Custom, custom.previous),
+            "jun – set"
+        );
     }
 
     #[test]
@@ -1216,7 +1237,12 @@ mod tests {
         let labels: Vec<&str> = month.iter().map(|k| k.label.as_str()).collect();
         assert_eq!(
             labels,
-            ["Taxa de conclusão", "Dias perfeitos", "Streak atual", "Hábitos ativos"]
+            [
+                "Taxa de conclusão",
+                "Dias perfeitos",
+                "Streak atual",
+                "Hábitos ativos"
+            ]
         );
         assert!(month.iter().all(|k| k.value == "—" && k.delta.is_empty()));
         let year = kpis(&view(&env, PeriodKind::Year));
@@ -1397,7 +1423,10 @@ mod tests {
             bucket(date(2026, 2, 1), None, false),
             bucket(date(2026, 3, 1), None, false),
         ];
-        assert_eq!(axis_labels(&months, Granularity::Month), ["jan", "fev", "mar"]);
+        assert_eq!(
+            axis_labels(&months, Granularity::Month),
+            ["jan", "fev", "mar"]
+        );
         assert_eq!(
             axis_labels(&months[..1], Granularity::Month),
             ["jan"],
@@ -1566,10 +1595,19 @@ mod tests {
             Some(("−0,3 L vs outubro".to_owned(), AnalyticsTone::Negative))
         );
         let same = volume_change(Some(2600.0), Some(2580.0), WaterUnit::Ml, "outubro");
-        assert_eq!(same, Some(("Sem alteração".to_owned(), AnalyticsTone::Neutral)));
-        assert_eq!(volume_change(Some(2600.0), None, WaterUnit::Ml, "outubro"), None);
+        assert_eq!(
+            same,
+            Some(("Sem alteração".to_owned(), AnalyticsTone::Neutral))
+        );
+        assert_eq!(
+            volume_change(Some(2600.0), None, WaterUnit::Ml, "outubro"),
+            None
+        );
         let oz = volume_change(Some(2600.0), Some(2300.0), WaterUnit::Oz, "2025");
-        assert_eq!(oz, Some(("+10 oz vs 2025".to_owned(), AnalyticsTone::Positive)));
+        assert_eq!(
+            oz,
+            Some(("+10 oz vs 2025".to_owned(), AnalyticsTone::Positive))
+        );
     }
 
     #[test]

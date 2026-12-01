@@ -18,12 +18,12 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use chrono::{Datelike, NaiveDate, Weekday};
 use ritmo_domain::analytics::{
-    BestRun, Bucket, CompletionStats, DateRange, EvolutionWindow, Granularity, GoalDays,
+    BestRun, Bucket, CompletionStats, DateRange, EvolutionWindow, GoalDays, Granularity,
     HabitCounts, HabitDayFact, HabitRate, InformedMean, PeriodKind, PeriodPair, QuantityStats,
-    WeekRate, WeekdayRate, bar_granularity, best_run, best_weekday, bucket_series,
-    closed_range, comparison_window, completion_stats, days_reaching_goal, evolution_window,
-    habit_counts, habit_rates, heatmap_start, informed_mean, quantity_stats, resolve_period,
-    weekday_rates, weekly_rates,
+    WeekRate, WeekdayRate, bar_granularity, best_run, best_weekday, bucket_series, closed_range,
+    comparison_window, completion_stats, days_reaching_goal, evolution_window, habit_counts,
+    habit_rates, heatmap_start, informed_mean, quantity_stats, resolve_period, weekday_rates,
+    weekly_rates,
 };
 use ritmo_domain::day::{DaySummary, Streaks, streaks as domain_streaks};
 use ritmo_domain::habit::{Category, Habit, HabitKind, HabitStatus, Tracking};
@@ -205,10 +205,8 @@ fn load_closed(
     let present: BTreeSet<NaiveDate> = cached.iter().map(|row| row.date).collect();
     let missing: BTreeSet<NaiveDate> = span.iter().filter(|d| !present.contains(d)).collect();
 
-    let mut days: BTreeMap<NaiveDate, DaySummary> = cached
-        .iter()
-        .map(|row| (row.date, row.summary()))
-        .collect();
+    let mut days: BTreeMap<NaiveDate, DaySummary> =
+        cached.iter().map(|row| (row.date, row.summary())).collect();
     let mut computed_facts = Vec::new();
     if let (Some(&first), Some(&last)) = (missing.first(), missing.last()) {
         let (rows, facts) = compute_days(app, first, last)?;
@@ -264,7 +262,10 @@ fn compute_days(
     let data = RangeData::load(app, from, to)?;
     let mut rows = Vec::new();
     let mut facts = Vec::new();
-    for date in DateRange::new(from, to).iter().take_while(|date| *date < today) {
+    for date in DateRange::new(from, to)
+        .iter()
+        .take_while(|date| *date < today)
+    {
         let mut outcomes = Vec::new();
         for habit in data.habits() {
             let eval = data.evaluate(habit, date, today);
@@ -693,7 +694,10 @@ mod tests {
         assert_eq!(view.completion.days, 9);
         assert_eq!(view.habit_rates.len(), 1);
         assert_eq!(
-            (view.habit_rates[0].rate.done, view.habit_rates[0].rate.scheduled),
+            (
+                view.habit_rates[0].rate.done,
+                view.habit_rates[0].rate.scheduled
+            ),
             (5, 9)
         );
         assert_eq!(view.habit_counts.active, 0);
@@ -744,8 +748,16 @@ mod tests {
         create(&env, food_habit());
         set_nutrition_goal(&env.app, Nutrient::Kcal, Some(2400.0)).expect("meta");
         set_nutrition_goal(&env.app, Nutrient::Fiber, Some(30.0)).expect("meta");
-        meal(&env, 20, &[(Nutrient::Kcal, 2000.0), (Nutrient::Fiber, 24.0)]);
-        meal(&env, 21, &[(Nutrient::Kcal, 2200.0), (Nutrient::Fiber, 0.0)]);
+        meal(
+            &env,
+            20,
+            &[(Nutrient::Kcal, 2000.0), (Nutrient::Fiber, 24.0)],
+        );
+        meal(
+            &env,
+            21,
+            &[(Nutrient::Kcal, 2200.0), (Nutrient::Fiber, 0.0)],
+        );
         meal(&env, 22, &[(Nutrient::Kcal, 1800.0)]);
 
         let view = month(&env);
@@ -804,7 +816,10 @@ mod tests {
         let hydration = view.hydration.expect("há hábito de hidratação");
         assert_eq!(hydration.goal_ml, Some(3000.0));
         // Média dos três dias fechados com registro (hoje fica de fora).
-        assert_eq!(hydration.mean.average, Some((3000.0 + 3500.0 + 2000.0) / 3.0));
+        assert_eq!(
+            hydration.mean.average,
+            Some((3000.0 + 3500.0 + 2000.0) / 3.0)
+        );
         assert_eq!(hydration.mean.days_informed, 3);
         let met = hydration.met.expect("meta e dias fechados");
         assert_eq!((met.reached, met.days_in_window), (2, 29));
@@ -939,8 +954,8 @@ mod tests {
         );
         // Um dia depois, o dia de ontem é fechado com o valor marcado.
         env.clock.advance(TimeDelta::days(1));
-        let loaded = load_closed(&env.app, date(2026, 11, 30), date(2026, 11, 30), None)
-            .expect("lê");
+        let loaded =
+            load_closed(&env.app, date(2026, 11, 30), date(2026, 11, 30), None).expect("lê");
         assert_eq!(loaded.days.len(), 1);
         assert!(loaded.days[0].is_perfect());
     }
