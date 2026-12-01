@@ -511,8 +511,16 @@ fn amount_text(nutrient: Nutrient, kcal_or_amount: f64, energy: EnergyUnit) -> S
             EnergyUnit::Kcal | EnergyUnit::Kj,
         ) => kcal_or_amount,
     };
-    // `Display` de f64 é a menor escrita que volta ao mesmo número, sem expoente.
-    value.to_string().replace('.', ",")
+    shortest_exact(value).replace('.', ",")
+}
+
+/// O menor número de casas (até 6) cuja leitura volta ao mesmo `f64`. Se nenhum voltar, a
+/// escrita completa do `Display` (que sempre volta), para salvar sem mexer não mudar o valor.
+fn shortest_exact(value: f64) -> String {
+    (0..=6)
+        .map(|places| format!("{value:.places$}"))
+        .find(|text| text.parse::<f64>().ok() == Some(value))
+        .unwrap_or_else(|| value.to_string())
 }
 
 #[cfg(test)]
@@ -540,6 +548,27 @@ mod tests {
             "3,456",
             "a edição não arredonda o que foi gravado"
         );
+    }
+
+    #[test]
+    fn amounts_use_the_fewest_places_that_read_back_exactly() {
+        assert_eq!(
+            amount_text(Nutrient::Kcal, 419.88, EnergyUnit::Kcal),
+            "419,88"
+        );
+        assert_eq!(amount_text(Nutrient::Fat, 0.125, EnergyUnit::Kcal), "0,125");
+        assert_eq!(
+            amount_text(Nutrient::Fat, 1.000001, EnergyUnit::Kcal),
+            "1,000001",
+            "até 6 casas"
+        );
+        // Sem escrita exata em 6 casas (ex.: kcal vinda de kJ): o valor inteiro, que volta igual.
+        let from_kj = 1757.0 / 4.184;
+        let text = amount_text(Nutrient::Kcal, from_kj, EnergyUnit::Kcal);
+        let back = ritmo_domain::nutrition::parse_amount(&text)
+            .expect("lê")
+            .expect("tem valor");
+        assert_eq!(back, from_kj, "texto {text:?}");
     }
 
     #[test]
