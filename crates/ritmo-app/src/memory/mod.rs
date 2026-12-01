@@ -15,7 +15,8 @@ mod settings;
 mod templates;
 mod water;
 
-use std::sync::{Mutex, MutexGuard};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard};
 
 use crate::lock::lock;
 
@@ -34,11 +35,23 @@ struct Data {
 #[derive(Debug, Default)]
 pub struct MemoryStore {
     data: Mutex<Data>,
+    /// Teste: `clear_aggregates` falha enquanto ligado.
+    clear_aggregates_fails: Arc<AtomicBool>,
 }
 
 impl MemoryStore {
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// Chave que faz `clear_aggregates` devolver erro de armazenamento, para testar quem o
+    /// chama. Pegue antes de entregar a store ao `App`.
+    pub fn clear_aggregates_failure(&self) -> Arc<AtomicBool> {
+        Arc::clone(&self.clear_aggregates_fails)
+    }
+
+    fn clear_aggregates_fails(&self) -> bool {
+        self.clear_aggregates_fails.load(Ordering::Relaxed)
     }
 
     fn data(&self) -> MutexGuard<'_, Data> {

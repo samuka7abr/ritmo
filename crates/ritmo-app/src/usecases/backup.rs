@@ -126,9 +126,12 @@ pub fn import_backup(app: &App) -> AppResult<ImportResult> {
 
     let result = imported?;
     if result == ImportResult::Imported {
-        // A cópia pela API de backup não dispara os triggers: o cache veio do arquivo e
-        // pode estar desatualizado. Limpo, o próximo acesso recalcula.
-        analytics::clear_aggregates(app)?;
+        // O banco já foi trocado: daqui em diante nada pode virar erro, senão a tela diria
+        // "falhou" com os dados novos já no lugar. O armazenamento já descarta o cache de
+        // agregados do arquivo antes de trocar o banco; esta limpeza é só reforço.
+        if let Err(error) = analytics::clear_aggregates(app) {
+            eprintln!("importar backup: não limpou o cache de agregados: {error}");
+        }
         reminders::refresh(app);
     }
     Ok(result)
@@ -289,6 +292,32 @@ mod tests {
             scratch.files(),
             1,
             "só o arquivo escolhido pelo teste sobrou"
+        );
+    }
+
+    #[test]
+    fn import_succeeds_even_if_clearing_the_cache_fails_afterwards() {
+        let store = crate::memory::MemoryStore::new();
+        let failure = store.clear_aggregates_failure();
+        let env = test_env();
+        let app = App::new(
+            Box::new(store),
+            Box::new(env.clock.clone()),
+            Box::new(env.platform.clone()),
+        );
+        let scratch = Scratch::new(&env);
+        env.platform.set_save_response(SaveResponse::Save);
+        export_backup(&app).expect("exporta");
+        let backup = scratch.0.join("escolhido.sqlite");
+        fs::write(&backup, &env.platform.saved_backups()[0].bytes).expect("grava o escolhido");
+        env.platform.set_open_response(OpenResponse::Pick(backup));
+        failure.store(true, Ordering::Relaxed);
+        let before = env.platform.schedule_calls();
+
+        assert_eq!(import_backup(&app), Ok(ImportResult::Imported));
+        assert!(
+            env.platform.schedule_calls() > before,
+            "os alarmes são reconstruídos mesmo assim"
         );
     }
 

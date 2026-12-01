@@ -10,7 +10,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use chrono::NaiveDate;
 use ritmo_app::ports::{BackupRepo, OpenResponse, SaveResponse, SettingsRepo};
-use ritmo_app::usecases::{backup, settings, today};
+use ritmo_app::usecases::{analytics, backup, settings, today};
 use ritmo_app::{App, AppError, FixedClock, NullPlatform, ValidationError};
 use ritmo_domain::backup::BackupFileProblem;
 use ritmo_storage::seed::REFERENCE_DATE;
@@ -160,6 +160,28 @@ fn export_then_import_into_an_empty_database_gives_identical_data() {
     assert!(count(&target, "water_entry") > 0);
     assert!(count(&target, "meal_nutrient") > 0);
     assert!(count(&target, "habit_status_period") > 0);
+}
+
+#[test]
+fn import_drops_the_aggregate_cache_of_the_file_before_replacing_the_database() {
+    let dir = TestDir::new();
+    let platform = NullPlatform::new();
+    let origin = app_over(seeded(&dir, "origem.sqlite"), &platform);
+    let first = NaiveDate::from_ymd_opt(2026, 11, 1).expect("data válida");
+    analytics::ensure_aggregates(&origin, first, REFERENCE_DATE).expect("preenche o cache");
+    let backup_file = dir.path("backup.sqlite");
+    origin.store().export_to(&backup_file).expect("exporta");
+    let cached: i64 = read_only(&backup_file)
+        .query_row("SELECT COUNT(*) FROM day_aggregate", [], |row| row.get(0))
+        .expect("conta");
+    assert!(cached > 0, "o arquivo leva o cache");
+
+    let target = empty(&dir, "destino.sqlite");
+    target.import_from(&backup_file).expect("importa");
+
+    assert_eq!(count(&target, "day_aggregate"), 0);
+    assert_eq!(count(&target, "habit_day_aggregate"), 0);
+    assert!(count(&target, "habit_log") > 0, "os dados vieram");
 }
 
 #[test]
