@@ -20,7 +20,7 @@ Onde está no código: máquinas de confirmação e regra de `backup.last_at` em
 - Exige confirmação explícita antes de substituir. O diálogo deve dizer que os dados atuais serão perdidos. A confirmação vem **antes** do seletor de arquivos (`ImportFlow`: `Idle → AwaitingConfirm → Confirmed | Cancelled`); o seletor entrega o arquivo a `Platform::open_backup_file`, que o copia para um temporário.
 - **Validação (antes de tocar no banco atual).** O arquivo é recusado, e o banco atual fica intacto, se: não tem o cabeçalho de um arquivo SQLite (`NotADatabase`); `PRAGMA integrity_check` falha (`Corrupt`); não é um banco do Ritmo, isto é, `PRAGMA user_version` é 0 ou falta a tabela `habit` (`NotRitmo`); ou o `user_version` é maior que o do app (`NewerVersion`). Um arquivo mais antigo é aceito e migrado. O arquivo escolhido é aberto só para leitura e nunca é alterado.
 - **Troca segura.** O arquivo validado é carregado num banco em memória e migrado ali (também confere `PRAGMA foreign_key_check`); só então é copiado para a conexão viva com a API de backup do SQLite, numa transação única. Se qualquer etapa falhar, o banco atual fica como estava. A conexão continua com `foreign_keys` e WAL ligados.
-- Depois de importar: o app recarrega todo o estado a partir do novo banco, recalcula qualquer agregado em cache (§8) e reconstrói os alarmes de lembrete ([lembretes.md](lembretes.md)). A reconstrução dos alarmes está ligada (`reminders::refresh`); a dos agregados está marcada com `TODO(onda2-D)` no caso de uso, para ligar ao caso de uso do Analytics.
+- Depois de importar: o app recarrega todo o estado a partir do novo banco, recalcula qualquer agregado em cache (§8) e reconstrói os alarmes de lembrete ([lembretes.md](lembretes.md)). Os alarmes são reconstruídos (`reminders::refresh`) e o cache de agregados é limpo (`analytics::clear_aggregates`; a cópia pela API de backup não dispara os triggers de invalidação), sendo recalculado no próximo acesso.
 - Sem a confirmação, o banco atual não é tocado.
 
 ## Apagar todos os dados
@@ -28,7 +28,7 @@ Onde está no código: máquinas de confirmação e regra de `backup.last_at` em
 - **PROVISÓRIO:** pede confirmação **dupla**, em dois diálogos seguidos (`WipeFlow`: `Idle → FirstConfirm → SecondConfirm → Confirmed`). Cancelar em qualquer passo volta ao início sem efeito.
 - Sem a confirmação completa, nada é apagado.
 - **PROVISÓRIO — o que apaga**, numa transação: hábitos (com subtarefas, períodos de status, dependências, lembretes e registros, pelo cascade), registros de água, refeições e seus nutrientes, refeições salvas, metas de nutrição, templates do usuário, `backup.last_at` e `ui.day_complete_shown_on`. **Mantém:** o esquema e a versão (`PRAGMA user_version`), o catálogo `nutrient_def`, os templates embutidos e as demais configurações de `setting` (tema, unidades, avisos...).
-- Depois de apagar, os alarmes de lembrete devem ser cancelados ([lembretes.md](lembretes.md)) (`reminders::cancel_all`). Os agregados também devem ser limpos (`TODO(onda2-D)`).
+- Depois de apagar, os alarmes de lembrete devem ser cancelados ([lembretes.md](lembretes.md)) (`reminders::cancel_all`). O cache de agregados também é limpo (`analytics::clear_aggregates`).
 - É a ação em vermelho de "Dados locais" (§5.6).
 
 ## Casos de teste

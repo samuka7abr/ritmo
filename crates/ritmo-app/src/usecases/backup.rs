@@ -16,7 +16,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use chrono::{NaiveDate, NaiveDateTime};
 use ritmo_domain::backup::{ExportOutcome, last_backup_after};
 
-use super::{reminders, settings};
+use super::{analytics, reminders, settings};
 use crate::app::App;
 use crate::error::AppResult;
 
@@ -126,8 +126,9 @@ pub fn import_backup(app: &App) -> AppResult<ImportResult> {
 
     let result = imported?;
     if result == ImportResult::Imported {
-        // TODO(onda2-D): limpar agregados (o orquestrador liga aqui o caso de uso do Analytics
-        // que reconstrói os agregados diários a partir do banco novo).
+        // A cópia pela API de backup não dispara os triggers: o cache veio do arquivo e
+        // pode estar desatualizado. Limpo, o próximo acesso recalcula.
+        analytics::clear_aggregates(app)?;
         reminders::refresh(app);
     }
     Ok(result)
@@ -138,7 +139,7 @@ pub fn import_backup(app: &App) -> AppResult<ImportResult> {
 /// configurações (PROVISÓRIO, backup.md Em aberto 3).
 pub fn wipe_all_data(app: &App) -> AppResult<()> {
     app.store().wipe_user_data()?;
-    // TODO(onda2-D): limpar agregados (mesmo ponto da importação).
+    analytics::clear_aggregates(app)?;
     reminders::cancel_all(app)
 }
 
