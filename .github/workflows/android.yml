@@ -17,8 +17,9 @@ concurrency:
 
 env:
   CARGO_TERM_COLOR: always
-  # NDK r28c, padrão do AGP 9.5 (docs/arquitetura/android.md).
-  NDK_VERSION: 28.2.13676358
+  # NDK r29: os binários pré-compilados do skia-bindings (renderer do Slint no Android) usam
+  # std::__ndk1::__hash_memory, que a libc++ do r28 não tem (docs/arquitetura/android.md).
+  NDK_VERSION: 29.0.14206865
   # Sem gradlew no repositório: o setup-gradle instala a versão do gradle-wrapper.properties.
   GRADLE_VERSION: 9.9.3
   # Manter igual a MIN_SDK de android/build-apk.sh e minSdk de app/build.gradle.kts.
@@ -57,7 +58,7 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
         with:
-          key: android
+          key: android-ndk-${{ env.NDK_VERSION }}
           cache-bin: true
 
       - name: cargo-ndk

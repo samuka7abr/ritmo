@@ -15,8 +15,9 @@
 # Pré-requisitos (nada disso é instalado por este script):
 #   - Android SDK com a plataforma android-35 e Build Tools 36.0.0 (o AGP 9.5 exige Build Tools 36).
 #     Defina ANDROID_HOME (ou ANDROID_SDK_ROOT) apontando para ele.
-#   - Android NDK, de preferência r28c (28.2.13676358, padrão do AGP 9.5; r28 alinha as .so
-#     em 16 KB por padrão). Defina ANDROID_NDK_HOME apontando para a pasta do NDK.
+#   - Android NDK r29 (29.0.14206865) ou mais novo. Com o r28 o APK compila, mas o app fecha ao
+#     abrir: o Skia pré-compilado precisa de std::__ndk1::__hash_memory, que a libc++ do r28 não
+#     tem (docs/arquitetura/android.md). Defina ANDROID_NDK_HOME apontando para a pasta do NDK.
 #   - JDK 17 ou superior (exigência do AGP 9.5).
 #   - Rust 1.95 ou superior com os alvos do Android:
 #       rustup target add aarch64-linux-android x86_64-linux-android

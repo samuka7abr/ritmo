@@ -66,7 +66,7 @@ O script confere os itens abaixo e não instala nada.
 | Item | Detalhe |
 |---|---|
 | Android SDK | Plataforma `android-35` e Build Tools 36.0.0 (exigência do AGP 9.5). `ANDROID_HOME` apontando para ele. O `build.rs` do backend Android do Slint compila a parte Java dele com o `android.jar` da plataforma |
-| Android NDK | De preferência r28c (`28.2.13676358`, padrão do AGP 9.5; o r28 alinha as `.so` em 16 KB). `ANDROID_NDK_HOME` apontando para ele |
+| Android NDK | r29 (`29.0.14206865`) ou mais novo; o r28 gera um APK que fecha ao abrir (ver [Correções](#build-no-ci)). Alinha as `.so` em 16 KB. `ANDROID_NDK_HOME` apontando para ele |
 | JDK | 17 ou superior |
 | Rust | 1.95 ou superior, com `rustup target add aarch64-linux-android x86_64-linux-android` |
 | `cargo-ndk` | `cargo install cargo-ndk --locked` |
@@ -81,13 +81,19 @@ O build do Gradle baixa o AGP e o Kotlin Gradle plugin dos repositórios Maven; 
 Dois workflows do GitHub Actions em `.github/workflows/`:
 
 - `ci.yml`: `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo clippy -p ritmo --features host-check` (tipos do código JNI no host) e `cargo test --workspace` no Ubuntu. Instala `libfontconfig-dev` e as libs de janela do Slint, e define `PKG_CONFIG_PATH` com o pkg-config do sistema: o `[env]` de `.cargo/config.toml` aponta para o stub de `tools/pkgconfig`, cujo link simbólico só existe no Fedora, e o cargo não sobrescreve variável já definida. Compila sem debuginfo (`CARGO_PROFILE_DEV_DEBUG=0`, `CARGO_PROFILE_TEST_DEBUG=0`) e apaga toolchains do runner que o build não usa: cada binário de teste linka o Slint inteiro e, com debuginfo, o disco enchia e o linker morria com SIGBUS.
-- `android.yml`: os mesmos passos do `build-apk.sh`. JDK 17, SDK com `platforms;android-35` e `build-tools;36.0.0`, NDK `28.2.13676358`, alvos `aarch64-linux-android` e `x86_64-linux-android`, `cargo-ndk`, depois `assembleDebug` e `assembleRelease` (não assinado). Sem `gradlew` no repositório, o Gradle 9.9.3 vem do `gradle/actions/setup-gradle`. Os APKs saem no artifact `ritmo-apk`.
+- `android.yml`: os mesmos passos do `build-apk.sh`. JDK 17, SDK com `platforms;android-35` e `build-tools;36.0.0`, NDK `29.0.14206865`, alvos `aarch64-linux-android` e `x86_64-linux-android`, `cargo-ndk`, depois `assembleDebug` e `assembleRelease` (não assinado). Sem `gradlew` no repositório, o Gradle 9.9.3 vem do `gradle/actions/setup-gradle`. Os APKs saem no artifact `ritmo-apk`.
+  - Job `emulator` (APIs 30 e 34, x86_64, `reactivecircus/android-emulator-runner` com KVM): roda [`android/smoke-test.sh`](../../android/smoke-test.sh) com o APK debug. Instala, abre a `MainActivity`, espera 20 s e falha se o processo `app.ritmo` não estiver vivo. Logcat inteiro e screenshot saem no artifact `emulador-api-<api>`.
+
+### Log do Rust no Android
+
+O stderr não chega ao logcat, e panic aborta o processo sem rastro. `android_main` instala um panic hook e escreve início, erros e panic no logcat com a tag `ritmo` (`crates/ritmo/src/logcat.rs`, `__android_log_write` da `liblog`, sem crate novo). Para ver: `adb logcat -s ritmo AndroidRuntime DEBUG`.
 
 Correções que o build Android exigiu:
 
 | Problema | Correção |
 |---|---|
 | O `build.rs` do `i-slint-backend-android-activity` compila Java contra o `android.jar` e falha com "No Android platforms found": sem `ANDROID_JAR`, ele procura a plataforma de `ANDROID_PLATFORM` (26, vinda do `--platform` do `cargo-ndk`), que não está instalada | `ANDROID_JAR` aponta para `platforms/android-35/android.jar` (o `compileSdk`), no workflow e no `build-apk.sh` |
+| APK do NDK r28c fechava ao abrir ("Ritmo parou"): `NativeActivity LoadNativeLibrary(... libritmo.so) failed: dlopen failed: cannot locate symbol "_ZNSt6__ndk113__hash_memoryEPKvm"`, seguido de `UnsatisfiedLinkError` em `MainActivity.onCreate`. O renderer do Slint no Android é o Skia, e o `skia-bindings` 0.157 baixa binários pré-compilados com uma libc++ mais nova, que chama `std::__ndk1::__hash_memory`. O `libc++_static` do r28 não tem esse símbolo; a `.so` linka mesmo assim (biblioteca compartilhada aceita símbolo indefinido) e o erro só aparece no `dlopen` | NDK r29 (`29.0.14206865`), cuja libc++ tem o símbolo. Ao trocar a versão do Slint ou do NDK, confira o job `emulator` |
 
 ## Ponte JNI
 
