@@ -78,8 +78,8 @@ Nenhuma destas está fixada pelo handoff nem pelas decisões. Registre a escolha
 | Capacidades do Slint 1.19.1 | Esquema de cores do sistema, insets e `stroke-line-cap` (anel de progresso, §8) | Confirmar quais a versão fixada expõe. O que faltar vai para o módulo Kotlin (tema, insets) ou para alternativa visual (anel) |
 | Renderizador do Slint | Software, FemtoVG, Skia | Desempenho do anel e dos gráficos em aparelho de entrada. Tamanho do APK |
 | `targetSdk` e ABIs | A definir | O `minSdk` é 26 (acima). `POST_NOTIFICATIONS` no Android 13+ e borda a borda imposta com `targetSdk` 35+ ([android](android.md)) |
-| Activity | `NativeActivity` pura ou subclasse Kotlin (a decisão D9 aceita as duas) | Depende do que a Activity precisa fazer em Kotlin (permissão em tempo de execução, seletor de arquivos). Ver [android](android.md) |
-| Como o receptor Kotlin alcança o banco com o app fechado | Receptor chama a biblioteca Rust por JNI, ou outra opção | Ver [android](android.md) |
+| Activity | `NativeActivity` pura ou subclasse Kotlin (a decisão D9 aceita as duas) | **PROVISÓRIO (onda 2): subclasse** (`MainActivity`), para receber o resultado do seletor de arquivos e pedir a permissão de notificações. Ver [android](android.md) |
+| Como o receptor Kotlin alcança o banco com o app fechado | Receptor chama a biblioteca Rust por JNI, ou outra opção | **PROVISÓRIO (onda 2): o receptor chama o Rust por JNI** para reagendar e para "Concluir"; o Rust reagenda a cada mudança. Ver [android](android.md) |
 | Serialização (payload de template, dump de backup) | `serde` com `serde_json` | O formato do payload de template não está definido. Ver [banco](../dados/banco.md) |
 | Formato de exportação do backup | Cópia do arquivo SQLite ou dump JSON (o DESIGN.md diz "ou") | Ver [backup](../dominio/backup.md) |
 | Modelo de threads | Tudo na thread de UI, ou escrita e consultas pesadas em thread própria | Ver [performance](performance.md) |
