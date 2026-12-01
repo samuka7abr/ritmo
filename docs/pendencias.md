@@ -136,6 +136,11 @@ O doc da tela continua dizendo o que a tela faz. Esta lista só guarda o que ain
 - **Onde:** `docs/telas/dashboard.md` (Estrutura, Heatmap), `docs/arquitetura/estrutura-do-projeto.md` (Decisões PROVISÓRIAS da Aplicação), `docs/dados/banco.md` (lacuna 2), `crates/ritmo-app/src/usecases/dashboard.rs:7`, `crates/ritmo-app/src/usecases/engine.rs:6`, `crates/ritmo-app/src/usecases/today.rs:4`, `crates/ritmo-app/src/usecases/today.rs:158`.
 - **Pergunta:** migrar Dashboard e Calendário para os agregados já, ou manter a varredura até medir com vários anos de histórico?
 
+### <a id="dashboard-largura-minima"></a>Dashboard em tela estreita (320 dp)
+- **Decidido:** nada; observação do usuário, layout não mudado. O Dashboard foi feito para a largura de referência de 390 dp. Em tela de 320 dp, o card e a fileira de dias da semana passam da borda direita. A fileira tem 7 itens de largura fixa `Theme.touch-min` (44): 7 × 44 = 308 px, e com a margem lateral de 20 sobram 280 px.
+- **Onde:** `ui/screens/dashboard.slint:105` (`WeekDayItem`, `width: Theme.touch-min`), `ui/screens/dashboard.slint:394` (fileira dos últimos 7 dias) e os cards logo abaixo dela no mesmo arquivo.
+- **Pergunta:** qual a largura mínima de tela a suportar (320, 360 dp)? Abaixo da referência, o card e a fileira devem encolher (itens menores que 44, contra a regra de alvo de toque), rolar na horizontal ou quebrar em duas linhas?
+
 ## <a id="area-vazio-dia-completo"></a>Estado vazio e Dia completo
 
 ### <a id="estado-vazio-criterio"></a>Quando mostrar o estado vazio
