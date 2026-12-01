@@ -29,7 +29,7 @@ Este arquivo é o ponto de entrada. As regras do projeto ficam em [`docs/`](docs
 | Spec de cada tela e navegação | [`docs/telas/`](docs/telas/README.md) |
 | Código Rust/Slint, testes, git, ordem de trabalho | [`docs/convencoes/`](docs/convencoes/) |
 | Checklist de entrega | [`docs/qualidade/criterios-de-aceite.md`](docs/qualidade/criterios-de-aceite.md) |
-| Decisões tomadas que ajustam o handoff (D1–D13) | [`docs/decisoes.md`](docs/decisoes.md) |
+| Decisões tomadas que ajustam o handoff (D1–D14) | [`docs/decisoes.md`](docs/decisoes.md) |
 | Decisões em aberto (perguntar antes de implementar) | [`docs/pendencias.md`](docs/pendencias.md) |
 | Design original (medidas, textos, assets) | [`docs/ritmo-design-handoff/`](docs/ritmo-design-handoff/README.md) |
 

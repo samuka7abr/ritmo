@@ -6,7 +6,7 @@ Fonte: [DESIGN.md §9](../ritmo-design-handoff/DESIGN.md) e [README do handoff](
 
 ## Antes de escrever código
 
-1. Leia [`../decisoes.md`](../decisoes.md) (D1–D13) inteiro. É leitura obrigatória antes de implementar qualquer coisa: as decisões valem sobre o `DESIGN.md` nos pontos que tocam.
+1. Leia [`../decisoes.md`](../decisoes.md) (D1–D14) inteiro. É leitura obrigatória antes de implementar qualquer coisa: as decisões valem sobre o `DESIGN.md` nos pontos que tocam.
 2. Leia a regra de domínio e a spec de tela envolvidas ([`../dominio/`](../dominio/README.md), [`../telas/`](../telas/README.md)).
 3. Para medidas e textos exatos, abra o `.dc.html` da tela em [`../ritmo-design-handoff/screens/`](../ritmo-design-handoff/screens/README.md).
 4. Se a regra estiver ambígua ou listada em "Em aberto", pergunte ao usuário antes de decidir. Não invente comportamento.
