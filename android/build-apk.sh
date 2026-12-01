@@ -87,6 +87,12 @@ if ((SKIP_RUST == 0)); then
     command -v cargo >/dev/null || die "cargo não encontrado (instale o Rust 1.95 ou superior)."
     cargo ndk --version >/dev/null 2>&1 || die "cargo-ndk não encontrado: cargo install cargo-ndk --locked"
 
+    # O build.rs do backend Android do Slint compila Java contra o android.jar. Sem ANDROID_JAR
+    # ele procura a plataforma de ANDROID_PLATFORM (o --platform 26 do cargo-ndk), que em geral
+    # não está instalada. Usar a do compileSdk (docs/arquitetura/android.md, "Build no CI").
+    export ANDROID_JAR="${ANDROID_JAR:-${ANDROID_HOME}/platforms/android-35/android.jar}"
+    [[ -f "${ANDROID_JAR}" ]] || die "android.jar não existe: ${ANDROID_JAR} (instale a plataforma android-35)."
+
     if command -v rustup >/dev/null; then
         installed="$(rustup target list --installed)"
         for target in "${RUST_TARGETS[@]}"; do
