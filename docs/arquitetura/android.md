@@ -80,7 +80,7 @@ O build do Gradle baixa o AGP e o Kotlin Gradle plugin dos repositórios Maven; 
 
 Dois workflows do GitHub Actions em `.github/workflows/`:
 
-- `ci.yml`: `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings` e `cargo test --workspace` no Ubuntu. Instala `libfontconfig-dev` e as libs de janela do Slint, e define `PKG_CONFIG_PATH` com o pkg-config do sistema: o `[env]` de `.cargo/config.toml` aponta para o stub de `tools/pkgconfig`, cujo link simbólico só existe no Fedora, e o cargo não sobrescreve variável já definida.
+- `ci.yml`: `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo clippy -p ritmo --features host-check` (tipos do código JNI no host) e `cargo test --workspace` no Ubuntu. Instala `libfontconfig-dev` e as libs de janela do Slint, e define `PKG_CONFIG_PATH` com o pkg-config do sistema: o `[env]` de `.cargo/config.toml` aponta para o stub de `tools/pkgconfig`, cujo link simbólico só existe no Fedora, e o cargo não sobrescreve variável já definida.
 - `android.yml`: os mesmos passos do `build-apk.sh`. JDK 17, SDK com `platforms;android-35` e `build-tools;36.0.0`, NDK `28.2.13676358`, alvos `aarch64-linux-android` e `x86_64-linux-android`, `cargo-ndk`, depois `assembleDebug` e `assembleRelease` (não assinado). Sem `gradlew` no repositório, o Gradle 9.9.3 vem do `gradle/actions/setup-gradle`. Os APKs saem no artifact `ritmo-apk`.
 
 Correções que o build Android exigiu:

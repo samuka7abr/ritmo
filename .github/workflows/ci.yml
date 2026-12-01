@@ -46,5 +46,9 @@ jobs:
       - name: cargo clippy
         run: cargo clippy --workspace --all-targets -- -D warnings
 
+      # Checagem de tipos do código JNI (cfg android) no host, sem NDK. Não é modo de execução.
+      - name: cargo clippy (host-check do JNI)
+        run: cargo clippy -p ritmo --features host-check --all-targets -- -D warnings
+
       - name: cargo test
         run: cargo test --workspace
