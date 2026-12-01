@@ -77,6 +77,20 @@ export global Theme {
     out property <color> brand-mint: #A8EBC8;
     out property <color> brand-ink: #121613;
 
+    // ---------- Cores: miniaturas de tema (Configurações › Aparência) ----------
+    // A miniatura de cada tema mostra a paleta daquele tema, qualquer que seja o tema atual:
+    // por isso são constantes, iguais nos dois modos (mesmos valores de bg, surface/surface-2,
+    // text e accent de cada variante). O cinza da miniatura "Sistema" é o do Settings.dc.html.
+    out property <color> preview-light-bg: #F5F6F3;
+    out property <color> preview-light-card: #FFFFFF;
+    out property <color> preview-light-ink: #121613;
+    out property <color> preview-light-accent: #0B7A53;
+    out property <color> preview-dark-bg: #0D0F0E;
+    out property <color> preview-dark-card: #1F2321;
+    out property <color> preview-dark-ink: #EDEFEC;
+    out property <color> preview-dark-accent: #3DD68C;
+    out property <color> preview-system-ink: #7A817C;
+
     // ---------- Sombra (só o card hero no Light; no Dark, borda `line`) ----------
     // O valor do design tem duas camadas; o Slint aceita uma. Aproximado pela camada ampla.
     out property <color> shadow-card-color: dark ? transparent : #1216130D;
@@ -101,6 +115,8 @@ export global Theme {
     // tokens.json diz -1%; vale o DESIGN.md §2.2 (-2%).
     out property <TextStyle> type-sheet-title: { family: font-display, size: 22px, weight: 600, tracking: -0.02 * 22px };
     out property <TextStyle> type-stat: { family: font-display, size: 24px, weight: 600, tracking: -0.02 * 24px };
+    // PROVISÓRIO (Analytics): valor dos cartões de metas quantitativas (Analytics.dc.html, 18/600).
+    out property <TextStyle> type-stat-compact: { family: font-display, size: 18px, weight: 600, tracking: -0.02 * 18px };
     out property <TextStyle> type-section: { family: font-body, size: 17px, weight: 600, tracking: 0px };
     out property <TextStyle> type-card-title: { family: font-body, size: 15px, weight: 600, tracking: 0px };
     out property <TextStyle> type-body: { family: font-body, size: 14px, weight: 400, tracking: 0px };
@@ -198,6 +214,24 @@ export global Theme {
     out property <length> heatmap-gap-compact: 2px;
     out property <length> heatmap-radius-compact: 3px;
 
+    // Gráficos da tela Analytics (PROVISÓRIO: medidas do Analytics.dc.html, sem token no handoff).
+    out property <length> chart-line-height: 150px;
+    out property <length> chart-bars-height: 120px;
+    out property <length> chart-bars-height-compact: 110px;
+    out property <length> chart-bar-radius: 3px;
+    out property <length> chart-bar-gap: 3px;
+    out property <length> chart-spark-height: 28px;
+    out property <length> chart-spark-radius: 2px;
+    out property <length> chart-spark-gap: 2px;
+    out property <length> chart-swatch: 10px;
+    out property <length> chart-meter: 10px;
+    out property <length> chart-stroke: 2.5px;
+    out property <length> chart-stroke-thin: 2px;
+    out property <length> chart-point: 10px;
+    out property <length> chart-label-day: 30px;
+    out property <length> chart-label-value: 36px;
+    out property <length> chart-label-rate: 40px;
+
     // Ícones (SVG 24×24 desenhados em 16–22; o + do FAB usa 26).
     out property <length> icon-xs: 12px;
     out property <length> icon-s: 16px;
@@ -213,6 +247,8 @@ export global Theme {
     out property <float> opacity-outside-month: 0.55;
     // PROVISÓRIO (onda 1): feedback de toque em botões sem fundo próprio (+250 ml, blocos de água).
     out property <float> opacity-pressed: 0.7;
+    // PROVISÓRIO (Analytics): tom claro das barras (dias que não atingem a meta, dia em andamento).
+    out property <float> opacity-chart-muted: 0.4;
 
     // ---------- Movimento (zera com reduce-motion) ----------
     // Toque em botão: 120 ms ease-out.

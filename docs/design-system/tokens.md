@@ -68,6 +68,7 @@ Rectangle { background: Theme.surface; border-color: Theme.line; border-radius: 
 | `missed`, `missed-soft`, `on-missed` | Não cumprido e ações destrutivas (Excluir, Apagar tudo). `on-missed` é o texto sobre `missed` cheio. |
 | `toggle-off`, `toggle-knob-off` | Toggle desligado. Ligado usa `accent` e `on-accent`. |
 | `snackbar`, `snackbar-text`, `snackbar-action` | Snackbar com cores invertidas ao tema. |
+| `preview-light-*`, `preview-dark-*`, `preview-system-ink` | Miniaturas de tema de Configurações › Aparência (`bg`, `card`, `ink`, `accent` de cada tema, mais o cinza da miniatura "Sistema"). Constantes, iguais nos dois modos: cada miniatura mostra a paleta do próprio tema, não a do tema atual. Só em `Theme`; faltam em `tokens.json` (somente leitura). |
 
 ### Categorias
 

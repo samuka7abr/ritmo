@@ -1,27 +1,448 @@
 // Ritmo · Configurações. Tela empilhada (seta de voltar). Spec: docs/telas/configuracoes.md.
-// PLACEHOLDER (onda 1.5): só a aparência (Claro, Escuro, Sistema), para exercitar o tema
-// controlado pelo Rust. O resto da tela é da sessão S4.
+// Referência visual: docs/ritmo-design-handoff/screens/Settings.dc.html.
+//
+// O .slint só exibe: o Rust (crates/ritmo-ui/src/screens/configuracoes.rs) lê e grava as
+// configurações e os dados locais, e decide quais diálogos estão abertos. Tudo que está marcado
+// PROVISÓRIO é decisão sem doc, a confirmar (ver a spec da tela).
 
 import { Theme } from "../theme.slint";
+import { Icons } from "../icons.slint";
 import { HeaderLeading } from "../types.slint";
-import { Label, Card, Segmented, ScreenHeader } from "../components.slint";
+import { Label, Card, Toggle, ScreenHeader, Icon, BottomSheet, ConfirmDialog } from "../components.slint";
 import { Nav } from "../nav.slint";
+
+// Diálogos locais da tela (padrão visual do ConfirmDelete). Só um por vez.
+// PROVISÓRIO: apagar tudo é confirmação dupla (docs/dominio/backup.md, Em aberto 2).
+export enum ConfiguracoesDialog { none, import-backup, wipe-first, wipe-second }
+
+// Seletor simples local de "Primeiro dia da semana" e "Tela inicial" (PROVISÓRIO: não desenhado).
+export enum ConfiguracoesPicker { none, week-first-day, home-screen }
+
+// Tom da mensagem curta de resultado de backup. Forma + cor: cada tom tem o seu ícone.
+export enum ConfiguracoesNoticeKind { none, success, error, info }
 
 export global ConfiguracoesState {
     // Aparência: 0 = Claro, 1 = Escuro, 2 = Sistema (`setting.theme`).
     in property <int> theme-index: 2;
 
+    // Notificações locais.
+    in property <bool> notify-reminders: true;
+    in property <bool> notify-summary: true;
+    in property <bool> notify-streak-risk: true;
+    in property <bool> notify-dnd: true;
+    // "Todos os dias às 21:00", "Avisa às 20:00 se houver pendências", "22:00 – 07:00".
+    // PROVISÓRIO: os horários vêm das configurações mas não são editáveis (não há seletor).
+    in property <string> summary-subtitle: "Todos os dias às 21:00";
+    in property <string> streak-risk-subtitle: "Avisa às 20:00 se houver pendências";
+    in property <string> dnd-subtitle: "22:00 – 07:00";
+    // PROVISÓRIO: aviso curto quando o Android não permite notificações. Vazio = sem aviso.
+    in property <string> permission-notice;
+
+    // Unidades: índice do segmento (ml|oz, kcal|kJ, kg|lb, 24h|12h).
+    in property <int> water-unit: 0;
+    in property <int> energy-unit: 0;
+    in property <int> weight-unit: 0;
+    in property <int> time-format: 0;
+
+    // Preferências gerais. Primeiro dia: 0 = Domingo, 1 = Segunda. Tela inicial: 0 = Dashboard,
+    // 1 = Calendário, 2 = Hábitos, 3 = Analytics.
+    in property <int> week-first-day: 0;
+    in property <int> home-screen: 0;
+    in property <bool> haptics: true;
+    in property <bool> sounds: false;
+    in property <bool> confirm-uncheck: false;
+
+    // Dados locais.
+    in property <string> storage-title: "0,0 MB neste dispositivo";
+    in property <string> storage-subtitle: "0 registros · nenhum backup ainda";
+    in property <string> result-text;
+    in property <ConfiguracoesNoticeKind> result-kind: ConfiguracoesNoticeKind.none;
+
+    in property <ConfiguracoesDialog> dialog: ConfiguracoesDialog.none;
+    in property <ConfiguracoesPicker> picker: ConfiguracoesPicker.none;
+
     callback select-theme(int);
+    // Liga ou desliga: "reminders", "summary", "streak-risk", "dnd", "haptics", "sounds",
+    // "confirm-uncheck".
+    callback set-flag(string, bool);
+    // Troca a unidade: "water", "energy", "weight", "time".
+    callback select-unit(string, int);
+    callback open-picker(ConfiguracoesPicker);
+    callback close-picker();
+    callback select-week-first-day(int);
+    callback select-home-screen(int);
+    callback export-backup();
+    callback ask-import();
+    callback confirm-import();
+    callback cancel-import();
+    callback ask-wipe();
+    callback confirm-wipe();
+    callback cancel-wipe();
 }
+
+// ---------------------------------------------------------------- aparência
+
+// Painel da miniatura de tema, desenhado com a paleta dada. Geometria do Settings.dc.html
+// (barra 40% × 6, duas linhas de 16, ponto de 8): ilustração, não token.
+component PreviewPanel inherits Rectangle {
+    in property <color> card;
+    in property <color> ink;
+    in property <color> accent;
+
+    Rectangle {
+        x: 8px;
+        y: 8px;
+        width: parent.width * 40%;
+        height: 6px;
+        border-radius: 3px;
+        background: root.ink;
+    }
+    Rectangle {
+        x: 8px;
+        y: 20px;
+        width: parent.width - 16px;
+        height: 16px;
+        border-radius: 5px;
+        background: root.card;
+    }
+    Rectangle {
+        x: 8px;
+        y: 40px;
+        width: parent.width - 16px;
+        height: 16px;
+        border-radius: 5px;
+        background: root.card;
+    }
+    Rectangle {
+        x: parent.width - 20px;
+        y: 24px;
+        width: 8px;
+        height: 8px;
+        border-radius: 4px;
+        background: root.accent;
+    }
+}
+
+// Miniatura de tela de cada tema. 0 = Claro, 1 = Escuro, 2 = Sistema (metade clara, metade
+// escura). Sempre a paleta do próprio tema, não a do tema atual (tokens `preview-*`).
+component ThemePreview inherits Rectangle {
+    in property <int> kind;
+
+    height: 62px;
+    border-radius: Theme.radius-chip;
+    clip: true;
+    background: root.kind == 1 ? Theme.preview-dark-bg : Theme.preview-light-bg;
+
+    if root.kind != 2: PreviewPanel {
+        width: parent.width;
+        height: parent.height;
+        card: root.kind == 1 ? Theme.preview-dark-card : Theme.preview-light-card;
+        ink: root.kind == 1 ? Theme.preview-dark-ink : Theme.preview-light-ink;
+        accent: root.kind == 1 ? Theme.preview-dark-accent : Theme.preview-light-accent;
+    }
+    if root.kind == 2: Rectangle {
+        x: 0px;
+        width: parent.width / 2;
+        clip: true;
+        PreviewPanel {
+            x: 0px;
+            width: parent.width * 2;
+            height: parent.height;
+            card: Theme.preview-light-card;
+            ink: Theme.preview-system-ink;
+            accent: Theme.preview-light-accent;
+        }
+    }
+    if root.kind == 2: Rectangle {
+        x: parent.width / 2;
+        width: parent.width / 2;
+        background: Theme.preview-dark-bg;
+        clip: true;
+        PreviewPanel {
+            x: -parent.width;
+            width: parent.width * 2;
+            height: parent.height;
+            card: Theme.preview-dark-card;
+            ink: Theme.preview-system-ink;
+            accent: Theme.preview-dark-accent;
+        }
+    }
+}
+
+// Cartão de tema: borda de 2 px em `accent` quando selecionado. Forma + cor: o selecionado
+// também ganha um check antes do nome e o nome em negrito (nunca só a cor da borda).
+component ThemeOption inherits Rectangle {
+    in property <string> label;
+    in property <int> kind;
+    in property <bool> selected;
+    callback clicked();
+
+    // Três colunas iguais (`minmax(0, 1fr)` do .dc.html): largura preferida zero.
+    horizontal-stretch: 1;
+    preferred-width: 0px;
+    background: Theme.surface;
+    border-radius: Theme.radius-row;
+    border-width: Theme.border-strong;
+    border-color: root.selected ? Theme.accent : Theme.line;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-checkable: true;
+    accessible-checked: root.selected;
+    accessible-action-default => {
+        root.clicked();
+    }
+
+    TouchArea {
+        clicked => {
+            root.clicked();
+        }
+    }
+    VerticalLayout {
+        padding: Theme.space-m;
+        spacing: Theme.space-s;
+        ThemePreview {
+            kind: root.kind;
+        }
+        HorizontalLayout {
+            alignment: center;
+            spacing: Theme.space-xs;
+            if root.selected: VerticalLayout {
+                alignment: center;
+                Icon {
+                    source: Icons.check;
+                    tint: Theme.accent;
+                    size: Theme.icon-xs;
+                }
+            }
+            Label {
+                text: root.label;
+                text-style: Theme.type-control;
+                font-weight: root.selected ? Theme.weight-bold : Theme.weight-semibold;
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------- linhas e controles
+
+// Linha de um grupo: rótulo 14/600 com subtítulo opcional 12 e o controle (@children) à
+// direita. Altura mínima 58; linha separadora de 1 px `line` no topo, menos na primeira.
+// Com `tappable`, a linha inteira é tocável (≥ 44).
+component SettingsRow inherits Rectangle {
+    in property <string> label;
+    in property <string> subtitle;
+    in property <bool> separated: true;
+    in property <bool> tappable: false;
+    callback clicked();
+
+    // Medida do Settings.dc.html (min-height 58).
+    min-height: 58px;
+
+    if root.tappable: Rectangle {
+        accessible-role: button;
+        accessible-label: root.label;
+        accessible-action-default => {
+            root.clicked();
+        }
+
+        TouchArea {
+            clicked => {
+                root.clicked();
+            }
+        }
+    }
+    if root.separated: Rectangle {
+        y: 0px;
+        height: Theme.border-thin;
+        background: Theme.line;
+    }
+    HorizontalLayout {
+        padding-left: Theme.space-l;
+        padding-right: Theme.space-l;
+        spacing: Theme.space-m;
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            spacing: Theme.space-xxs;
+            Label {
+                text: root.label;
+                text-style: Theme.type-body;
+                font-weight: Theme.weight-semibold;
+            }
+            if root.subtitle != "": Label {
+                text: root.subtitle;
+                text-style: Theme.type-caption;
+                color: Theme.text-muted;
+                wrap: word-wrap;
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            @children
+        }
+    }
+}
+
+// Segmentado curto à direita da linha (ml | oz). Trilho `surface-2`; item ativo
+// `segmented-active` (D12) em negrito. O toque de cada item cobre 48 de altura.
+component UnitSegment inherits Rectangle {
+    in property <[string]> options;
+    in property <int> current: 0;
+    callback selected(int);
+
+    background: Theme.surface-2;
+    border-radius: Theme.radius-item;
+    accessible-role: tab-list;
+
+    HorizontalLayout {
+        padding: Theme.space-xs;
+        spacing: Theme.space-xxs;
+        for option[i] in root.options: Rectangle {
+            // Medidas do Settings.dc.html: item de 48 de largura mínima.
+            min-width: 48px;
+            height: 32px;
+            border-radius: Theme.radius-chip;
+            background: i == root.current ? Theme.segmented-active : transparent;
+            animate background { duration: Theme.motion-control; easing: ease-out; }
+            accessible-role: tab;
+            accessible-label: option;
+            accessible-item-selectable: true;
+            accessible-item-selected: i == root.current;
+            accessible-action-default => {
+                root.selected(i);
+            }
+
+            TouchArea {
+                y: -Theme.space-s;
+                height: parent.height + 2 * Theme.space-s;
+                clicked => {
+                    root.selected(i);
+                }
+            }
+            Label {
+                width: parent.width;
+                height: parent.height;
+                text: option;
+                text-style: Theme.type-caption;
+                font-weight: Theme.weight-bold;
+                color: i == root.current ? Theme.text : Theme.text-muted;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+        }
+    }
+}
+
+// Botão de 44 de altura de "Dados locais" (Exportar, Importar, Apagar). `destructive`: texto
+// em `missed` e borda `missed-soft`, sem fundo.
+component DataButton inherits Rectangle {
+    in property <string> text;
+    in property <image> icon;
+    in property <bool> destructive: false;
+    callback clicked();
+
+    // Colunas iguais quando há dois botões lado a lado.
+    horizontal-stretch: 1;
+    preferred-width: 0px;
+    height: Theme.touch-min;
+    border-radius: Theme.radius-item;
+    border-width: Theme.border-thin;
+    border-color: root.destructive ? Theme.missed-soft : Theme.line;
+    background: root.destructive ? (touch.pressed ? Theme.missed-soft : transparent)
+        : (touch.pressed ? Theme.line : Theme.surface-2);
+    animate background { duration: Theme.motion-fast; easing: ease-out; }
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-action-default => {
+        root.clicked();
+    }
+
+    touch := TouchArea {
+        clicked => {
+            root.clicked();
+        }
+    }
+    HorizontalLayout {
+        alignment: center;
+        spacing: Theme.space-s;
+        if root.icon.width > 0: VerticalLayout {
+            alignment: center;
+            Icon {
+                source: root.icon;
+                tint: root.destructive ? Theme.missed : Theme.text;
+                size: Theme.icon-s;
+            }
+        }
+        Label {
+            text: root.text;
+            text-style: Theme.type-control;
+            color: root.destructive ? Theme.missed : Theme.text;
+            vertical-alignment: center;
+        }
+    }
+}
+
+// Mensagem curta com ícone (resultado de backup, aviso de permissão). O ícone dá a forma:
+// check (sucesso), × (erro), i (informação).
+component NoticeLine inherits Rectangle {
+    in property <string> text;
+    in property <ConfiguracoesNoticeKind> kind: ConfiguracoesNoticeKind.info;
+
+    accessible-role: AccessibleRole.text;
+    accessible-label: root.text;
+
+    HorizontalLayout {
+        spacing: Theme.space-s;
+        VerticalLayout {
+            alignment: start;
+            Icon {
+                source: root.kind == ConfiguracoesNoticeKind.success ? Icons.check
+                    : root.kind == ConfiguracoesNoticeKind.error ? Icons.x
+                    : Icons.info;
+                tint: root.kind == ConfiguracoesNoticeKind.success ? Theme.accent
+                    : root.kind == ConfiguracoesNoticeKind.error ? Theme.missed
+                    : Theme.text-muted;
+                size: Theme.icon-s;
+            }
+        }
+        Label {
+            horizontal-stretch: 1;
+            text: root.text;
+            text-style: Theme.type-caption;
+            color: root.kind == ConfiguracoesNoticeKind.error ? Theme.missed : Theme.text-muted;
+            wrap: word-wrap;
+        }
+    }
+}
+
+// Título de grupo: 12/700 caixa alta, `text-muted`.
+component GroupTitle inherits Label {
+    text-style: Theme.type-label-caps;
+    color: Theme.text-muted;
+}
+
+// ---------------------------------------------------------------- tela
 
 export component ConfiguracoesScreen inherits Rectangle {
     background: Theme.bg;
 
+    property <bool> overlay-open: ConfiguracoesState.dialog != ConfiguracoesDialog.none
+        || ConfiguracoesState.picker != ConfiguracoesPicker.none;
+    property <[string]> picker-options: ConfiguracoesState.picker == ConfiguracoesPicker.week-first-day
+        ? ["Domingo", "Segunda"]
+        : ["Dashboard", "Calendário", "Hábitos", "Analytics"];
+    property <int> picker-current: ConfiguracoesState.picker == ConfiguracoesPicker.week-first-day
+        ? ConfiguracoesState.week-first-day
+        : ConfiguracoesState.home-screen;
+    // Medida do Settings.dc.html (min-height 58 das linhas) para a altura do seletor.
+    property <length> option-height: 58px;
+
     VerticalLayout {
-        padding-left: Theme.page-x;
+        // Cabeçalho do .dc.html: padding 16 12 0.
+        padding-top: Theme.space-l;
+        padding-left: Theme.space-m;
         padding-right: Theme.page-x;
-        padding-top: Theme.space-xl;
-        spacing: Theme.space-l;
+        spacing: Theme.space-xl;
 
         ScreenHeader {
             title: "Configurações";
@@ -34,27 +455,462 @@ export component ConfiguracoesScreen inherits Rectangle {
         Flickable {
             vertical-stretch: 1;
             VerticalLayout {
+                padding-left: Theme.space-s;
                 padding-bottom: Theme.space-xxl;
                 alignment: start;
-                spacing: Theme.space-l;
+                spacing: Theme.space-xxl;
 
-                Label {
-                    text: "APARÊNCIA";
-                    text-style: Theme.type-label-caps;
-                    color: Theme.text-muted;
-                }
-                Segmented {
-                    options: ["Claro", "Escuro", "Sistema"];
-                    current: ConfiguracoesState.theme-index;
-                    selected(index) => {
-                        ConfiguracoesState.select-theme(index);
+                // ---- Aparência
+                VerticalLayout {
+                    spacing: Theme.space-s;
+                    GroupTitle {
+                        text: "APARÊNCIA";
+                    }
+                    HorizontalLayout {
+                        spacing: Theme.space-s;
+                        ThemeOption {
+                            label: "Claro";
+                            kind: 0;
+                            selected: ConfiguracoesState.theme-index == 0;
+                            clicked => {
+                                ConfiguracoesState.select-theme(0);
+                            }
+                        }
+                        ThemeOption {
+                            label: "Escuro";
+                            kind: 1;
+                            selected: ConfiguracoesState.theme-index == 1;
+                            clicked => {
+                                ConfiguracoesState.select-theme(1);
+                            }
+                        }
+                        ThemeOption {
+                            label: "Sistema";
+                            kind: 2;
+                            selected: ConfiguracoesState.theme-index == 2;
+                            clicked => {
+                                ConfiguracoesState.select-theme(2);
+                            }
+                        }
                     }
                 }
-                Card {
+
+                // ---- Notificações locais
+                VerticalLayout {
+                    spacing: Theme.space-s;
+                    GroupTitle {
+                        text: "NOTIFICAÇÕES LOCAIS";
+                    }
+                    Card {
+                        content-padding: 0px;
+                        content-spacing: 0px;
+                        SettingsRow {
+                            separated: false;
+                            label: "Lembretes de hábitos";
+                            subtitle: "Usa o horário definido em cada hábito";
+                            Toggle {
+                                on: ConfiguracoesState.notify-reminders;
+                                accessible-label: "Lembretes de hábitos";
+                                toggled(value) => {
+                                    ConfiguracoesState.set-flag("reminders", value);
+                                }
+                            }
+                        }
+                        SettingsRow {
+                            label: "Resumo do dia";
+                            subtitle: ConfiguracoesState.summary-subtitle;
+                            Toggle {
+                                on: ConfiguracoesState.notify-summary;
+                                accessible-label: "Resumo do dia";
+                                toggled(value) => {
+                                    ConfiguracoesState.set-flag("summary", value);
+                                }
+                            }
+                        }
+                        SettingsRow {
+                            label: "Sequência em risco";
+                            subtitle: ConfiguracoesState.streak-risk-subtitle;
+                            Toggle {
+                                on: ConfiguracoesState.notify-streak-risk;
+                                accessible-label: "Sequência em risco";
+                                toggled(value) => {
+                                    ConfiguracoesState.set-flag("streak-risk", value);
+                                }
+                            }
+                        }
+                        SettingsRow {
+                            label: "Não perturbe";
+                            subtitle: ConfiguracoesState.dnd-subtitle;
+                            Toggle {
+                                on: ConfiguracoesState.notify-dnd;
+                                accessible-label: "Não perturbe";
+                                toggled(value) => {
+                                    ConfiguracoesState.set-flag("dnd", value);
+                                }
+                            }
+                        }
+                    }
+                    if ConfiguracoesState.permission-notice != "": NoticeLine {
+                        text: ConfiguracoesState.permission-notice;
+                        kind: ConfiguracoesNoticeKind.info;
+                    }
+                }
+
+                // ---- Unidades de medida
+                VerticalLayout {
+                    spacing: Theme.space-s;
+                    GroupTitle {
+                        text: "UNIDADES DE MEDIDA";
+                    }
+                    Card {
+                        content-padding: 0px;
+                        content-spacing: 0px;
+                        SettingsRow {
+                            separated: false;
+                            label: "Água";
+                            UnitSegment {
+                                options: ["ml", "oz"];
+                                current: ConfiguracoesState.water-unit;
+                                selected(index) => {
+                                    ConfiguracoesState.select-unit("water", index);
+                                }
+                            }
+                        }
+                        SettingsRow {
+                            label: "Energia";
+                            UnitSegment {
+                                options: ["kcal", "kJ"];
+                                current: ConfiguracoesState.energy-unit;
+                                selected(index) => {
+                                    ConfiguracoesState.select-unit("energy", index);
+                                }
+                            }
+                        }
+                        SettingsRow {
+                            label: "Peso";
+                            UnitSegment {
+                                options: ["kg", "lb"];
+                                current: ConfiguracoesState.weight-unit;
+                                selected(index) => {
+                                    ConfiguracoesState.select-unit("weight", index);
+                                }
+                            }
+                        }
+                        SettingsRow {
+                            label: "Formato de hora";
+                            UnitSegment {
+                                options: ["24h", "12h"];
+                                current: ConfiguracoesState.time-format;
+                                selected(index) => {
+                                    ConfiguracoesState.select-unit("time", index);
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // ---- Preferências gerais
+                VerticalLayout {
+                    spacing: Theme.space-s;
+                    GroupTitle {
+                        text: "PREFERÊNCIAS GERAIS";
+                    }
+                    Card {
+                        content-padding: 0px;
+                        content-spacing: 0px;
+                        SettingsRow {
+                            separated: false;
+                            tappable: true;
+                            label: "Primeiro dia da semana";
+                            clicked => {
+                                ConfiguracoesState.open-picker(ConfiguracoesPicker.week-first-day);
+                            }
+                            HorizontalLayout {
+                                spacing: Theme.space-xs;
+                                Label {
+                                    text: ConfiguracoesState.week-first-day == 1 ? "Segunda" : "Domingo";
+                                    text-style: Theme.type-control;
+                                    font-weight: Theme.weight-regular;
+                                    color: Theme.text-muted;
+                                    vertical-alignment: center;
+                                }
+                                VerticalLayout {
+                                    alignment: center;
+                                    Icon {
+                                        source: Icons.chevron-right;
+                                        tint: Theme.text-muted;
+                                        size: Theme.icon-s;
+                                    }
+                                }
+                            }
+                        }
+                        SettingsRow {
+                            tappable: true;
+                            label: "Tela inicial";
+                            clicked => {
+                                ConfiguracoesState.open-picker(ConfiguracoesPicker.home-screen);
+                            }
+                            HorizontalLayout {
+                                spacing: Theme.space-xs;
+                                Label {
+                                    text: ["Dashboard", "Calendário", "Hábitos", "Analytics"][ConfiguracoesState.home-screen];
+                                    text-style: Theme.type-control;
+                                    font-weight: Theme.weight-regular;
+                                    color: Theme.text-muted;
+                                    vertical-alignment: center;
+                                }
+                                VerticalLayout {
+                                    alignment: center;
+                                    Icon {
+                                        source: Icons.chevron-right;
+                                        tint: Theme.text-muted;
+                                        size: Theme.icon-s;
+                                    }
+                                }
+                            }
+                        }
+                        SettingsRow {
+                            label: "Vibração ao concluir";
+                            Toggle {
+                                on: ConfiguracoesState.haptics;
+                                accessible-label: "Vibração ao concluir";
+                                toggled(value) => {
+                                    ConfiguracoesState.set-flag("haptics", value);
+                                }
+                            }
+                        }
+                        SettingsRow {
+                            label: "Sons de conclusão";
+                            Toggle {
+                                on: ConfiguracoesState.sounds;
+                                accessible-label: "Sons de conclusão";
+                                toggled(value) => {
+                                    ConfiguracoesState.set-flag("sounds", value);
+                                }
+                            }
+                        }
+                        SettingsRow {
+                            label: "Confirmar ao desmarcar";
+                            subtitle: "Evita desfazer registros por engano";
+                            Toggle {
+                                on: ConfiguracoesState.confirm-uncheck;
+                                accessible-label: "Confirmar ao desmarcar";
+                                toggled(value) => {
+                                    ConfiguracoesState.set-flag("confirm-uncheck", value);
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // ---- Dados locais
+                VerticalLayout {
+                    spacing: Theme.space-s;
+                    GroupTitle {
+                        text: "DADOS LOCAIS";
+                    }
+                    Card {
+                        HorizontalLayout {
+                            spacing: Theme.space-m;
+                            Rectangle {
+                                width: Theme.category-icon;
+                                height: Theme.category-icon;
+                                border-radius: Theme.radius-item;
+                                background: Theme.accent-soft;
+                                Icon {
+                                    source: Icons.database;
+                                    tint: Theme.accent;
+                                    size: Theme.icon-m;
+                                    x: (parent.width - self.width) / 2;
+                                    y: (parent.height - self.height) / 2;
+                                }
+                            }
+                            VerticalLayout {
+                                horizontal-stretch: 1;
+                                alignment: center;
+                                spacing: Theme.space-xxs;
+                                Label {
+                                    text: ConfiguracoesState.storage-title;
+                                    text-style: Theme.type-body;
+                                    font-weight: Theme.weight-semibold;
+                                }
+                                Label {
+                                    text: ConfiguracoesState.storage-subtitle;
+                                    text-style: Theme.type-caption;
+                                    color: Theme.text-muted;
+                                    wrap: word-wrap;
+                                }
+                            }
+                        }
+                        HorizontalLayout {
+                            spacing: Theme.space-s;
+                            DataButton {
+                                text: "Exportar backup";
+                                icon: Icons.download;
+                                clicked => {
+                                    ConfiguracoesState.export-backup();
+                                }
+                            }
+                            DataButton {
+                                text: "Importar backup";
+                                icon: Icons.upload;
+                                clicked => {
+                                    ConfiguracoesState.ask-import();
+                                }
+                            }
+                        }
+                        HorizontalLayout {
+                            DataButton {
+                                text: "Apagar todos os dados";
+                                destructive: true;
+                                clicked => {
+                                    ConfiguracoesState.ask-wipe();
+                                }
+                            }
+                        }
+                        if ConfiguracoesState.result-kind != ConfiguracoesNoticeKind.none: NoticeLine {
+                            text: ConfiguracoesState.result-text;
+                            kind: ConfiguracoesState.result-kind;
+                        }
+                    }
+                }
+
+                // ---- Rodapé
+                // PROVISÓRIO: a versão é a do design (1.0.0); ligar à versão do app quando houver
+                // release.
+                Label {
+                    text: "Ritmo 1.0.0 · 100% offline\nSeus dados ficam apenas neste aparelho.";
+                    text-style: Theme.type-caption;
+                    color: Theme.text-muted;
+                    horizontal-alignment: center;
+                    wrap: word-wrap;
+                }
+            }
+        }
+    }
+
+    // ---- Voltar fecha o diálogo ou o seletor aberto antes de sair da tela. O foco vai para
+    // este escopo quando uma camada abre; Escape e a tecla voltar do Android chegam aqui antes
+    // do `Nav.back()` do app.slint e só são aceitos quando há uma camada aberta.
+    overlay-keys := FocusScope {
+        width: 0px;
+        height: 0px;
+        key-pressed(event) => {
+            if (root.overlay-open && (event.text == Key.Escape || event.text == Key.Back)) {
+                if (ConfiguracoesState.dialog == ConfiguracoesDialog.import-backup) {
+                    ConfiguracoesState.cancel-import();
+                } else if (ConfiguracoesState.dialog != ConfiguracoesDialog.none) {
+                    ConfiguracoesState.cancel-wipe();
+                } else {
+                    ConfiguracoesState.close-picker();
+                }
+                return accept;
+            }
+            return reject;
+        }
+    }
+    changed overlay-open => {
+        if (root.overlay-open) {
+            overlay-keys.focus();
+        }
+    }
+
+    // ---- Diálogos de importar e apagar tudo (PROVISÓRIO: textos sem doc).
+    ConfirmDialog {
+        width: parent.width;
+        height: parent.height;
+        open: ConfiguracoesState.dialog != ConfiguracoesDialog.none;
+        destructive: true;
+        icon: ConfiguracoesState.dialog == ConfiguracoesDialog.import-backup ? Icons.upload : Icons.trash;
+        title: ConfiguracoesState.dialog == ConfiguracoesDialog.import-backup ? "Importar backup?"
+            : ConfiguracoesState.dialog == ConfiguracoesDialog.wipe-first ? "Apagar todos os dados?"
+            : "Tem certeza? Esta é a última confirmação.";
+        message: ConfiguracoesState.dialog == ConfiguracoesDialog.import-backup
+            ? "Os dados atuais deste aparelho serão substituídos pelos do arquivo. Não é possível desfazer."
+            : ConfiguracoesState.dialog == ConfiguracoesDialog.wipe-first
+            ? "Hábitos, registros, refeições, água e templates criados por você serão apagados deste aparelho. Não é possível desfazer."
+            : "Todos os dados serão apagados agora. Não é possível desfazer.";
+        hint: ConfiguracoesState.dialog == ConfiguracoesDialog.wipe-first
+            ? "Quer guardar uma cópia? Cancele e use Exportar backup antes."
+            : "";
+        confirm-text: ConfiguracoesState.dialog == ConfiguracoesDialog.import-backup ? "Escolher arquivo e importar"
+            : ConfiguracoesState.dialog == ConfiguracoesDialog.wipe-first ? "Continuar"
+            : "Apagar tudo";
+        confirmed => {
+            if (ConfiguracoesState.dialog == ConfiguracoesDialog.import-backup) {
+                ConfiguracoesState.confirm-import();
+            } else {
+                ConfiguracoesState.confirm-wipe();
+            }
+        }
+        cancelled => {
+            if (ConfiguracoesState.dialog == ConfiguracoesDialog.import-backup) {
+                ConfiguracoesState.cancel-import();
+            } else {
+                ConfiguracoesState.cancel-wipe();
+            }
+        }
+    }
+
+    // ---- Seletor simples de "Primeiro dia da semana" e "Tela inicial" (PROVISÓRIO).
+    BottomSheet {
+        width: parent.width;
+        height: parent.height;
+        open: ConfiguracoesState.picker != ConfiguracoesPicker.none;
+        sheet-height: Theme.space-section * 4 + root.picker-options.length * root.option-height;
+        dismissed => {
+            ConfiguracoesState.close-picker();
+        }
+
+        Label {
+            text: ConfiguracoesState.picker == ConfiguracoesPicker.week-first-day ? "Primeiro dia da semana" : "Tela inicial";
+            text-style: Theme.type-sheet-title;
+        }
+        VerticalLayout {
+            for option[i] in root.picker-options: Rectangle {
+                height: root.option-height;
+                accessible-role: button;
+                accessible-label: option;
+                accessible-checkable: true;
+                accessible-checked: i == root.picker-current;
+                accessible-action-default => {
+                    if (ConfiguracoesState.picker == ConfiguracoesPicker.week-first-day) {
+                        ConfiguracoesState.select-week-first-day(i);
+                    } else {
+                        ConfiguracoesState.select-home-screen(i);
+                    }
+                }
+
+                TouchArea {
+                    clicked => {
+                        if (ConfiguracoesState.picker == ConfiguracoesPicker.week-first-day) {
+                            ConfiguracoesState.select-week-first-day(i);
+                        } else {
+                            ConfiguracoesState.select-home-screen(i);
+                        }
+                    }
+                }
+                if i > 0: Rectangle {
+                    y: 0px;
+                    height: Theme.border-thin;
+                    background: Theme.line;
+                }
+                HorizontalLayout {
+                    spacing: Theme.space-m;
                     Label {
-                        text: "Tela em construção.";
-                        text-style: Theme.type-caption;
-                        color: Theme.text-muted;
+                        horizontal-stretch: 1;
+                        text: option;
+                        text-style: Theme.type-card-title;
+                        font-weight: i == root.picker-current ? Theme.weight-bold : Theme.weight-semibold;
+                        vertical-alignment: center;
+                    }
+                    if i == root.picker-current: VerticalLayout {
+                        alignment: center;
+                        Icon {
+                            source: Icons.check;
+                            tint: Theme.accent;
+                            size: Theme.icon-m;
+                        }
                     }
                 }
             }
