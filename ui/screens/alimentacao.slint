@@ -11,7 +11,7 @@
 import { Theme } from "../theme.slint";
 import { Icons } from "../icons.slint";
 import { Category, HeaderLeading, RingSize } from "../types.slint";
-import { Label, Card, HeroCard, Icon, ProgressBar, ProgressRing, ScreenHeader } from "../components.slint";
+import { Label, Card, HeroCard, Icon, ProgressBar, ProgressRing, ScreenHeader, DashedBorder } from "../components.slint";
 import { Nav } from "../nav.slint";
 
 // Nutriente com cor própria (proteínas = estudos, carboidratos = alimentação, gorduras =
@@ -165,38 +165,6 @@ component DashedLine inherits Rectangle {
         x: index * root.pitch;
         width: min(root.dash, root.width - self.x);
         background: root.tint;
-    }
-}
-
-// Borda tracejada de retângulo arredondado (traços de 4 e vãos de 3, como o `DashedBorder`).
-// O Path do Slint encaixa o desenho no elemento preservando a proporção (`contain`) e descontando
-// a espessura; com o viewbox do `DashedBorder` isso encolhe formas largas ou altas (a linha
-// `Adicionar refeição` ficava 7 px mais estreita de cada lado). Aqui o viewbox é a caixa do
-// próprio traço, então o desenho ocupa o elemento inteiro.
-component DashedFrame inherits Rectangle {
-    in property <length> radius;
-    in property <length> thickness: Theme.border-strong;
-    in property <color> tint: Theme.line;
-
-    property <float> w: root.width / 1px;
-    property <float> h: root.height / 1px;
-    property <float> t: root.thickness / 1px;
-    property <float> x0: root.t / 2;
-    property <float> x1: root.w - root.t / 2;
-    property <float> y1: root.h - root.t / 2;
-    property <float> r: max(root.radius / 1px - root.t / 2, 0.01);
-
-    Path {
-        width: parent.width;
-        height: parent.height;
-        viewbox-x: root.x0;
-        viewbox-y: root.x0;
-        viewbox-width: root.w - root.t;
-        viewbox-height: root.h - root.t;
-        commands: "M \{root.x0 + root.r} \{root.x0} L \{root.x1 - root.r} \{root.x0} A \{root.r} \{root.r} 0 0 1 \{root.x1} \{root.x0 + root.r} L \{root.x1} \{root.y1 - root.r} A \{root.r} \{root.r} 0 0 1 \{root.x1 - root.r} \{root.y1} L \{root.x0 + root.r} \{root.y1} A \{root.r} \{root.r} 0 0 1 \{root.x0} \{root.y1 - root.r} L \{root.x0} \{root.x0 + root.r} A \{root.r} \{root.r} 0 0 1 \{root.x0 + root.r} \{root.x0} Z";
-        stroke: root.tint;
-        stroke-width: root.thickness;
-        stroke-dash-array: [4px, 3px];
     }
 }
 
@@ -491,7 +459,7 @@ component AddMealRow inherits Rectangle {
         root.clicked();
     }
 
-    DashedFrame {
+    DashedBorder {
         width: parent.width;
         height: parent.height;
         radius: Theme.radius-row;
@@ -638,7 +606,7 @@ component WeekChart inherits Rectangle {
                 accessible-role: AccessibleRole.text;
                 accessible-label: day.description;
 
-                if day.today && day.has-data: DashedFrame {
+                if day.today && day.has-data: DashedBorder {
                     width: parent.width;
                     height: parent.height;
                     radius: Theme.week-bar-radius;

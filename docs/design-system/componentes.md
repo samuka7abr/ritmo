@@ -80,7 +80,7 @@ Auxiliares:
 | `Label` | `Text` com estilo da escala | `text-style` (`Theme.type-*`, padrão `type-body`); `color` padrão `text` |
 | `Icon` | `Image` tingida por `colorize` (decorativa para leitor de tela) | `source`, `tint`, `size` (20) |
 | `CategoryIcon` | Quadrado 40, raio 12, fundo `category-soft`, ícone 20 | `category`, `icon` (padrão: `Icons.category`); `width`/`height` mudam o tamanho |
-| `DashedBorder` | Borda tracejada de retângulo/círculo | `radius`, `thickness` (2), `tint` (`line`) |
+| `DashedBorder` | Borda tracejada de retângulo/círculo; ocupa a caixa inteira do elemento, em qualquer proporção | `radius`, `thickness` (2), `tint` (`line`) |
 | `RitmoWindow` | Base de janela: `default-font-family`, fundo `bg` | herda `Window` |
 | `Icons` (global) | Registro dos ícones | `Icons.check` etc.; `category(Category)`, `by-name(string)` |
 
@@ -93,6 +93,7 @@ Auxiliares:
 - **Segmentado:** item ativo em `segmented-active` (Light: `surface`; Dark: `#2A2F2C`, só em `theme.slint`). Sem sombra. A área de cada item cobre os 48 de altura.
 - **Anel:** `ring-size` escolhe diâmetro e traço juntos. Em 100% desenha o anel cheio; abaixo, arco com ponta redonda. O traço é centrado em `(lado − traço) / 2`, alinhado ao trilho (verificado visualmente).
 - **Linha de hábito:** a barra só aparece quando 0 < progresso < 1 e o hábito não está concluído. Concluído: nome em `text-muted`, sem barra e sem o botão inline. O botão "+250 ml" é só de hidratação (`show-quick-add`).
+- **Borda tracejada:** o `Path` do Slint 1.19.1 encaixa o viewbox em `(largura − t) × (altura − t)` preservando a proporção (`contain`). Por isso o viewbox do `DashedBorder` é a caixa do traço central (`viewbox-x/y` = t/2, `viewbox-width/height` = `largura − t` / `altura − t`): a escala fica 1:1 e a borda cobre o elemento inteiro. Com o viewbox `0..largura × 0..altura`, formas largas (a linha `Adicionar refeição`) encolhiam cerca de 7 px por lado. Não compense o tamanho nas telas; passe `width`/`height` do próprio elemento.
 - **Célula de calendário:** o dia neutro (sem nenhum hábito programado) usa `DayStatus.unscheduled`, tracejado (decisão D8). Ver "Célula com número" em [estados-visuais.md](estados-visuais.md).
 - **Bloco de adição rápida de água:** fundo `Theme.category-soft(Category.water)` (10% Light, 15% Dark), texto e ícone em `category-color(water)`. Sem hex próprio (decisão D12). `label` já vem formatado na unidade do usuário; `ml` é canônico.
 - **Navegação:** altura 88 + `bottom-inset` (inset da barra de gestos; ligar a `Window.safe-area-insets.bottom`, que existe no Slint 1.19.1). Item ativo em `accent`, inativo em `text-muted`, rótulo 11 px. Não use `clip` em ancestrais: o FAB sobe 30 px acima da barra e recebe toque ali (verificado com toque sintético).
