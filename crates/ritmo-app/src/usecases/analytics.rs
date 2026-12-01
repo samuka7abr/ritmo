@@ -11,8 +11,10 @@
 //!   unidades canônicas (ml, kcal), sem texto formatado. Só dias fechados entram
 //!   em taxas e médias; o dia neutro (D8) fica fora de todo denominador.
 //!
-//! PROVISÓRIO (onda 2): o cálculo roda na thread de UI, lendo os agregados;
-//! `App` não é `Sync`. Medir com uma base de vários anos antes de mover.
+//! O cálculo roda na thread de UI, lendo os agregados (`App` não é `Sync`):
+//! com o cache cheio leva menos de um quadro mesmo com anos de histórico. O
+//! cache vazio é caro, e a composição o aquece numa thread própria com
+//! `warm_up` (docs/arquitetura/performance.md, docs/pendencias.md#analytics-thread-da-ui).
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -169,6 +171,16 @@ pub fn ensure_aggregates(app: &App, from: NaiveDate, to: NaiveDate) -> AppResult
         return Ok(());
     };
     load_closed(app, from.max(earliest), to, None).map(|_| ())
+}
+
+/// Garante o cache do que a tela lê com mais histórico: os dias fechados desde 1º de janeiro do
+/// ano anterior (período Ano e a comparação com o ano anterior). Com o cache vazio é a leitura
+/// mais cara (docs/arquitetura/performance.md); a composição roda isto numa thread própria ao
+/// abrir o app.
+pub fn warm_up(app: &App) -> AppResult<()> {
+    let today = app.today();
+    let from = NaiveDate::from_ymd_opt(today.year() - 1, 1, 1).unwrap_or(today);
+    ensure_aggregates(app, from, today)
 }
 
 /// Apaga todo o cache de agregados. Quem substitui os dados (importar backup)

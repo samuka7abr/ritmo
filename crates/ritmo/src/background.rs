@@ -90,6 +90,18 @@ fn complete_habit_with(
     Ok(reminders::complete_from_notification(&app, habit_id)?)
 }
 
+/// Preenche o cache de agregados do Analytics (`analytics::warm_up`). Roda numa thread própria ao
+/// abrir o app, com a sua conexão: com o cache vazio, a primeira leitura do Ano leva centenas de ms
+/// (docs/arquitetura/performance.md) e travaria a thread da UI. Idempotente.
+pub fn warm_analytics(db: &Path) -> Result<(), BackgroundError> {
+    warm_analytics_with(db, Box::new(SystemClock))
+}
+
+fn warm_analytics_with(db: &Path, clock: Box<dyn Clock>) -> Result<(), BackgroundError> {
+    let app = open(db, clock, Box::new(NullPlatform::new()))?;
+    Ok(ritmo_app::usecases::analytics::warm_up(&app)?)
+}
+
 /// Título e ação da notificação de um alarme que disparou. `None` = nada a exibir (o hábito já não
 /// existe).
 pub fn describe_alarm(
@@ -241,6 +253,37 @@ mod tests {
         )
         .expect("lê");
         assert_eq!(gone, None, "hábito que não existe não exibe nada");
+    }
+
+    #[test]
+    fn warming_fills_the_analytics_cache_that_the_ui_connection_reads() {
+        let db = seeded();
+        let ui = open(&db.0, clock(), Box::new(NullPlatform::new())).expect("abre a da UI");
+        let first = ritmo_app::testing::date(2025, 1, 1);
+        let before = ui
+            .store()
+            .day_aggregates_between(first, REFERENCE_DATE)
+            .expect("lê");
+        assert!(before.is_empty(), "o seed não traz cache");
+
+        let worker = {
+            let path = db.0.clone();
+            std::thread::spawn(move || warm_analytics_with(&path, clock()))
+        };
+        worker.join().expect("a thread termina").expect("aquece");
+
+        let after = ui
+            .store()
+            .day_aggregates_between(first, REFERENCE_DATE)
+            .expect("lê");
+        assert!(
+            !after.is_empty(),
+            "a UI lê o cache que a outra conexão gravou"
+        );
+        assert!(
+            after.iter().all(|row| row.date < REFERENCE_DATE),
+            "hoje nunca entra no cache"
+        );
     }
 
     #[test]
