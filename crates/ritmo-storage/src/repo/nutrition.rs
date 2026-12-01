@@ -349,4 +349,23 @@ impl NutritionRepo for SqliteStore {
             )?)
         })
     }
+
+    // --- Tela Alimentação ---
+
+    fn meal_descriptions(
+        &self,
+        from: NaiveDate,
+        to: NaiveDate,
+    ) -> AppResult<Vec<(MealId, String)>> {
+        self.read(|conn| {
+            Ok(query_all(
+                conn,
+                "SELECT id, description FROM meal \
+                 WHERE description IS NOT NULL AND date BETWEEN ?1 AND ?2 \
+                 ORDER BY date, time, id",
+                params![date_text(from), date_text(to)],
+                |row| Ok((MealId(row.get(0)?), row.get::<_, String>(1)?)),
+            )?)
+        })
+    }
 }

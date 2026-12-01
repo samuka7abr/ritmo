@@ -1,54 +1,736 @@
 // Ritmo · Sheet Nova refeição (criar ou editar). Sheet por cima de Alimentação (ou da aba
 // de onde veio o Registro rápido). Spec: docs/telas/sheet-nova-refeicao.md.
-// PLACEHOLDER (onda 1.5): título e botão Adicionar. Conteúdo real da sessão S3.
+// Referência visual: docs/ritmo-design-handoff/screens/MealSheet.dc.html.
+//
+// O .slint só exibe e emite intenções. Validação, mensagens de erro, prévia, rótulos e unidades
+// chegam prontos do Rust (crates/ritmo-ui/src/screens/sheet_nova_refeicao.rs). O texto de cada
+// campo é do TextInput (dois sentidos); o Rust o lê, valida e pode reescrevê-lo (chip, edição).
+//
+// Decisões PROVISÓRIAS S1 a S10: ver "Divergências / Em aberto" em docs/telas/sheet-nova-refeicao.md.
 
 import { Theme } from "../theme.slint";
 import { Icons } from "../icons.slint";
-import { Label, PrimaryButton, IconButton, BottomSheet } from "../components.slint";
+import { Category } from "../types.slint";
+import { Label, Icon, IconButton, PrimaryButton, SecondaryButton, TextField, BottomSheet } from "../components.slint";
 import { Nav, Sheet } from "../nav.slint";
 
+// Chip de "Usar refeição salva".
+export struct SheetSavedMeal {
+    id: int,
+    name: string,
+}
+
 export global SheetNovaRefeicaoState {
-    // 0 = nova refeição.
+    // 0 = nova refeição; maior que 0 = edição dessa refeição (S5).
     in property <int> meal-id;
     in property <string> title: "Nova refeição";
+    in property <string> submit-label: "Adicionar refeição";
 
-    // Depois de salvar o sheet fecha (onde o usuário fica: PROVISÓRIO, "Em aberto").
-    callback save();
+    // Refeições salvas. `picked-saved-id` é a escolhida (0 = nenhuma) (S9).
+    in property <[SheetSavedMeal]> saved-meals;
+    in property <int> picked-saved-id;
+
+    // Campos de texto. Nutriente vazio = "Não informado" (nunca 0).
+    in-out property <string> name-text;
+    in-out property <string> time-text;
+    in-out property <string> kcal-text;
+    in-out property <string> protein-text;
+    in-out property <string> carbs-text;
+    in-out property <string> fat-text;
+    in-out property <string> fiber-text;
+    in-out property <string> sodium-text;
+    in-out property <string> sugar-text;
+
+    // Erros de validação (S1): mensagem curta sob o campo, ou vazio.
+    in property <string> name-error;
+    in property <string> time-error;
+    // Um por nutriente, na ordem do catálogo: kcal, protein, carbs, fat, fiber, sodium, sugar.
+    in property <[string]> amount-errors;
+    // Rótulo e unidade de cada nutriente (`nutrient_def`), na mesma ordem.
+    in property <[string]> labels;
+    in property <[string]> units;
+
+    // Campos extras (S6): sódio e açúcar só aparecem depois de acrescentados.
+    in property <bool> sodium-visible;
+    in property <bool> sugar-visible;
+    // Ainda há um extra para acrescentar (o link some quando não há).
+    in property <bool> can-add-extra;
+
+    // Contexto da conta da prévia, que o Rust preenche ao abrir (o .slint não lê): total de kcal
+    // do dia sem esta refeição, meta de kcal (0 = sem meta) e `unit.energy` em kJ.
+    in property <float> kcal-before;
+    in property <float> kcal-goal;
+    in property <bool> energy-kj;
+
+    // Prévia "Depois de adicionar": só calorias (S10). Sem meta, só o texto e a barra some.
+    in property <string> preview-label;
+    in property <bool> preview-has-goal;
+    // Total atual (sólido) e total com esta refeição, de 0 a 1 da meta.
+    in property <float> preview-before;
+    in property <float> preview-after;
+
+    in property <bool> save-reusable;
+    // Falso enquanto houver erro de validação (S1).
+    in property <bool> can-submit;
+    // Falha ao gravar (erro de armazenamento); vazio = nenhuma.
+    in property <string> error;
+
+    // `key` é `name`, `time` ou a chave do nutriente (`kcal`, `protein`...); `text` é o novo texto.
+    callback field-edited(string, string);
+    callback pick-saved(int);
+    callback add-extra();
+    callback remove-extra(string);
+    callback set-save-reusable(bool);
+    callback submit();
+    callback delete-meal();
+}
+
+// Chip de refeição salva: 38 de altura, ícone de marcador e nome. Escolhido: borda accent
+// mais grossa e fundo accent-soft (forma e cor). A área tocável tem 44 de altura.
+component SavedChip inherits Rectangle {
+    in property <string> text;
+    in property <bool> picked;
+    callback clicked();
+
+    // 36 do chip de filtro mais 2: a altura do chip desta tela no design (38).
+    height: Theme.chip-height + Theme.space-xxs;
+    border-radius: Theme.radius-item;
+    background: root.picked ? Theme.accent-soft : Theme.surface;
+    border-width: root.picked ? Theme.border-strong : Theme.border-thin;
+    border-color: root.picked ? Theme.accent : Theme.line;
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-checkable: true;
+    accessible-checked: root.picked;
+    accessible-action-default => {
+        root.clicked();
+    }
+
+    TouchArea {
+        width: max(parent.width, Theme.touch-min);
+        height: max(parent.height, Theme.touch-min);
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        clicked => {
+            root.clicked();
+        }
+    }
+    HorizontalLayout {
+        padding-left: Theme.space-m;
+        padding-right: Theme.space-m;
+        spacing: Theme.space-s;
+        VerticalLayout {
+            alignment: center;
+            Icon {
+                source: Icons.bookmark;
+                tint: Theme.text;
+                size: Theme.icon-s;
+            }
+        }
+        Label {
+            text: root.text;
+            text-style: Theme.type-control;
+            vertical-alignment: center;
+        }
+    }
+}
+
+// Campo de nutriente: quadrado da cor do nutriente e rótulo, valor 17/700 e unidade. Vazio
+// mostra "Não informado". `remove-label` não vazio põe o ✕ de 44 (campo extra, S6).
+component NutrientField inherits Rectangle {
+    in property <string> label;
+    in property <string> unit;
+    in property <color> tint;
+    // Mensagem de erro; vazia = sem erro.
+    in property <string> error;
+    in property <string> remove-label;
+    in-out property <string> text;
+    callback edited(string);
+    callback removed();
+
+    // Os dois campos de uma linha dividem a largura em partes iguais, não pelo texto.
+    min-width: 0px;
+    preferred-width: 0px;
+
+    VerticalLayout {
+        // Alinhado ao topo: o vizinho da linha pode ser mais alto (mensagem de erro) e o
+        // cartão não estica.
+        alignment: start;
+        spacing: Theme.space-xs;
+        Rectangle {
+            background: Theme.surface;
+            border-radius: Theme.radius-input;
+            border-width: (input.has-focus || root.error != "") ? Theme.border-strong : Theme.border-thin;
+            border-color: root.error != "" ? Theme.missed : input.has-focus ? Theme.accent : Theme.line;
+
+            // Tocar em qualquer ponto do cartão leva o foco ao campo.
+            TouchArea {
+                clicked => {
+                    input.focus();
+                }
+            }
+            HorizontalLayout {
+                padding-left: Theme.space-m;
+                padding-right: root.remove-label != "" ? 0px : Theme.space-m;
+                padding-top: Theme.space-s + Theme.space-xxs;
+                padding-bottom: Theme.space-s + Theme.space-xxs;
+                spacing: Theme.space-xs;
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    spacing: Theme.space-xs;
+                    HorizontalLayout {
+                        spacing: Theme.space-s;
+                        VerticalLayout {
+                            alignment: center;
+                            Rectangle {
+                                width: Theme.dot;
+                                height: Theme.dot;
+                                border-radius: Theme.space-xxs;
+                                background: root.tint;
+                            }
+                        }
+                        Label {
+                            text: root.label;
+                            text-style: Theme.type-caption;
+                            font-weight: Theme.weight-semibold;
+                            color: Theme.text-muted;
+                            overflow: elide;
+                        }
+                    }
+                    HorizontalLayout {
+                        spacing: Theme.space-xs;
+                        Rectangle {
+                            horizontal-stretch: 1;
+                            height: input.preferred-height;
+
+                            input := TextInput {
+                                width: parent.width;
+                                height: parent.height;
+                                text <=> root.text;
+                                input-type: InputType.decimal;
+                                font-family: Theme.type-section.family;
+                                font-size: Theme.type-section.size;
+                                font-weight: Theme.weight-bold;
+                                color: Theme.text;
+                                selection-background-color: Theme.accent-soft;
+                                selection-foreground-color: Theme.text;
+                                single-line: true;
+                                accessible-label: root.label + ", " + root.unit;
+                                accessible-placeholder-text: "Não informado";
+                                edited => {
+                                    root.edited(self.text);
+                                }
+                            }
+                            if input.text == "": Label {
+                                width: parent.width;
+                                height: parent.height;
+                                text: "Não informado";
+                                text-style: Theme.type-body;
+                                color: Theme.text-muted;
+                                vertical-alignment: center;
+                                overflow: elide;
+                            }
+                        }
+                        VerticalLayout {
+                            alignment: center;
+                            Label {
+                                text: root.unit;
+                                text-style: Theme.type-caption;
+                                color: Theme.text-muted;
+                            }
+                        }
+                    }
+                }
+                if root.remove-label != "": VerticalLayout {
+                    alignment: center;
+                    IconButton {
+                        icon: Icons.x;
+                        tint: Theme.text-muted;
+                        bordered: false;
+                        accessible-label: root.remove-label;
+                        clicked => {
+                            root.removed();
+                        }
+                    }
+                }
+            }
+        }
+        if root.error != "": Label {
+            text: root.error;
+            text-style: Theme.type-caption;
+            color: Theme.missed;
+            wrap: word-wrap;
+        }
+    }
+}
+
+// Botão de texto com ícone, alinhado à esquerda (`Outro nutriente`, `Excluir refeição`).
+// Altura mínima 44.
+component LinkButton inherits Rectangle {
+    in property <string> text;
+    in property <image> icon;
+    in property <color> tint: Theme.accent;
+    callback clicked();
+
+    min-height: Theme.touch-min;
+    border-radius: Theme.radius-button;
+    background: touch.pressed ? Theme.surface-2 : transparent;
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-action-default => {
+        root.clicked();
+    }
+
+    touch := TouchArea {
+        clicked => {
+            root.clicked();
+        }
+    }
+    HorizontalLayout {
+        padding-left: Theme.space-xs;
+        padding-right: Theme.space-m;
+        spacing: Theme.space-s;
+        VerticalLayout {
+            alignment: center;
+            Icon {
+                source: root.icon;
+                tint: root.tint;
+                size: Theme.icon-s;
+            }
+        }
+        Label {
+            text: root.text;
+            text-style: Theme.type-control;
+            font-weight: Theme.weight-bold;
+            color: root.tint;
+            vertical-alignment: center;
+        }
+    }
+}
+
+// Checkbox de 24 (raio de subtarefa) com o texto ao lado; a linha inteira é tocável (44).
+component SaveCheckbox inherits Rectangle {
+    in property <string> text;
+    in property <bool> checked;
+    // Valor pedido (o inverso de `checked`).
+    callback toggled(bool);
+
+    min-height: Theme.touch-min;
+    accessible-role: checkbox;
+    accessible-label: root.text;
+    accessible-checkable: true;
+    accessible-checked: root.checked;
+    accessible-action-default => {
+        root.toggled(!root.checked);
+    }
+
+    TouchArea {
+        clicked => {
+            root.toggled(!root.checked);
+        }
+    }
+    HorizontalLayout {
+        spacing: Theme.space-m;
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: Theme.space-xxl;
+                height: Theme.space-xxl;
+                border-radius: Theme.radius-subtask;
+                background: root.checked ? Theme.accent : transparent;
+                border-width: Theme.border-strong;
+                border-color: root.checked ? Theme.accent : Theme.text-muted;
+                animate background { duration: Theme.motion-control; easing: ease-out; }
+
+                Icon {
+                    source: Icons.check;
+                    tint: Theme.on-accent;
+                    size: Theme.icon-s;
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                    opacity: root.checked ? 1 : 0;
+                    animate opacity { duration: Theme.motion-control; easing: ease-out; }
+                }
+            }
+        }
+        Label {
+            horizontal-stretch: 1;
+            text: root.text;
+            text-style: Theme.type-body;
+            font-weight: Theme.weight-semibold;
+            vertical-alignment: center;
+        }
+    }
 }
 
 // Preencher o pai (a janela) no uso: `width: parent.width; height: parent.height;`.
 export component SheetNovaRefeicaoScreen inherits BottomSheet {
+    // Sheet alto: o painel começa 64 abaixo do topo (44 + 20) e a tela de baixo fica coberta.
+    property <length> top-gap: Theme.touch-min + Theme.space-xl;
+
     open: Nav.sheet == Sheet.meal;
-    sheet-height: 420px;
+    sheet-height: root.height - root.top-gap - root.bottom-inset;
     dismissed => {
         Nav.close-sheet();
     }
 
-    HorizontalLayout {
-        spacing: Theme.space-m;
-        Label {
-            horizontal-stretch: 1;
-            text: SheetNovaRefeicaoState.title;
-            text-style: Theme.type-sheet-title;
-            vertical-alignment: center;
-        }
-        IconButton {
-            icon: Icons.x;
-            accessible-label: "Fechar";
-            clicked => {
-                Nav.close-sheet();
+    // O BottomSheet reserva 32 em cima e 20 embaixo; este bloco ocupa o resto, para o rodapé
+    // ficar fixo e só o conteúdo rolar (S8).
+    Rectangle {
+        height: root.sheet-height - Theme.space-section - Theme.space-xs - Theme.space-xl;
+
+        VerticalLayout {
+            spacing: Theme.space-l;
+
+            // Cabeçalho: título e ✕.
+            HorizontalLayout {
+                spacing: Theme.space-m;
+                Label {
+                    horizontal-stretch: 1;
+                    text: SheetNovaRefeicaoState.title;
+                    text-style: Theme.type-sheet-title;
+                    vertical-alignment: center;
+                }
+                IconButton {
+                    icon: Icons.x;
+                    accessible-label: "Fechar";
+                    clicked => {
+                        Nav.close-sheet();
+                    }
+                }
             }
-        }
-    }
-    Label {
-        text: "Tela em construção.";
-        text-style: Theme.type-caption;
-        color: Theme.text-muted;
-    }
-    PrimaryButton {
-        text: "Adicionar";
-        clicked => {
-            SheetNovaRefeicaoState.save();
+
+            Flickable {
+                vertical-stretch: 1;
+
+                VerticalLayout {
+                    padding-bottom: Theme.space-s;
+                    alignment: start;
+                    spacing: Theme.space-l;
+
+                    // Refeições salvas: toque copia nome e nutrientes para os campos (S9).
+                    if SheetNovaRefeicaoState.saved-meals.length > 0: VerticalLayout {
+                        spacing: Theme.space-xs;
+                        Label {
+                            text: "Usar refeição salva";
+                            text-style: Theme.type-caption;
+                            font-weight: Theme.weight-semibold;
+                            color: Theme.text-muted;
+                        }
+                        Flickable {
+                            height: Theme.touch-min;
+                            content-width: chips.preferred-width;
+
+                            chips := HorizontalLayout {
+                                spacing: Theme.space-s;
+                                for saved in SheetNovaRefeicaoState.saved-meals: VerticalLayout {
+                                    alignment: center;
+                                    SavedChip {
+                                        text: saved.name;
+                                        picked: SheetNovaRefeicaoState.picked-saved-id == saved.id;
+                                        clicked => {
+                                            SheetNovaRefeicaoState.pick-saved(saved.id);
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // Nome (2/3) e Horário (1/3).
+                    HorizontalLayout {
+                        spacing: Theme.space-m;
+                        TextField {
+                            horizontal-stretch: 2;
+                            min-width: 0px;
+                            preferred-width: 0px;
+                            label: "Nome";
+                            text <=> SheetNovaRefeicaoState.name-text;
+                            error: SheetNovaRefeicaoState.name-error;
+                            edited(value) => {
+                                SheetNovaRefeicaoState.field-edited("name", value);
+                            }
+                        }
+                        TextField {
+                            horizontal-stretch: 1;
+                            min-width: 0px;
+                            preferred-width: 0px;
+                            label: "Horário";
+                            placeholder: "HH:MM";
+                            text <=> SheetNovaRefeicaoState.time-text;
+                            error: SheetNovaRefeicaoState.time-error;
+                            edited(value) => {
+                                SheetNovaRefeicaoState.field-edited("time", value);
+                            }
+                        }
+                    }
+
+                    // Nutrientes, todos opcionais.
+                    VerticalLayout {
+                        spacing: Theme.space-m;
+                        HorizontalLayout {
+                            spacing: Theme.space-m;
+                            Label {
+                                horizontal-stretch: 1;
+                                text: "Nutrientes";
+                                text-style: Theme.type-action;
+                                vertical-alignment: center;
+                            }
+                            Label {
+                                text: "Todos opcionais";
+                                text-style: Theme.type-caption;
+                                color: Theme.text-muted;
+                                vertical-alignment: center;
+                            }
+                        }
+                        VerticalLayout {
+                            spacing: Theme.space-s;
+                            NutrientField {
+                                label: SheetNovaRefeicaoState.labels[0];
+                                unit: SheetNovaRefeicaoState.units[0];
+                                tint: Theme.text;
+                                error: SheetNovaRefeicaoState.amount-errors[0];
+                                text <=> SheetNovaRefeicaoState.kcal-text;
+                                edited(value) => {
+                                    SheetNovaRefeicaoState.field-edited("kcal", value);
+                                }
+                            }
+                            HorizontalLayout {
+                                spacing: Theme.space-s;
+                                NutrientField {
+                                    horizontal-stretch: 1;
+                                    label: SheetNovaRefeicaoState.labels[1];
+                                    unit: SheetNovaRefeicaoState.units[1];
+                                    tint: Theme.macro-protein;
+                                    error: SheetNovaRefeicaoState.amount-errors[1];
+                                    text <=> SheetNovaRefeicaoState.protein-text;
+                                    edited(value) => {
+                                        SheetNovaRefeicaoState.field-edited("protein", value);
+                                    }
+                                }
+                                NutrientField {
+                                    horizontal-stretch: 1;
+                                    label: SheetNovaRefeicaoState.labels[2];
+                                    unit: SheetNovaRefeicaoState.units[2];
+                                    tint: Theme.macro-carbs;
+                                    error: SheetNovaRefeicaoState.amount-errors[2];
+                                    text <=> SheetNovaRefeicaoState.carbs-text;
+                                    edited(value) => {
+                                        SheetNovaRefeicaoState.field-edited("carbs", value);
+                                    }
+                                }
+                            }
+                            HorizontalLayout {
+                                spacing: Theme.space-s;
+                                NutrientField {
+                                    horizontal-stretch: 1;
+                                    label: SheetNovaRefeicaoState.labels[3];
+                                    unit: SheetNovaRefeicaoState.units[3];
+                                    tint: Theme.macro-fat;
+                                    error: SheetNovaRefeicaoState.amount-errors[3];
+                                    text <=> SheetNovaRefeicaoState.fat-text;
+                                    edited(value) => {
+                                        SheetNovaRefeicaoState.field-edited("fat", value);
+                                    }
+                                }
+                                NutrientField {
+                                    horizontal-stretch: 1;
+                                    label: SheetNovaRefeicaoState.labels[4];
+                                    unit: SheetNovaRefeicaoState.units[4];
+                                    tint: Theme.macro-fiber;
+                                    error: SheetNovaRefeicaoState.amount-errors[4];
+                                    text <=> SheetNovaRefeicaoState.fiber-text;
+                                    edited(value) => {
+                                        SheetNovaRefeicaoState.field-edited("fiber", value);
+                                    }
+                                }
+                            }
+                            // Extras (S6): sódio e açúcar, do primeiro para o segundo.
+                            if SheetNovaRefeicaoState.sodium-visible || SheetNovaRefeicaoState.sugar-visible: HorizontalLayout {
+                                spacing: Theme.space-s;
+                                if SheetNovaRefeicaoState.sodium-visible: NutrientField {
+                                    horizontal-stretch: 1;
+                                    label: SheetNovaRefeicaoState.labels[5];
+                                    unit: SheetNovaRefeicaoState.units[5];
+                                    tint: Theme.category-color(Category.sleep);
+                                    error: SheetNovaRefeicaoState.amount-errors[5];
+                                    remove-label: "Remover " + SheetNovaRefeicaoState.labels[5];
+                                    text <=> SheetNovaRefeicaoState.sodium-text;
+                                    edited(value) => {
+                                        SheetNovaRefeicaoState.field-edited("sodium", value);
+                                    }
+                                    removed => {
+                                        SheetNovaRefeicaoState.remove-extra("sodium");
+                                    }
+                                }
+                                if SheetNovaRefeicaoState.sugar-visible: NutrientField {
+                                    horizontal-stretch: 1;
+                                    label: SheetNovaRefeicaoState.labels[6];
+                                    unit: SheetNovaRefeicaoState.units[6];
+                                    tint: Theme.text-muted;
+                                    error: SheetNovaRefeicaoState.amount-errors[6];
+                                    remove-label: "Remover " + SheetNovaRefeicaoState.labels[6];
+                                    text <=> SheetNovaRefeicaoState.sugar-text;
+                                    edited(value) => {
+                                        SheetNovaRefeicaoState.field-edited("sugar", value);
+                                    }
+                                    removed => {
+                                        SheetNovaRefeicaoState.remove-extra("sugar");
+                                    }
+                                }
+                                // Um extra só ocupa a metade da linha, como na grade do design.
+                                if SheetNovaRefeicaoState.sodium-visible != SheetNovaRefeicaoState.sugar-visible: Rectangle {
+                                    horizontal-stretch: 1;
+                                    min-width: 0px;
+                                    preferred-width: 0px;
+                                }
+                            }
+                        }
+                        if SheetNovaRefeicaoState.can-add-extra: HorizontalLayout {
+                            alignment: start;
+                            LinkButton {
+                                text: "Outro nutriente (sódio, açúcar…)";
+                                icon: Icons.plus;
+                                clicked => {
+                                    SheetNovaRefeicaoState.add-extra();
+                                }
+                            }
+                        }
+                        Rectangle {
+                            background: Theme.surface-2;
+                            border-radius: Theme.radius-input;
+                            accessible-role: AccessibleRole.text;
+                            accessible-label: "Campos vazios não contam como zero e ficam fora dos totais do dia.";
+
+                            HorizontalLayout {
+                                padding: Theme.space-m;
+                                spacing: Theme.space-s;
+                                VerticalLayout {
+                                    alignment: start;
+                                    Icon {
+                                        source: Icons.info;
+                                        tint: Theme.text-muted;
+                                        size: Theme.icon-s;
+                                    }
+                                }
+                                Label {
+                                    horizontal-stretch: 1;
+                                    text: "Campos vazios não contam como zero e ficam fora dos totais do dia.";
+                                    text-style: Theme.type-caption;
+                                    color: Theme.text-muted;
+                                    wrap: word-wrap;
+                                }
+                            }
+                        }
+                    }
+
+                    // Prévia do total do dia (só calorias, S10).
+                    Rectangle {
+                        background: Theme.surface;
+                        border-radius: Theme.radius-button;
+                        border-width: Theme.border-thin;
+                        border-color: Theme.line;
+                        accessible-role: AccessibleRole.text;
+                        accessible-label: "Depois de adicionar: " + SheetNovaRefeicaoState.preview-label;
+
+                        VerticalLayout {
+                            padding: Theme.space-l;
+                            spacing: Theme.space-s;
+                            HorizontalLayout {
+                                spacing: Theme.space-m;
+                                Label {
+                                    text: "Depois de adicionar";
+                                    text-style: Theme.type-control;
+                                    font-weight: Theme.weight-regular;
+                                    color: Theme.text-muted;
+                                    vertical-alignment: center;
+                                }
+                                Label {
+                                    horizontal-stretch: 1;
+                                    text: SheetNovaRefeicaoState.preview-label;
+                                    text-style: Theme.type-control;
+                                    font-weight: Theme.weight-bold;
+                                    horizontal-alignment: right;
+                                    vertical-alignment: center;
+                                    overflow: elide;
+                                }
+                            }
+                            if SheetNovaRefeicaoState.preview-has-goal: Rectangle {
+                                height: Theme.bar-height-thick;
+                                border-radius: self.height / 2;
+                                background: Theme.surface-2;
+                                clip: true;
+
+                                Rectangle {
+                                    x: 0px;
+                                    y: 0px;
+                                    height: parent.height;
+                                    width: parent.width * min(max(SheetNovaRefeicaoState.preview-after, 0), 1);
+                                    background: Theme.category-color(Category.food);
+                                    opacity: Theme.meal-preview-opacity;
+                                    animate width { duration: Theme.motion-progress; easing: ease-out; }
+                                }
+                                Rectangle {
+                                    x: 0px;
+                                    y: 0px;
+                                    height: parent.height;
+                                    width: parent.width * min(max(SheetNovaRefeicaoState.preview-before, 0), 1);
+                                    background: Theme.category-color(Category.food);
+                                    animate width { duration: Theme.motion-progress; easing: ease-out; }
+                                }
+                            }
+                        }
+                    }
+
+                    SaveCheckbox {
+                        text: "Salvar como refeição reutilizável";
+                        checked: SheetNovaRefeicaoState.save-reusable;
+                        toggled(value) => {
+                            SheetNovaRefeicaoState.set-save-reusable(value);
+                        }
+                    }
+
+                    // Só na edição (S5), sem confirmação extra.
+                    if SheetNovaRefeicaoState.meal-id > 0: HorizontalLayout {
+                        alignment: start;
+                        LinkButton {
+                            text: "Excluir refeição";
+                            icon: Icons.trash;
+                            tint: Theme.missed;
+                            clicked => {
+                                SheetNovaRefeicaoState.delete-meal();
+                            }
+                        }
+                    }
+                }
+            }
+
+            if SheetNovaRefeicaoState.error != "": Label {
+                text: SheetNovaRefeicaoState.error;
+                text-style: Theme.type-caption;
+                color: Theme.missed;
+                wrap: word-wrap;
+            }
+
+            // Rodapé fixo: Cancelar (secundário) e o primário, mais largo.
+            HorizontalLayout {
+                spacing: Theme.space-m;
+                SecondaryButton {
+                    horizontal-stretch: 1;
+                    text: "Cancelar";
+                    clicked => {
+                        Nav.close-sheet();
+                    }
+                }
+                PrimaryButton {
+                    horizontal-stretch: 1.6;
+                    text: SheetNovaRefeicaoState.submit-label;
+                    enabled: SheetNovaRefeicaoState.can-submit;
+                    clicked => {
+                        SheetNovaRefeicaoState.submit();
+                    }
+                }
+            }
         }
     }
 }

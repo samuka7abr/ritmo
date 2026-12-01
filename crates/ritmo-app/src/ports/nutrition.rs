@@ -85,4 +85,12 @@ pub trait NutritionRepo {
 
     /// Catálogo, por `sort_order`.
     fn nutrient_defs(&self) -> AppResult<Vec<NutrientDef>>;
+
+    // --- Tela Alimentação ---
+
+    /// Descrição de uma linha (`meal.description`) das refeições do intervalo que a têm
+    /// preenchida, por id. Refeição sem descrição não aparece. O domínio não carrega esse
+    /// texto: ele só serve ao cartão da tela de Alimentação.
+    fn meal_descriptions(&self, from: NaiveDate, to: NaiveDate)
+    -> AppResult<Vec<(MealId, String)>>;
 }

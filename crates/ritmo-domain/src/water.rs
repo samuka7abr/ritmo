@@ -2,7 +2,7 @@
 //! Regras em docs/dominio/hidratacao.md. O estado do hábito (concluído,
 //! parcial...) é de `state.rs`; aqui ficam entradas, totais e metas.
 
-use chrono::{NaiveDate, NaiveTime};
+use chrono::{NaiveDate, NaiveTime, TimeDelta};
 use thiserror::Error;
 
 use crate::habit::{Habit, HabitKind};
@@ -37,6 +37,8 @@ pub enum WaterError {
     MissingGoal,
     #[error("a meta mínima não pode passar da ideal")]
     MinAboveIdeal,
+    #[error("a quantidade de água é grande demais")]
+    AmountTooLarge,
 }
 
 /// Valida a quantidade de um toque (`CHECK (ml > 0)`).
@@ -159,6 +161,146 @@ impl WaterGoals {
     /// Restante até a ideal, só para exibição. Nunca negativo.
     pub fn remaining_ml(self, total_ml: i64) -> i64 {
         (self.ideal_ml - total_ml).max(0)
+    }
+
+    /// Percentual da meta ideal, arredondado ao mais próximo. Passa de 100 quando
+    /// a meta é superada (PROVISÓRIO H6: mostra o valor real, `117%`).
+    pub fn percent_of_goal(self, total_ml: i64) -> i64 {
+        let total = total_ml.max(0);
+        // `new` garante `ideal_ml > 0`.
+        total.saturating_mul(100).saturating_add(self.ideal_ml / 2) / self.ideal_ml
+    }
+
+    /// Quanto do copo fica cheio, de 0 a 1. Para em 1 mesmo com a meta superada.
+    pub fn fill_fraction(self, total_ml: i64) -> f64 {
+        (total_ml.max(0) as f64 / self.ideal_ml as f64).clamp(0.0, 1.0)
+    }
+}
+
+/// Quantidade digitada no campo "Outra quantidade": só os dígitos.
+pub fn digits_only(text: &str) -> String {
+    text.chars().filter(char::is_ascii_digit).collect()
+}
+
+/// Lê a quantidade digitada, em ml inteiros. Vazio ou zero não grava
+/// (`NonPositiveAmount`); número que não cabe no banco é `AmountTooLarge`.
+pub fn parse_ml_input(text: &str) -> Result<i64, WaterError> {
+    let digits = digits_only(text);
+    if digits.is_empty() {
+        return Err(WaterError::NonPositiveAmount);
+    }
+    let ml = digits
+        .parse::<i64>()
+        .map_err(|_| WaterError::AmountTooLarge)?;
+    validate_ml(ml)
+}
+
+/// Janela da evolução (PROVISÓRIO H7): semana = 7 dias, mês = 30 dias, sempre
+/// terminando hoje.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EvolutionRange {
+    Week,
+    Month,
+}
+
+impl EvolutionRange {
+    pub fn days(self) -> i64 {
+        match self {
+            EvolutionRange::Week => 7,
+            EvolutionRange::Month => 30,
+        }
+    }
+}
+
+/// Os `days` dias terminando em `end` (inclusive), do mais antigo ao mais novo.
+pub fn range_dates(end: NaiveDate, days: i64) -> Vec<NaiveDate> {
+    (0..days.max(0))
+        .rev()
+        .filter_map(|back| {
+            TimeDelta::try_days(back).and_then(|delta| end.checked_sub_signed(delta))
+        })
+        .collect()
+}
+
+/// Um dia da evolução. `total_ml` é `None` quando o dia não tem nenhum registro:
+/// vira lacuna no gráfico e fica fora da média (nunca um zero inventado).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct EvolutionDay {
+    pub date: NaiveDate,
+    pub total_ml: Option<i64>,
+}
+
+/// Evolução da água num período, pronta para exibir.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Evolution {
+    pub range: EvolutionRange,
+    /// Do mais antigo ao mais novo; o último é hoje.
+    pub days: Vec<EvolutionDay>,
+    /// Média dos totais dos dias com registro; `None` sem nenhum.
+    pub average_ml: Option<i64>,
+    /// Dias com total na meta ideal ou acima.
+    pub goal_days: usize,
+    /// Topo da escala do gráfico, em ml.
+    pub chart_max_ml: i64,
+}
+
+/// Média dos totais dos dias com registro, arredondada ao ml mais próximo.
+/// Dia sem registro (`None`) não entra; sem nenhum dia, `None`.
+pub fn average_ml(totals: &[Option<i64>]) -> Option<i64> {
+    let (sum, count) = totals
+        .iter()
+        .flatten()
+        .fold((0i64, 0i64), |(sum, count), ml| {
+            (sum.saturating_add(*ml), count + 1)
+        });
+    if count == 0 {
+        return None;
+    }
+    Some(sum.saturating_add(count / 2) / count)
+}
+
+/// Dias com total na meta ideal ou acima (igualdade conta). Dia sem registro
+/// não conta.
+pub fn goal_days(totals: &[Option<i64>], ideal_ml: i64) -> usize {
+    totals
+        .iter()
+        .flatten()
+        .filter(|ml| **ml >= ideal_ml)
+        .count()
+}
+
+/// Topo da escala do gráfico: 120% da meta ideal, ou o dia mais alto se passar.
+pub fn chart_max_ml(ideal_ml: i64, totals: &[Option<i64>]) -> i64 {
+    let base = ideal_ml.saturating_mul(6) / 5;
+    let tallest = totals.iter().flatten().copied().max().unwrap_or(0);
+    base.max(tallest).max(1)
+}
+
+/// Monta a evolução dos `range.days()` dias terminando em `end`. `totals` traz
+/// só os dias com registro (`v_daily_water`); datas fora da janela são ignoradas.
+pub fn evolution(
+    range: EvolutionRange,
+    end: NaiveDate,
+    totals: &[(NaiveDate, i64)],
+    ideal_ml: i64,
+) -> Evolution {
+    let days: Vec<EvolutionDay> = range_dates(end, range.days())
+        .into_iter()
+        .map(|date| EvolutionDay {
+            date,
+            total_ml: totals
+                .iter()
+                .find(|(day, _)| *day == date)
+                .map(|(_, ml)| *ml),
+        })
+        .collect();
+    let recorded: Vec<Option<i64>> = days.iter().map(|day| day.total_ml).collect();
+    Evolution {
+        range,
+        average_ml: average_ml(&recorded),
+        goal_days: goal_days(&recorded, ideal_ml),
+        chart_max_ml: chart_max_ml(ideal_ml, &recorded),
+        days,
     }
 }
 
@@ -444,5 +586,168 @@ mod tests {
         assert_eq!(inline_step_ml(&habit), 250);
         habit.step_value = Some(0.0);
         assert_eq!(inline_step_ml(&habit), 250);
+    }
+
+    // Percentual e copo (tela de Hidratação; PROVISÓRIO H6).
+
+    #[test]
+    fn percent_of_goal_rounds_to_the_nearest_and_can_pass_100() {
+        let goals = WaterGoals::SEED;
+        assert_eq!(goals.percent_of_goal(0), 0);
+        assert_eq!(goals.percent_of_goal(1750), 58);
+        assert_eq!(goals.percent_of_goal(1755), 59, "58,5% sobe");
+        assert_eq!(goals.percent_of_goal(3000), 100);
+        assert_eq!(goals.percent_of_goal(3500), 117);
+    }
+
+    #[test]
+    fn vessel_fill_follows_the_total_and_stops_at_the_full_glass() {
+        let goals = WaterGoals::SEED;
+        assert_eq!(goals.fill_fraction(0), 0.0);
+        assert_eq!(goals.fill_fraction(1500), 0.5);
+        assert_eq!(goals.fill_fraction(3000), 1.0);
+        assert_eq!(goals.fill_fraction(3500), 1.0, "o copo para em 100%");
+    }
+
+    // Quantidade digitada.
+
+    #[test]
+    fn custom_input_keeps_only_digits() {
+        assert_eq!(digits_only("2a5,0 ml"), "250");
+        assert_eq!(digits_only("-5"), "5");
+        assert_eq!(digits_only(""), "");
+    }
+
+    #[test]
+    fn custom_amount_is_a_whole_number_of_ml_above_zero() {
+        assert_eq!(parse_ml_input("250"), Ok(250));
+        assert_eq!(parse_ml_input("0750"), Ok(750));
+        assert_eq!(parse_ml_input(""), Err(WaterError::NonPositiveAmount));
+        assert_eq!(parse_ml_input("0"), Err(WaterError::NonPositiveAmount));
+        assert_eq!(parse_ml_input("000"), Err(WaterError::NonPositiveAmount));
+        assert_eq!(parse_ml_input("ml"), Err(WaterError::NonPositiveAmount));
+    }
+
+    #[test]
+    fn custom_amount_too_large_for_the_database_is_rejected() {
+        assert_eq!(
+            parse_ml_input("99999999999999999999"),
+            Err(WaterError::AmountTooLarge)
+        );
+    }
+
+    // Evolução (PROVISÓRIO H7: dia sem registro fica de fora, nunca vira zero).
+
+    #[test]
+    fn week_range_is_seven_days_ending_today_oldest_first() {
+        let week = range_dates(today(), EvolutionRange::Week.days());
+        assert_eq!(week.len(), 7);
+        assert_eq!(week[0], d(2026, 11, 24));
+        assert_eq!(week[6], today());
+    }
+
+    #[test]
+    fn month_range_is_thirty_days_ending_today() {
+        let month = range_dates(today(), EvolutionRange::Month.days());
+        assert_eq!(month.len(), 30);
+        assert_eq!(month[0], d(2026, 11, 1));
+        assert_eq!(month[29], today());
+    }
+
+    #[test]
+    fn range_crosses_the_month_boundary() {
+        assert_eq!(range_dates(d(2026, 12, 3), 7)[0], d(2026, 11, 27));
+        assert!(range_dates(today(), 0).is_empty());
+    }
+
+    #[test]
+    fn average_leaves_out_days_without_records_instead_of_counting_zero() {
+        assert_eq!(average_ml(&[Some(3000), None, Some(2000)]), Some(2500));
+    }
+
+    #[test]
+    fn average_with_no_recorded_day_is_none() {
+        assert_eq!(average_ml(&[None, None]), None);
+        assert_eq!(average_ml(&[]), None);
+    }
+
+    #[test]
+    fn average_rounds_to_the_nearest_ml() {
+        assert_eq!(average_ml(&[Some(1000), Some(1001)]), Some(1001));
+        assert_eq!(
+            average_ml(&[Some(1000), Some(1000), Some(1001)]),
+            Some(1000)
+        );
+    }
+
+    #[test]
+    fn goal_days_count_totals_at_or_above_the_ideal() {
+        let totals = [
+            Some(2800),
+            Some(3100),
+            Some(3250),
+            Some(2600),
+            Some(3000),
+            Some(2400),
+            None,
+        ];
+        assert_eq!(goal_days(&totals, 3000), 3, "igualdade conta");
+        assert_eq!(goal_days(&[None, None], 3000), 0);
+    }
+
+    #[test]
+    fn chart_scale_is_120_percent_of_the_goal_unless_a_day_is_taller() {
+        assert_eq!(chart_max_ml(3000, &[Some(2800), None]), 3600);
+        assert_eq!(chart_max_ml(3000, &[Some(4200), Some(1000)]), 4200);
+        assert_eq!(chart_max_ml(3000, &[]), 3600);
+    }
+
+    #[test]
+    fn week_evolution_has_a_gap_for_each_day_without_records() {
+        let totals = [
+            (d(2026, 11, 25), 3100),
+            (d(2026, 11, 27), 2600),
+            (today(), 1750),
+        ];
+        let evolution = evolution(EvolutionRange::Week, today(), &totals, 3000);
+        let recorded: Vec<Option<i64>> = evolution.days.iter().map(|day| day.total_ml).collect();
+        assert_eq!(
+            recorded,
+            vec![None, Some(3100), None, Some(2600), None, None, Some(1750)]
+        );
+        assert_eq!(
+            evolution.average_ml,
+            Some(2483),
+            "7450 / 3 dias com registro"
+        );
+        assert_eq!(evolution.goal_days, 1);
+        assert_eq!(evolution.chart_max_ml, 3600);
+    }
+
+    #[test]
+    fn month_evolution_covers_thirty_days_and_ignores_totals_outside_them() {
+        let totals = [
+            (d(2026, 10, 31), 5000),
+            (d(2026, 11, 1), 3000),
+            (today(), 1000),
+        ];
+        let evolution = evolution(EvolutionRange::Month, today(), &totals, 3000);
+        assert_eq!(evolution.days.len(), 30);
+        assert_eq!(evolution.days[0].date, d(2026, 11, 1));
+        assert_eq!(evolution.average_ml, Some(2000));
+        assert_eq!(evolution.goal_days, 1);
+        assert_eq!(
+            evolution.chart_max_ml, 3600,
+            "os 5000 de fora não esticam o gráfico"
+        );
+    }
+
+    #[test]
+    fn evolution_without_any_record_has_no_average_and_no_goal_day() {
+        let evolution = evolution(EvolutionRange::Week, today(), &[], 3000);
+        assert_eq!(evolution.days.len(), 7);
+        assert!(evolution.days.iter().all(|day| day.total_ml.is_none()));
+        assert_eq!(evolution.average_ml, None);
+        assert_eq!(evolution.goal_days, 0);
     }
 }
