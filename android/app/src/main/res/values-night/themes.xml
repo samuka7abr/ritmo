@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Versão escura para o sistema em modo escuro, só para não piscar branco na abertura. -->
+    <style name="Theme.Ritmo" parent="@android:style/Theme.Material.NoActionBar" />
+</resources>
