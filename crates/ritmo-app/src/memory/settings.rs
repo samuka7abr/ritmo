@@ -12,6 +12,15 @@ pub(super) struct SettingsData {
     values: BTreeMap<String, String>,
 }
 
+impl SettingsData {
+    /// Apaga as chaves dadas (apagar todos os dados: `backup.last_at`, "Dia completo exibido").
+    pub(super) fn remove_keys(&mut self, keys: &[&str]) {
+        for key in keys {
+            self.values.remove(*key);
+        }
+    }
+}
+
 impl SettingsRepo for MemoryStore {
     fn get_setting(&self, key: &str) -> AppResult<Option<String>> {
         Ok(self.data().settings.values.get(key).cloned())

@@ -6,4 +6,5 @@ build/
 app/build/
 local.properties
 captures/
+# Bibliotecas geradas pelo cargo-ndk.
 app/src/main/jniLibs/

@@ -151,6 +151,36 @@ Para hábitos dos tipos `water` e `food`, o progresso não vem de `value`: vem d
 
 **`v_daily_water`** (view): `total_ml` e `entries` por data. As duas views continuam por data, sem `habit_id`: há no máximo um hábito `water` e um `food` (decisão D4).
 
+### Agregados diários (migration `0400`)
+
+Cache **derivado** de dias **fechados** (antes de hoje) para Analytics, heatmap, taxa e sequência ([performance](../arquitetura/performance.md)). Nunca guarda o que não possa ser recalculado dos registros, e hoje nunca é gravado (é calculado ao vivo). Quem calcula e grava é o caso de uso `ensure_aggregates` (`ritmo-app`), com o domínio; nenhum SQL reimplementa a regra de estado.
+
+**`day_aggregate`**: uma linha por data (`date` é a chave).
+
+| Coluna | Significado |
+|---|---|
+| `scheduled` | Hábitos programados no dia, sem os pulados (`P(d)`) |
+| `done` | Concluídos (meta ideal ou conclusão manual) |
+| `min_reached` | Com meta mínima atingida, inclusive os concluídos |
+| `perfect` | `1` se todos concluídos (`P(d)` não vazio) |
+| `goals_met` | `1` se todos na meta mínima (conta para a sequência) |
+| `neutral` | `1` se `P(d)` vazio (decisão D8) |
+| `percent` | `done / scheduled × 100`; `NULL` no dia neutro (nunca 0) |
+
+`CHECK (done <= min_reached AND min_reached <= scheduled)`. Num dia fechado não há pendente, e o parcial sempre atingiu a mínima (D2), então o não cumprido é `scheduled − min_reached`: o resumo do domínio (`DaySummary`) é reconstruído só com estas colunas.
+
+**`habit_day_aggregate`**: uma linha por hábito programado no dia, chave `(habit_id, date)`, `habit_id` com `ON DELETE CASCADE`. Colunas: `state` (`done`, `partial`, `missed` ou `skipped`; pendente e não programado não entram), `min_reached`, `progress` (na unidade das metas; `NULL` quando nenhum registro alimentou o dia) e `goal_min`, `goal_ideal` (as metas efetivas do dia; em alimentação vêm de `nutrition_goal`, D5). Índice `habit_day_aggregate_date(date)`.
+
+**Invalidação por triggers** (só apagam; nunca recalculam). Sem linha significa "ainda não calculado", e o próximo acesso recalcula só o que falta:
+
+| Mudou | Apaga |
+|---|---|
+| `habit_log`, `subtask_log`, `water_entry`, `meal` (insert, update, delete) | as linhas da data (nas duas datas, se a data mudou) |
+| `meal_nutrient` (insert, update, delete) | as linhas da data da refeição |
+| `habit` (insert, delete, ou update de `kind`, `tracking`, `goal_min`, `goal_ideal`, `frequency`, `weekdays_mask`, `month_days`, `start_date`, `end_date`, `auto_complete`, `status`), `habit_status_period`, `subtask`, `nutrition_goal` | o cache inteiro |
+
+Nome, ícone, cor, horário, passo, ordem, dependências, lembretes e `setting` não invalidam nada. Importar um backup chama `clear_aggregates`. O `MemoryStore` (testes e prévia) não guarda cache: lê sempre vazio e recalcula.
+
 ### Outros
 
 **`template`**: snapshot de um ou mais hábitos (configuração e subtarefas) em JSON no campo `payload`. `builtin` marca os que vêm com o app. "Usar" cria hábitos a partir do payload.
@@ -192,11 +222,13 @@ Valem para todo o código. Qualquer violação é bug.
 11. O runner é o `rusqlite_migration` 2.x e a versão fica em `PRAGMA user_version` (decisão D9, ver [decisoes](../decisoes.md)). A tabela `schema_version` do schema.sql não existe no esquema do app. Não criar outra fonte de versão.
 12. Testes: aplicar todas as migrations em banco vazio e verificar o esquema; migrar a partir de cada versão anterior com os dados do [seed](seed.md).
 
-Arquivos em `crates/ritmo-storage/migrations/` (`0001_initial.sql`), embutidos no binário com `include_str!` ([estrutura](../arquitetura/estrutura-do-projeto.md)). Versões: `rusqlite` 0.43 (features `bundled` e `backup`) e `rusqlite_migration` 2.9, que exige `rusqlite ^0.43`. A recusa de banco mais novo é o erro tipado `StorageError::SchemaTooNew`.
+Arquivos em `crates/ritmo-storage/migrations/` (`0001_initial.sql`, `0400_daily_aggregates.sql`), embutidos no binário com `include_str!` ([estrutura](../arquitetura/estrutura-do-projeto.md)). Versões: `rusqlite` 0.43 (features `bundled` e `backup`) e `rusqlite_migration` 2.9, que exige `rusqlite ^0.43`. A recusa de banco mais novo é o erro tipado `StorageError::SchemaTooNew`.
 
 ## Backup e WAL
 
 O modo WAL mantém escritas recentes no arquivo `-wal`. Copiar só o arquivo principal do banco, com ele em uso, pode produzir uma cópia sem dados recentes. O arquivo exportado ([backup](../dominio/backup.md)) deve conter todos os dados confirmados e abrir sozinho, sem arquivo auxiliar. Garantir isso com a API de backup do SQLite (no `rusqlite`, o módulo `backup`, que exige a feature `backup` do crate) ou com checkpoint do WAL antes da cópia (ou `VACUUM INTO`). Copiar o arquivo do banco aberto, sem checkpoint, não é backup válido. Registrar a escolha no primeiro commit que implementar o backup.
+
+**Escolha (implementada em `ritmo_storage::repo::backup`):** exportar com `VACUUM INTO` pela conexão do app (inclui o WAL e produz um arquivo que abre sozinho); importar validando o arquivo, carregando-o num banco em memória (migrado ali) e copiando-o para a conexão viva com o módulo `backup` do `rusqlite`, numa transação só. Detalhes em [../dominio/backup.md](../dominio/backup.md).
 
 Importar substitui o banco: fechar todas as conexões, validar o arquivo (é SQLite do Ritmo, versão aceita), substituir, migrar se for mais antigo e reconstruir os agregados.
 
@@ -237,7 +269,7 @@ O handoff e as [decisões](../decisoes.md) não resolvem os pontos abaixo. Decid
 | # | Lacuna | Por que importa | Decisão necessária |
 |---|---|---|---|
 | 1 | O histórico é recalculado com a configuração atual do hábito (programação, metas, subtarefas). O histórico de status já é versionado (decisão D1), o resto não | Editar meta ou apagar uma subtarefa reescreve estados e frações de dias passados | Aceitar, ou versionar a configuração por data |
-| 2 | Não há tabela de agregados diários | Ver [performance](../arquitetura/performance.md). O recorde sai deles (decisão D7) | Desenho e migration dos agregados. **PROVISÓRIO (onda 1):** sem tabela de agregados; o recorde é calculado sob demanda |
+| 2 | ~~Não há tabela de agregados diários~~ | Resolvida pela migration `0400` ("Agregados diários"): `day_aggregate` e `habit_day_aggregate`, com invalidação por triggers. O Dashboard e o Calendário ainda calculam por varredura (`today::streaks`, `day_summaries`) e podem passar a ler o cache | Nenhuma para Analytics. **PROVISÓRIO:** nome do arquivo `0400` pedido pelo orquestrador; a versão do esquema é a posição na lista (`db.rs`) |
 | 3 | Unidade de armazenamento de duração: o formulário pede horas para Sono e minutos para Estudos | `value` é `REAL`; 7h05 vira 7,0833 se for em horas | Padronizar em minutos ou manter por hábito. **PROVISÓRIO (onda 1):** por hábito, como no [seed](seed.md) (Sono em horas, Estudos em minutos) |
 | 4 | `setting` não tem chave de primeiro uso (a decisão D7 não cria) | O estado vazio do primeiro uso precisa de critério | Decidir se o estado vazio é derivado de não haver hábitos ou se ganha chave |
 | 5 | Marcadores de séries por exercício não têm coluna (a duração da sessão é derivada, decisão D7) | A tela Treino mostra séries por exercício | Definir onde guardar, ou cortar do escopo |

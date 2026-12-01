@@ -29,16 +29,16 @@ Boas-vindas no lugar do conteúdo do Dashboard enquanto não há hábitos. Refer
 
 | Toque | Resultado |
 |---|---|
-| `Criar primeiro hábito` | [Sheet Novo hábito](sheet-novo-habito.md) |
-| `Usar` em um template | Formulário de hábito no `.dc.html` (ver Em aberto) |
+| `Criar primeiro hábito` | [Sheet Novo hábito](sheet-novo-habito.md) (`Nav.open-create-sheet`) |
+| `Usar` em um template | **PROVISÓRIO:** [Formulário de hábito](formulario-de-habito.md) em modo template (`Nav.open-form-template(id)`), como no `.dc.html` (ver Em aberto). A linha inteira é tocável |
 | ⚙ | [Configurações](configuracoes.md) |
 | (+) da barra | Sheet Novo hábito |
 
 ### Dados e estados
 
-- Os templates sugeridos são templates embutidos (`template.builtin = 1`, [../dados/banco.md](../dados/banco.md)).
-- A tela deixa de aparecer assim que existe um hábito (critério exato em Em aberto).
-- Sem carregando e sem erro.
+- Os templates sugeridos são templates embutidos (`template.builtin = 1`, [../dados/banco.md](../dados/banco.md)), lidos do banco por `usecases::day_complete::empty_state_templates`. Ícone e cor da linha são do primeiro hábito do template. **PROVISÓRIO:** os três do design (`Rotina matinal`, `Treino ABC`, `Beber 3 L de água`) entram se existirem por nome, nessa ordem; se faltar algum, completa com os primeiros templates embutidos por `id`. Templates do usuário nunca entram. **Hoje o banco não traz templates embutidos** (banco.md, pendência 8): sem eles, a seção `OU COMECE COM UM TEMPLATE` inteira some.
+- **PROVISÓRIO — critério:** é "primeiro uso" quando não existe nenhum hábito não excluído (`usecases::day_complete::is_first_use`). Hábitos pausados e arquivados contam como existentes. Excluir o último hábito volta a mostrar o estado vazio. Quem liga a tela é o `DashboardState.empty`, do Dashboard.
+- Sem carregando e sem erro. Se o banco não responder, a lista de templates fica vazia.
 
 ## Tela "Dia completo"
 
@@ -46,13 +46,13 @@ Celebra o dia fechado. Referência: [DayComplete.dc.html](../ritmo-design-handof
 
 ### Estrutura (de cima para baixo)
 
-Tela cheia, sem barra inferior. O fundo usa o token `accent-soft` (decisão D12, ver [../decisoes.md](../decisoes.md)). Os cartões usam um tom esverdeado próprio no `.dc.html` (ver Em aberto).
+Tela cheia, sem barra inferior. O fundo usa o token `accent-soft` (decisão D12, ver [../decisoes.md](../decisoes.md)). **PROVISÓRIO:** os cartões usam o token `surface` (o `.dc.html` usa um tom esverdeado próprio, ver Em aberto). A data usa `accent` (o `accent-text` não tem uso definido). Os círculos dos dias usam o token `day-circle` (38) em vez dos 34 do `.dc.html`.
 
 1. **✕** no canto superior direito (44, `Fechar`).
 2. **Ilustração** de 200 px: três anéis completos (treino, hidratação, accent cheio com check) e um anel pontilhado externo. Rótulo `Todos os anéis completos`.
 3. **Data** em caixa alta (`SEGUNDA, 30 DE NOVEMBRO`, accent), título `Dia completo` (Space Grotesk 34) e `Você concluiu os 8 hábitos de hoje.`
-4. **Card de sequência.** Chama e `13 dias seguidos` à esquerda, `Recorde: 34` à direita. Embaixo, sete círculos de 34 com check, um por dia, com a letra do dia. O de hoje é accent cheio com contorno.
-5. **Três tiles:** `Treino` (`5/5`), `Água` (`3,0 L`) e `Calorias` (`2.380`).
+4. **Card de sequência.** Chama e `13 dias seguidos` à esquerda (`1 dia seguido` no singular), `Recorde: 34` à direita. Embaixo, sete círculos, um por dia, com a letra do dia. O de hoje é accent cheio com contorno. Cada círculo mostra o **estado real** do dia (forma + cor): check quando o dia cumpriu as metas, × em missed quando não cumpriu, tracejado quando nenhum hábito estava programado.
+5. **Três tiles:** `Treino` (`5/5`), `Água` (`3,0 L`) e `Calorias` (`2.380`). Água na unidade escolhida em Configurações (`101,4 oz`); calorias em kJ levam a unidade (`9.958 kJ`). **PROVISÓRIO:** tile sem hábito programado hoje mostra `—`.
 6. **Botões** no rodapé: `Ver resumo do dia` (primário, 52) e `Voltar ao início` (texto, 48).
 
 ### Interações
@@ -64,12 +64,16 @@ Tela cheia, sem barra inferior. O fundo usa o token `accent-soft` (decisão D12,
 
 ### Dados
 
+Caso de uso: `usecases::day_complete::day_complete_view`. A UI formata.
+
 | Item | Origem |
 |---|---|
-| `os N hábitos de hoje` | hábitos programados hoje, sem os pulados ([dia-e-sequencia.md](../dominio/dia-e-sequencia.md)) |
-| `N dias seguidos`, `Recorde` | sequência atual e recorde ([dia-e-sequencia.md](../dominio/dia-e-sequencia.md)) |
-| Sete círculos | últimos 7 dias, até hoje |
-| Treino, Água, Calorias | resumo do dia: subtarefas feitas, soma de `water_entry`, soma de kcal ([hidratacao.md](../dominio/hidratacao.md), [alimentacao.md](../dominio/alimentacao.md)) |
+| `os N hábitos de hoje` (`o 1 hábito` no singular) | hábitos programados hoje, sem os pulados ([dia-e-sequencia.md](../dominio/dia-e-sequencia.md)) |
+| `N dias seguidos`, `Recorde` | sequência atual e recorde ([dia-e-sequencia.md](../dominio/dia-e-sequencia.md), `today::streaks`) |
+| Sete círculos | últimos 7 dias, até hoje, do mais antigo ao de hoje. Estado de cada um: resultado do dia para a sequência (metas cumpridas, não cumpridas ou neutro) |
+| Treino | subtarefas feitas / total de hoje, somando os treinos programados e não pulados |
+| Água | soma de `water_entry` do dia ([hidratacao.md](../dominio/hidratacao.md)), só com hábito de hidratação programado hoje |
+| Calorias | soma de kcal do dia ([alimentacao.md](../dominio/alimentacao.md)), só com hábito de alimentação programado hoje |
 | Já exibida hoje | chave `ui.day_complete_shown_on` em `setting` (decisão D7). Regra em [navegacao.md](navegacao.md) |
 
 ## Sheet "Ações do hábito"
@@ -147,21 +151,24 @@ Telas com possível estado vazio que o design não desenha: [Hábitos](habitos.m
 
 ## Divergências / Em aberto
 
-Estado vazio:
+Estado vazio. Escolhas provisórias implementadas (valem até o usuário decidir; ao decidir, remova a marca e o item):
 
-- **Critério.** "Primeiro uso" é nenhum hábito cadastrado? E quando todos estão pausados, arquivados ou excluídos? Depois de excluir o último hábito, volta a aparecer?
-- **`Usar` leva ao Formulário** no `.dc.html`. O §6.8 diz que "Usar" cria hábitos a partir do template. `Treino ABC` tem três treinos. Cria os três ou abre um formulário por treino? Ver [habitos.md](habitos.md).
+- **PROVISÓRIO — critério.** Nenhum hábito não excluído; pausados e arquivados contam como existentes; excluir o último hábito volta ao estado vazio.
+- **PROVISÓRIO — `Usar`.** Abre o Formulário em modo template, como no `.dc.html`. O §6.8 diz que "Usar" cria hábitos a partir do template. `Treino ABC` tem três treinos. Cria os três ou abre um formulário por treino? Ver [habitos.md](habitos.md).
+- **PROVISÓRIO — templates.** Os embutidos são os do banco; os três do design têm prioridade por nome e o resto completa por `id`. Sem templates embutidos a seção some. Quais são os embutidos de verdade ainda não está definido (banco.md, pendência 8).
 - **Títulos.** `Boas-vindas` no lugar da saudação por período não está no §5.13. Está no `.dc.html`. Manter.
-- **Templates.** Esta lista difere da seção Templates de Hábitos. Quais são os embutidos?
 
-Dia completo:
+Dia completo. Escolhas provisórias implementadas (valem até o usuário decidir; ao decidir, remova a marca e o item):
 
-- **Cartões.** O fundo é `accent-soft` (decisão D12), mas os cartões usam um tom esverdeado próprio no `.dc.html`, que não está nos tokens do §2. Qual token usar neles? Ver [../design-system/tokens.md](../design-system/tokens.md).
-- **Valores fixos no `.dc.html`.** `8 hábitos`, `13 dias seguidos`, `5/5`, `3,0 L` e `2.380` são exemplo. Os sete círculos aparecem todos com check no exemplo, mas a sequência de 7 dias deve mostrar o estado real de cada dia (não cumprido, por exemplo, sem check).
-- **Tiles condicionais.** Se o dia não tem treino, água ou alimentação programados, o tile some ou mostra `—`?
+- **PROVISÓRIO — cartões.** O fundo é `accent-soft` (decisão D12), mas os cartões usam um tom esverdeado próprio no `.dc.html`, que não está nos tokens do §2. Usa-se o token `surface`. Qual token usar neles? Ver [../design-system/tokens.md](../design-system/tokens.md).
+- **PROVISÓRIO — tiles condicionais.** O tile do hábito que o dia não tem programado mostra `—` (não some).
+- **PROVISÓRIO — medidas.** Círculos de 38 (token `day-circle`) em vez de 34; texto de apoio em 14 (o `.dc.html` usa 15); data em `accent`.
+- **Destino de `Ver resumo do dia`.** O `.dc.html` aponta para `CalendarDay.dc.html`, que não existe no pacote. Usa-se o Calendário na visão Dia, com hoje (`Nav.open-calendar-day("")`).
+
+Ainda em aberto (do Dashboard e da navegação, não desta tela):
+
 - **Conclusão fora do Dashboard.** Quando o último hábito é concluído em outra tela. Ver [navegacao.md](navegacao.md).
 - **Hábito parcial.** O §5.13 diz "quando o último hábito pendente é concluído". Pela decisão D2, um hábito de hoje com progresso > 0 e abaixo da ideal é parcial, não concluído, então a tela não abre enquanto houver parcial. Confirmar.
-- **Destino de `Ver resumo do dia`.** O `.dc.html` aponta para `CalendarDay.dc.html`, que não existe no pacote. Usar `Calendar.dc.html` com `view = day`.
 
 Sheet de ações:
 

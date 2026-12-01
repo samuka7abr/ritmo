@@ -3,6 +3,7 @@
 
 use std::fmt;
 
+use ritmo_domain::backup::BackupFileProblem;
 use ritmo_domain::habit::HabitKind;
 use ritmo_domain::lifecycle::LifecycleError;
 use ritmo_domain::nutrition::{AmountError, FieldError};
@@ -92,6 +93,9 @@ pub enum ValidationError {
     Nutrient(#[from] FieldError),
     #[error(transparent)]
     Amount(#[from] AmountError),
+    /// Arquivo de backup que não pode ser importado (o banco atual fica intacto).
+    #[error(transparent)]
+    Backup(#[from] BackupFileProblem),
 }
 
 /// `?` direto sobre erros de domínio, que viram `Validation`.
@@ -115,4 +119,5 @@ validation_from!(
     ReminderError,
     FieldError,
     AmountError,
+    BackupFileProblem,
 );

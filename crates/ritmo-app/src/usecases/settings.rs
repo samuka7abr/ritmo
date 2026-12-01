@@ -2,7 +2,8 @@
 //!
 //! Chave ausente ou com valor inválido vale o padrão de `docs/dados/banco.md`.
 
-use chrono::{NaiveDate, NaiveTime, Timelike};
+use chrono::{NaiveDate, NaiveDateTime, NaiveTime, Timelike};
+use ritmo_domain::backup::{last_backup_text, parse_last_backup};
 use ritmo_domain::reminders::{DndWindow, NotificationSettings, TimedAlert, parse_hhmm};
 use ritmo_domain::units::{EnergyUnit, WaterUnit, WeightUnit};
 
@@ -29,6 +30,17 @@ const HAPTICS: &str = "feedback.haptics";
 const SOUNDS: &str = "feedback.sounds";
 const CONFIRM_UNCHECK: &str = "confirm.uncheck";
 const DAY_COMPLETE_SHOWN_ON: &str = "ui.day_complete_shown_on";
+const BACKUP_LAST_AT: &str = "backup.last_at";
+
+/// Valores de `time.format` que a tela de Configurações grava. PROVISÓRIO: o schema só documenta
+/// `24h`; o outro valor, `12h`, é a escolha da tela (banco.md, "Configurações padrão").
+pub const TIME_FORMAT_24H: &str = "24h";
+pub const TIME_FORMAT_12H: &str = "12h";
+
+/// Valores de `home.screen` que a tela de Configurações grava, na ordem do seletor (as quatro
+/// abas). PROVISÓRIO: o schema só documenta `dashboard` (banco.md, "Configurações padrão"). Nada
+/// lê `home.screen` ainda: a tela inicial continua sendo o Dashboard (navegacao.md, "Em aberto").
+pub const HOME_SCREENS: [&str; 4] = ["dashboard", "calendar", "habits", "analytics"];
 
 /// `theme`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -273,6 +285,81 @@ pub fn mark_day_complete_shown(app: &App) -> AppResult<()> {
         .set_setting(DAY_COMPLETE_SHOWN_ON, &app.today().to_string())
 }
 
+/// Data e hora da última exportação com sucesso (`backup.last_at`). `None` = nunca (sem linha ou
+/// texto inválido).
+pub fn last_backup_at(app: &App) -> AppResult<Option<NaiveDateTime>> {
+    Ok(read_text(app, BACKUP_LAST_AT)?.and_then(|value| parse_last_backup(&value)))
+}
+
+/// Grava `backup.last_at`. Só o caso de uso de exportar chama, depois do sucesso.
+pub(crate) fn record_last_backup(app: &App, at: NaiveDateTime) -> AppResult<()> {
+    app.store()
+        .set_setting(BACKUP_LAST_AT, &last_backup_text(at))
+}
+
+/// Os quatro toggles de "Notificações locais".
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NotificationToggle {
+    Reminders,
+    DailySummary,
+    StreakRisk,
+    DoNotDisturb,
+}
+
+impl NotificationToggle {
+    /// Este aviso gera notificação, e portanto precisa da permissão do Android? O não perturbe
+    /// só suprime, então ligá-lo não pede permissão (PROVISÓRIO).
+    pub fn needs_permission(self) -> bool {
+        !matches!(self, NotificationToggle::DoNotDisturb)
+    }
+}
+
+/// Resultado de ligar ou desligar um aviso.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NotificationChange {
+    /// As configurações depois da mudança.
+    pub settings: AppSettings,
+    /// Ligou um aviso e o Android não permite notificações: a tela mostra o aviso curto.
+    pub permission_blocked: bool,
+}
+
+/// Liga ou desliga um aviso e grava na hora. Ao ligar um aviso que gera notificação, pede a
+/// permissão ao Android (assíncrono no Android 13+; PROVISÓRIO: o aviso de bloqueio mostra o
+/// estado do momento e some quando a tela é aberta de novo com a permissão dada).
+pub fn set_notification(
+    app: &App,
+    which: NotificationToggle,
+    enabled: bool,
+) -> AppResult<NotificationChange> {
+    let settings = update_settings(app, |settings| {
+        let notify = &mut settings.notifications;
+        match which {
+            NotificationToggle::Reminders => notify.reminders_enabled = enabled,
+            NotificationToggle::DailySummary => notify.daily_summary.enabled = enabled,
+            NotificationToggle::StreakRisk => notify.streak_risk.enabled = enabled,
+            NotificationToggle::DoNotDisturb => notify.dnd.enabled = enabled,
+        }
+    })?;
+    let mut permission_blocked = false;
+    if enabled && which.needs_permission() {
+        app.platform().request_notification_permission();
+        permission_blocked = !app.platform().notifications_allowed();
+    }
+    Ok(NotificationChange {
+        settings,
+        permission_blocked,
+    })
+}
+
+/// Há aviso que gera notificação ligado, mas o Android não permite notificações? A tela mostra
+/// o aviso curto ao abrir.
+pub fn notifications_blocked(app: &App) -> AppResult<bool> {
+    let notify = load_settings(app)?.notifications;
+    let any_on =
+        notify.reminders_enabled || notify.daily_summary.enabled || notify.streak_risk.enabled;
+    Ok(any_on && !app.platform().notifications_allowed())
+}
+
 #[cfg(test)]
 mod tests {
     use chrono::TimeDelta;
@@ -418,5 +505,126 @@ mod tests {
         );
         crate::usecases::checkin::skip_habit(&env.app, other, today).expect("pula");
         assert!(day_complete_should_show(&env.app).expect("lê"));
+    }
+
+    // Configurações: unidades, formato de hora e tela inicial gravados pela tela.
+
+    #[test]
+    fn time_format_and_home_screen_round_trip() {
+        let env = test_env();
+        let saved = update_settings(&env.app, |s| {
+            s.time_format = TIME_FORMAT_12H.to_string();
+            s.home_screen = HOME_SCREENS[2].to_string();
+            s.week_first_day = 1;
+        })
+        .expect("grava");
+        let loaded = load_settings(&env.app).expect("lê");
+        assert_eq!(loaded, saved);
+        assert_eq!(loaded.time_format, "12h");
+        assert_eq!(loaded.home_screen, "habits");
+        assert_eq!(loaded.week_first_day, 1);
+    }
+
+    // Último backup.
+
+    #[test]
+    fn last_backup_is_never_until_a_backup_is_recorded() {
+        let env = test_env();
+        assert_eq!(last_backup_at(&env.app).expect("lê"), None);
+        let moment = crate::testing::at(date(2026, 11, 21), 9, 30);
+        record_last_backup(&env.app, moment).expect("grava");
+        assert_eq!(last_backup_at(&env.app).expect("lê"), Some(moment));
+        assert_eq!(
+            env.app.store().get_setting(BACKUP_LAST_AT).expect("lê"),
+            Some("2026-11-21T09:30:00".to_string())
+        );
+    }
+
+    #[test]
+    fn invalid_last_backup_text_means_never() {
+        let env = test_env();
+        env.app
+            .store()
+            .set_setting(BACKUP_LAST_AT, "ontem")
+            .expect("grava");
+        assert_eq!(last_backup_at(&env.app).expect("lê"), None);
+    }
+
+    // Notificações e permissão.
+
+    #[test]
+    fn turning_on_a_notification_requests_the_permission() {
+        let env = test_env();
+        for which in [
+            NotificationToggle::Reminders,
+            NotificationToggle::DailySummary,
+            NotificationToggle::StreakRisk,
+        ] {
+            let change = set_notification(&env.app, which, true).expect("liga");
+            assert!(!change.permission_blocked, "permitido");
+        }
+        assert_eq!(env.platform.permission_requests(), 3);
+    }
+
+    #[test]
+    fn turning_off_a_notification_does_not_request_the_permission() {
+        let env = test_env();
+        set_notification(&env.app, NotificationToggle::Reminders, false).expect("desliga");
+        assert_eq!(env.platform.permission_requests(), 0);
+        assert!(
+            !load_settings(&env.app)
+                .expect("lê")
+                .notifications
+                .reminders_enabled
+        );
+    }
+
+    #[test]
+    fn do_not_disturb_never_requests_the_permission() {
+        let env = test_env();
+        env.platform.set_notifications_blocked(true);
+        let change =
+            set_notification(&env.app, NotificationToggle::DoNotDisturb, true).expect("liga");
+        assert_eq!(env.platform.permission_requests(), 0);
+        assert!(!change.permission_blocked, "não gera notificação");
+    }
+
+    #[test]
+    fn blocked_notifications_are_reported_after_the_toggle_is_saved() {
+        let env = test_env();
+        env.platform.set_notifications_blocked(true);
+        let change =
+            set_notification(&env.app, NotificationToggle::DailySummary, true).expect("liga");
+        assert!(change.permission_blocked);
+        assert!(
+            change.settings.notifications.daily_summary.enabled,
+            "gravou mesmo assim"
+        );
+        assert!(notifications_blocked(&env.app).expect("lê"));
+
+        env.platform.set_notifications_blocked(false);
+        assert!(!notifications_blocked(&env.app).expect("lê"));
+    }
+
+    #[test]
+    fn nothing_is_blocked_when_every_notification_is_off() {
+        let env = test_env();
+        env.platform.set_notifications_blocked(true);
+        update_settings(&env.app, |s| {
+            s.notifications.reminders_enabled = false;
+            s.notifications.daily_summary.enabled = false;
+            s.notifications.streak_risk.enabled = false;
+        })
+        .expect("desliga");
+        assert!(!notifications_blocked(&env.app).expect("lê"));
+    }
+
+    #[test]
+    fn a_notification_toggle_rebuilds_the_alarms() {
+        let env = test_env();
+        create_habit(&env.app, checkbox("Ler")).expect("cria");
+        let before = env.platform.schedule_calls();
+        set_notification(&env.app, NotificationToggle::DailySummary, false).expect("desliga");
+        assert!(env.platform.schedule_calls() > before);
     }
 }

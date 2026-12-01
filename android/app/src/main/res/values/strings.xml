@@ -1,7 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Ritmo</string>
-    <!-- PROVISÓRIO: um canal só para todos os avisos (docs/arquitetura/android.md). -->
+    <!-- Canais de notificação. PROVISÓRIO: dois canais, nomes não definidos no handoff
+         (docs/arquitetura/android.md). -->
     <string name="channel_reminders_name">Lembretes</string>
-    <string name="channel_reminders_description">Lembretes de hábitos e avisos do dia</string>
+    <string name="channel_reminders_description">Lembretes de hábitos</string>
+    <string name="channel_alerts_name">Avisos</string>
+    <string name="channel_alerts_description">Resumo do dia e sequência em risco</string>
+    <!-- Ação da notificação de hábito checkbox (DESIGN.md §6.9). -->
+    <string name="action_complete">Concluir</string>
 </resources>

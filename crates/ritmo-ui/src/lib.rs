@@ -43,8 +43,8 @@ impl Ui {
         nav::bind(&ctx);
         screens::bind_all(&ctx);
 
-        // TODO(S4): ler `setting.theme` do banco; até lá, segue o sistema.
-        theme::apply(&window, ThemePreference::System, ctx.system_theme_is_dark());
+        // Tema salvo em `setting.theme` (`system` segue o do sistema).
+        screens::configuracoes::apply_saved_theme(&ctx);
 
         ctx.refresh_visible();
         ctx.sync_nav();

@@ -93,9 +93,12 @@ impl Drop for TempDb {
 #[test]
 fn migrations_from_scratch_set_user_version_to_the_number_of_migrations() {
     let conn = memory();
-    assert_eq!(SCHEMA_VERSION, 1);
-    assert_eq!(db::schema_version(&conn).unwrap(), 1);
-    assert_eq!(count(&conn, "PRAGMA user_version"), 1);
+    assert_eq!(SCHEMA_VERSION, 2, "0001 (esquema) e 0400 (agregados)");
+    assert_eq!(db::schema_version(&conn).unwrap(), SCHEMA_VERSION);
+    assert_eq!(
+        count(&conn, "PRAGMA user_version"),
+        i64::from(SCHEMA_VERSION)
+    );
 }
 
 #[test]
@@ -113,7 +116,9 @@ fn schema_has_exactly_the_expected_tables_views_and_indexes() {
     assert_eq!(
         names("table"),
         [
+            "day_aggregate",
             "habit",
+            "habit_day_aggregate",
             "habit_dependency",
             "habit_log",
             "habit_status_period",
@@ -136,6 +141,7 @@ fn schema_has_exactly_the_expected_tables_views_and_indexes() {
     assert_eq!(
         names("index"),
         [
+            "habit_day_aggregate_date",
             "habit_log_date",
             "habit_one_food",
             "habit_one_water",
@@ -168,7 +174,7 @@ fn file_database_uses_wal_and_reopens_without_losing_data() {
         insert_habit(&conn, 1, "generic");
     }
     let conn = open(file.path()).expect("reabertura aplica só o que falta");
-    assert_eq!(db::schema_version(&conn).unwrap(), 1);
+    assert_eq!(db::schema_version(&conn).unwrap(), SCHEMA_VERSION);
     assert_eq!(count(&conn, "SELECT COUNT(*) FROM habit"), 1);
     assert_eq!(count(&conn, "SELECT COUNT(*) FROM setting"), 17);
 }
@@ -188,7 +194,7 @@ fn newer_database_is_refused_and_left_untouched() {
             err,
             StorageError::SchemaTooNew {
                 found: 99,
-                supported: 1
+                supported: SCHEMA_VERSION
             }
         ),
         "veio {err:?}"
@@ -221,7 +227,7 @@ fn migrate_refuses_a_newer_version_on_an_open_connection() {
             err,
             StorageError::SchemaTooNew {
                 found: 5,
-                supported: 1
+                supported: SCHEMA_VERSION
             }
         ),
         "veio {err:?}"
@@ -235,7 +241,7 @@ fn migrate_upgrades_a_database_without_migrations() {
     db::enable_foreign_keys(&conn).unwrap();
     assert_eq!(db::schema_version(&conn).unwrap(), 0);
     db::migrate(&mut conn).unwrap();
-    assert_eq!(db::schema_version(&conn).unwrap(), 1);
+    assert_eq!(db::schema_version(&conn).unwrap(), SCHEMA_VERSION);
     assert_eq!(count(&conn, "SELECT COUNT(*) FROM setting"), 17);
 }
 

@@ -4,7 +4,8 @@
     <!-- INTERNET: nunca declarar (regra inegociável 1). Armazenamento: também não;
          backup passa pelo seletor de arquivos do sistema. -->
 
-    <!-- Android 13+. Permissão de tempo de execução, pedida pela MainActivity. -->
+    <!-- Android 13+. Permissão de tempo de execução, pedida pela MainActivity quando o Rust
+         chama RitmoBridge.requestNotificationPermission (ao ligar um aviso em Configurações). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Alarmes se perdem ao reiniciar; o BootReceiver reagenda. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
@@ -31,7 +32,8 @@
              à nuvem do Google, o que contraria "100% offline". O backup do Ritmo é exportar e
              importar arquivo. -->
 
-        <!-- PROVISÓRIO: subclasse Kotlin de NativeActivity (decisão D9 aceita as duas).
+        <!-- PROVISÓRIO: subclasse Kotlin de NativeActivity (decisão D9 aceita as duas). Existe
+             para receber o resultado do seletor de arquivos e o do pedido de permissão.
              Orientação não fixada: o escopo ainda a lista como em aberto.
              singleTask: toque na notificação não cria uma segunda Activity (e uma segunda
              thread android_main) por cima da existente.
@@ -58,14 +60,22 @@
             android:name=".AlarmReceiver"
             android:exported="false" />
 
-        <!-- Reagenda após reiniciar, após atualizar o APK (alarmes somem) e quando o usuário
-             concede ou revoga o alarme exato. As três ações são broadcasts protegidos do
-             sistema; o receptor ainda confere a ação antes de agir. -->
+        <!-- Ação "Concluir" da notificação. Só o próprio app envia (PendingIntent explícito). -->
+        <receiver
+            android:name=".CompleteActionReceiver"
+            android:exported="false" />
+
+        <!-- Reagenda quando o sistema perde os alarmes ou o horário local muda: reinício, ajuste
+             de hora, mudança de fuso, atualização do APK (alarmes somem) e quando o usuário
+             concede ou revoga o alarme exato. Todas são broadcasts protegidos do sistema; o
+             receptor ainda confere a ação antes de agir. -->
         <receiver
             android:name=".BootReceiver"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
                 <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
             </intent-filter>

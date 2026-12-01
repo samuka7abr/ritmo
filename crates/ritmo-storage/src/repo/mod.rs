@@ -12,6 +12,8 @@
 //! - Erros do SQLite viram `AppError::Storage`; violação de índice único ou de
 //!   chave primária vira `AppError::Conflict`.
 
+mod aggregates;
+mod backup;
 mod habits;
 mod json;
 mod logs;

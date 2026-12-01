@@ -1,45 +1,208 @@
 // Ritmo · Dia completo. Tela cheia, sem barra inferior, ✕ no canto. Fundo `accent-soft`
 // (decisão D12). Spec: docs/telas/estados-especiais.md.
-// PLACEHOLDER (onda 1.5): texto e botões de navegação. Conteúdo real da sessão S1.
+// Referência: docs/ritmo-design-handoff/screens/DayComplete.dc.html.
+//
+// Os dados chegam calculados do Rust (crates/ritmo-ui/src/screens/dia_completo.rs, caso de uso
+// `day_complete_view`): contagem de hábitos, sequência, recorde, estado real dos sete dias e os
+// três tiles. O .slint só desenha.
 
 import { Theme } from "../theme.slint";
 import { Icons } from "../icons.slint";
-import { Tab } from "../types.slint";
-import { Label, PrimaryButton, TextButton, IconButton } from "../components.slint";
+import { Category, DayStatus, Tab } from "../types.slint";
+import { Label, Card, PrimaryButton, Icon, DashedBorder } from "../components.slint";
 import { Nav } from "../nav.slint";
+
+// Um dos sete círculos. `status`: done = check (metas cumpridas), missed = × (não cumprido),
+// unscheduled = tracejado (nenhum hábito no dia). `description` é para o leitor de tela.
+export struct DiaCompletoDay {
+    label: string,
+    status: DayStatus,
+    today: bool,
+    description: string,
+}
 
 export global DiaCompletoState {
     // Data em caixa alta (ex.: "SEGUNDA, 30 DE NOVEMBRO").
     in property <string> date-label;
     // Ex.: "Você concluiu os 8 hábitos de hoje.".
     in property <string> message;
+    // Ex.: "13 dias seguidos" e "Recorde: 34".
     in property <string> streak-label;
+    in property <string> record-label;
+    // Os últimos 7 dias, do mais antigo até hoje.
+    in property <[DiaCompletoDay]> days;
+    // Tiles. PROVISÓRIO: "—" quando o dia não tem o hábito programado.
+    in property <string> workout-value: "—";
+    in property <string> water-value: "—";
+    in property <string> energy-value: "—";
+}
+
+// Anel cheio da ilustração (círculo só com borda).
+component FullRing inherits Rectangle {
+    in property <length> radius;
+    in property <length> thickness;
+    in property <color> tint;
+
+    width: 2 * root.radius + root.thickness;
+    height: 2 * root.radius + root.thickness;
+    border-radius: self.width / 2;
+    border-width: root.thickness;
+    border-color: root.tint;
+}
+
+// Ilustração de 200 px: três anéis completos (treino, hidratação, accent cheio com check) e um
+// anel pontilhado externo. Geometria do DayComplete.dc.html (viewBox 200, raios 78/61/44, traço
+// 12, anel externo de raio 92): é desenho, não token; as cores vêm do Theme.
+component CompleteRings inherits Rectangle {
+    width: 200px;
+    height: 200px;
+    accessible-role: image;
+    accessible-label: "Todos os anéis completos";
+
+    Path {
+        width: parent.width;
+        height: parent.height;
+        viewbox-width: 200;
+        viewbox-height: 200;
+        commands: "M 8 100 A 92 92 0 1 1 192 100 A 92 92 0 1 1 8 100";
+        stroke: Theme.accent.with-alpha(0.4);
+        stroke-width: 2px;
+        stroke-line-cap: round;
+        stroke-dash-array: [2px, 10px];
+    }
+    FullRing {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        radius: 78px;
+        thickness: 12px;
+        tint: Theme.category-color(Category.workout);
+    }
+    FullRing {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        radius: 61px;
+        thickness: 12px;
+        tint: Theme.category-color(Category.water);
+    }
+    Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        width: 100px;
+        height: 100px;
+        border-radius: self.width / 2;
+        background: Theme.accent;
+    }
+    Path {
+        width: parent.width;
+        height: parent.height;
+        viewbox-width: 200;
+        viewbox-height: 200;
+        commands: "M 82 101 L 94 113 L 118 87";
+        stroke: Theme.on-accent;
+        stroke-width: 7px;
+        stroke-line-cap: round;
+        stroke-line-join: round;
+    }
+}
+
+// Círculo de um dia. Forma + cor: cumprido = check, não cumprido = ×, sem hábito = tracejado.
+// Hoje: accent cheio com contorno de 2 px afastado 2 px (o contorno fica fora do layout).
+component DayCircle inherits Rectangle {
+    in property <DayStatus> status;
+    in property <bool> today;
+
+    width: Theme.day-circle;
+    height: Theme.day-circle;
+
+    if root.status != DayStatus.unscheduled: Rectangle {
+        border-radius: self.width / 2;
+        background: root.status == DayStatus.missed ? Theme.missed-soft
+            : root.today ? Theme.accent
+            : Theme.accent-soft;
+        border-width: root.status == DayStatus.missed ? Theme.border-strong : 0px;
+        border-color: Theme.missed;
+    }
+    if root.status == DayStatus.unscheduled: DashedBorder {
+        width: parent.width;
+        height: parent.height;
+        radius: parent.width / 2;
+        tint: Theme.line;
+    }
+    if root.status == DayStatus.done: Icon {
+        source: Icons.check;
+        tint: root.today ? Theme.on-accent : Theme.accent;
+        size: Theme.icon-s;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+    }
+    if root.status == DayStatus.missed: Icon {
+        source: Icons.x;
+        tint: Theme.missed;
+        size: Theme.icon-s;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+    }
+    if root.today: Rectangle {
+        x: -4px;
+        y: -4px;
+        width: parent.width + 8px;
+        height: parent.height + 8px;
+        border-radius: self.width / 2;
+        border-width: Theme.border-strong;
+        border-color: Theme.accent;
+    }
+}
+
+// Tile de resumo (Treino, Água, Calorias): cartão `surface` com rótulo e valor.
+component SummaryTile inherits Rectangle {
+    in property <string> label;
+    in property <string> value;
+
+    horizontal-stretch: 1;
+    preferred-width: 0px;
+    background: Theme.surface;
+    border-radius: Theme.radius-button;
+    border-width: Theme.border-thin;
+    border-color: Theme.line;
+    accessible-role: AccessibleRole.text;
+    accessible-label: root.label + ": " + root.value;
+
+    VerticalLayout {
+        padding: Theme.space-m;
+        spacing: Theme.space-xxs;
+        Label {
+            text: root.label;
+            text-style: Theme.type-micro;
+            font-weight: Theme.weight-regular;
+            color: Theme.text-muted;
+        }
+        Label {
+            text: root.value;
+            text-style: Theme.type-button;
+            overflow: elide;
+        }
+    }
 }
 
 export component DiaCompletoScreen inherits Rectangle {
     background: Theme.accent-soft;
 
     VerticalLayout {
-        padding-left: Theme.page-x;
-        padding-right: Theme.page-x;
-        padding-top: Theme.space-xl;
-        spacing: Theme.space-l;
+        // Padding 56 24 32 do .dc.html.
+        padding-left: Theme.space-xxl;
+        padding-right: Theme.space-xxl;
+        padding-top: Theme.space-section * 2;
+        padding-bottom: Theme.space-xxl + Theme.space-s;
 
         HorizontalLayout {
-            alignment: end;
-            IconButton {
-                icon: Icons.x;
-                bordered: false;
-                accessible-label: "Fechar";
-                clicked => {
-                    Nav.select-tab(Tab.dashboard);
-                }
-            }
+            alignment: center;
+            // margin-top 24 do desenho.
+            padding-top: Theme.space-xxl;
+            CompleteRings { }
         }
         VerticalLayout {
-            vertical-stretch: 1;
-            alignment: center;
-            spacing: Theme.space-m;
+            padding-top: Theme.space-section;
+            spacing: Theme.space-s;
             Label {
                 text: DiaCompletoState.date-label;
                 text-style: Theme.type-label-caps;
@@ -58,23 +221,141 @@ export component DiaCompletoScreen inherits Rectangle {
                 horizontal-alignment: center;
                 wrap: word-wrap;
             }
-            Label {
-                text: DiaCompletoState.streak-label;
-                text-style: Theme.type-section;
-                horizontal-alignment: center;
+        }
+        VerticalLayout {
+            padding-top: Theme.space-xxl;
+            spacing: Theme.space-s + Theme.space-xxs;
+            alignment: start;
+            // PROVISÓRIO: cartões com o token `surface` (o .dc.html usa um verde próprio que
+            // não é token; estados-especiais.md, Em aberto).
+            Card {
+                content-spacing: Theme.space-l;
+                HorizontalLayout {
+                    spacing: Theme.space-s;
+                    VerticalLayout {
+                        alignment: center;
+                        Icon {
+                            source: Icons.flame;
+                            tint: Theme.category-color(Category.workout);
+                            size: Theme.icon-m;
+                        }
+                    }
+                    Label {
+                        text: DiaCompletoState.streak-label;
+                        text-style: Theme.type-button;
+                        vertical-alignment: center;
+                    }
+                    Rectangle {
+                        horizontal-stretch: 1;
+                    }
+                    Label {
+                        text: DiaCompletoState.record-label;
+                        text-style: Theme.type-caption;
+                        color: Theme.text-muted;
+                        vertical-alignment: center;
+                    }
+                }
+                HorizontalLayout {
+                    alignment: space-between;
+                    for day in DiaCompletoState.days: VerticalLayout {
+                        spacing: Theme.space-s;
+                        accessible-role: AccessibleRole.text;
+                        accessible-label: day.description;
+                        HorizontalLayout {
+                            alignment: center;
+                            DayCircle {
+                                status: day.status;
+                                today: day.today;
+                            }
+                        }
+                        Label {
+                            text: day.label;
+                            text-style: Theme.type-micro;
+                            color: Theme.text-muted;
+                            horizontal-alignment: center;
+                        }
+                    }
+                }
+            }
+            HorizontalLayout {
+                spacing: Theme.space-s;
+                SummaryTile {
+                    label: "Treino";
+                    value: DiaCompletoState.workout-value;
+                }
+                SummaryTile {
+                    label: "Água";
+                    value: DiaCompletoState.water-value;
+                }
+                SummaryTile {
+                    label: "Calorias";
+                    value: DiaCompletoState.energy-value;
+                }
             }
         }
-        PrimaryButton {
-            text: "Ver resumo do dia";
-            clicked => {
-                Nav.open-calendar-day("");
+        Rectangle {
+            vertical-stretch: 1;
+        }
+        VerticalLayout {
+            spacing: Theme.space-s;
+            PrimaryButton {
+                text: "Ver resumo do dia";
+                clicked => {
+                    // Hoje: data vazia = hoje (PROVISÓRIO: o .dc.html aponta para uma tela que
+                    // não existe no pacote; vale o Calendário na visão Dia).
+                    Nav.open-calendar-day("");
+                }
+            }
+            Rectangle {
+                height: Theme.input-height;
+                border-radius: Theme.radius-button;
+                background: back-touch.pressed ? Theme.surface-2 : transparent;
+                accessible-role: button;
+                accessible-label: "Voltar ao início";
+                accessible-action-default => {
+                    Nav.select-tab(Tab.dashboard);
+                }
+
+                back-touch := TouchArea {
+                    clicked => {
+                        Nav.select-tab(Tab.dashboard);
+                    }
+                }
+                Label {
+                    text: "Voltar ao início";
+                    text-style: Theme.type-card-title;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
             }
         }
-        TextButton {
-            text: "Voltar ao início";
+    }
+
+    // ✕ de 44 no canto superior direito (circular, `surface-2`).
+    Rectangle {
+        x: parent.width - self.width - Theme.space-l;
+        y: Theme.space-l;
+        width: Theme.touch-min;
+        height: Theme.touch-min;
+        border-radius: self.width / 2;
+        background: close-touch.pressed ? Theme.line : Theme.surface-2;
+        accessible-role: button;
+        accessible-label: "Fechar";
+        accessible-action-default => {
+            Nav.select-tab(Tab.dashboard);
+        }
+
+        close-touch := TouchArea {
             clicked => {
                 Nav.select-tab(Tab.dashboard);
             }
+        }
+        Icon {
+            source: Icons.x;
+            tint: Theme.text;
+            size: Theme.icon-s;
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
         }
     }
 }

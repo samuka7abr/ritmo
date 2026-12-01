@@ -21,6 +21,11 @@ impl WaterData {
         self.entries.retain(|(owner, _)| *owner != habit_id);
     }
 
+    /// Todas as entradas, de todos os hábitos (contagem de registros de "Dados locais").
+    pub(super) fn entry_total(&self) -> usize {
+        self.entries.len()
+    }
+
     pub(super) fn entry_count(&self, habit_id: HabitId) -> usize {
         self.entries
             .iter()

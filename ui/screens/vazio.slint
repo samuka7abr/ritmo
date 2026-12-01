@@ -1,25 +1,232 @@
 // Ritmo · Estado vazio (primeiro uso): variante do Dashboard sem hábitos.
-// Spec: docs/telas/estados-especiais.md. Aba Início ativa, com NavBar.
-// PLACEHOLDER (onda 1.5): textos e botões de navegação. Conteúdo real da sessão S1.
+// Spec: docs/telas/estados-especiais.md. Referência: docs/ritmo-design-handoff/screens/EmptyState.dc.html.
+// Aba Início ativa, com NavBar (a casca do app.slint a põe). Quem decide mostrar esta tela é o
+// `DashboardState.empty` (Dashboard).
 
 import { Theme } from "../theme.slint";
 import { Icons } from "../icons.slint";
-import { Label, Card, PrimaryButton, SecondaryButton, TextButton, IconButton, ScreenHeader } from "../components.slint";
+import { Category } from "../types.slint";
+import { Label, Card, CategoryIcon, Icon, IconButton, ScreenHeader } from "../components.slint";
 import { Nav } from "../nav.slint";
 
-// Template embutido sugerido (`template.builtin = 1`).
+// Template embutido sugerido (`template.builtin = 1`). `category` e `icon` (nome do arquivo em
+// assets/icons) são do primeiro hábito do template.
 export struct VazioTemplate {
     id: int,
     name: string,
     description: string,
+    category: Category,
+    icon: string,
 }
 
 export global VazioState {
     in property <string> date-label;
     in property <[VazioTemplate]> templates;
+}
 
-    // PLACEHOLDER (debug): volta ao Dashboard com hábitos de exemplo.
-    callback preview-with-habits();
+// Arco de círculo de ilustração: traço `thickness` de raio `radius`, a partir de `start`
+// (graus no sentido horário, 0 = direita) e por `sweep`.
+component Arc inherits Path {
+    in property <length> side;
+    in property <length> radius;
+    in property <angle> start;
+    in property <angle> sweep;
+    in property <length> thickness;
+    in property <color> tint;
+
+    property <float> c: root.side / 2px;
+    property <float> r: root.radius / 1px;
+    property <float> x0: root.c + root.r * cos(root.start);
+    property <float> y0: root.c + root.r * sin(root.start);
+    property <float> x1: root.c + root.r * cos(root.start + root.sweep);
+    property <float> y1: root.c + root.r * sin(root.start + root.sweep);
+
+    width: root.side;
+    height: root.side;
+    viewbox-width: root.side / 1px;
+    viewbox-height: root.side / 1px;
+    commands: "M \{root.x0} \{root.y0} A \{root.r} \{root.r} 0 \{root.sweep > 180deg ? 1 : 0} 1 \{root.x1} \{root.y1}";
+    stroke: root.tint;
+    stroke-width: root.thickness;
+    stroke-line-cap: round;
+}
+
+// Trilho de um anel da ilustração (círculo só com borda).
+component RingTrack inherits Rectangle {
+    in property <length> side;
+    in property <length> radius;
+    in property <length> thickness;
+
+    x: (root.side - self.width) / 2;
+    y: (root.side - self.height) / 2;
+    width: 2 * root.radius + root.thickness;
+    height: 2 * root.radius + root.thickness;
+    border-radius: self.width / 2;
+    border-width: root.thickness;
+    border-color: Theme.line;
+}
+
+// Ilustração de 148 px: três anéis concêntricos incompletos (treino, hidratação, accent) com
+// um check no centro. Geometria do EmptyState.dc.html (viewBox 148, raios 66/48/30, traço 10,
+// check de 3,5): é desenho, não token; as cores vêm do Theme.
+component EmptyRings inherits Rectangle {
+    width: 148px;
+    height: 148px;
+    accessible-role: image;
+    accessible-label: "Três anéis ainda incompletos";
+
+    RingTrack {
+        side: root.width;
+        radius: 66px;
+        thickness: 10px;
+    }
+    Arc {
+        side: root.width;
+        radius: 66px;
+        thickness: 10px;
+        start: -90deg;
+        sweep: 34.7deg;
+        tint: Theme.category-color(Category.workout);
+    }
+    RingTrack {
+        side: root.width;
+        radius: 48px;
+        thickness: 10px;
+    }
+    Arc {
+        side: root.width;
+        radius: 48px;
+        thickness: 10px;
+        start: -20deg;
+        sweep: 35.8deg;
+        tint: Theme.category-color(Category.water);
+    }
+    RingTrack {
+        side: root.width;
+        radius: 30px;
+        thickness: 10px;
+    }
+    Arc {
+        side: root.width;
+        radius: 30px;
+        thickness: 10px;
+        start: 60deg;
+        sweep: 42deg;
+        tint: Theme.accent;
+    }
+    Path {
+        width: parent.width;
+        height: parent.height;
+        viewbox-width: 148;
+        viewbox-height: 148;
+        commands: "M 68 74 L 73 79 L 82 69";
+        stroke: Theme.accent;
+        stroke-width: 3.5px;
+        stroke-line-cap: round;
+        stroke-line-join: round;
+    }
+}
+
+// "Criar primeiro hábito": botão primário de 52 com ícone +, do tamanho do conteúdo.
+component CreateButton inherits Rectangle {
+    in property <string> text;
+    callback clicked();
+
+    height: Theme.button-height;
+    border-radius: Theme.radius-button;
+    background: touch.pressed ? Theme.accent.darker(0.12) : Theme.accent;
+    animate background { duration: Theme.motion-fast; easing: ease-out; }
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-action-default => {
+        root.clicked();
+    }
+
+    touch := TouchArea {
+        clicked => {
+            root.clicked();
+        }
+    }
+    HorizontalLayout {
+        padding-left: Theme.space-xxl;
+        padding-right: Theme.space-xxl;
+        spacing: Theme.space-s;
+        alignment: center;
+        VerticalLayout {
+            alignment: center;
+            Icon {
+                source: Icons.plus;
+                tint: Theme.on-accent;
+                size: Theme.icon-s;
+            }
+        }
+        Label {
+            text: root.text;
+            text-style: Theme.type-button;
+            color: Theme.on-accent;
+            vertical-alignment: center;
+        }
+    }
+}
+
+// Linha de template: ícone de categoria, nome, descrição e "Usar". A linha inteira é tocável.
+component TemplateRow inherits Rectangle {
+    in property <VazioTemplate> template;
+    in property <bool> separated: true;
+    callback used();
+
+    // Medida do EmptyState.dc.html (min-height 62).
+    min-height: 62px;
+    accessible-role: button;
+    accessible-label: "Usar " + root.template.name;
+    accessible-action-default => {
+        root.used();
+    }
+
+    TouchArea {
+        clicked => {
+            root.used();
+        }
+    }
+    if root.separated: Rectangle {
+        y: 0px;
+        height: Theme.border-thin;
+        background: Theme.line;
+    }
+    HorizontalLayout {
+        padding-left: Theme.space-m;
+        padding-right: Theme.space-m;
+        spacing: Theme.space-m;
+        VerticalLayout {
+            alignment: center;
+            CategoryIcon {
+                category: root.template.category;
+                icon: Icons.by-name(root.template.icon);
+            }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            spacing: Theme.space-xxs;
+            Label {
+                text: root.template.name;
+                text-style: Theme.type-card-title;
+                overflow: elide;
+            }
+            if root.template.description != "": Label {
+                text: root.template.description;
+                text-style: Theme.type-caption;
+                color: Theme.text-muted;
+                wrap: word-wrap;
+            }
+        }
+        Label {
+            text: "Usar";
+            text-style: Theme.type-action;
+            color: Theme.accent;
+            vertical-alignment: center;
+        }
+    }
 }
 
 export component VazioScreen inherits Rectangle {
@@ -28,8 +235,8 @@ export component VazioScreen inherits Rectangle {
     VerticalLayout {
         padding-left: Theme.page-x;
         padding-right: Theme.page-x;
-        padding-top: Theme.space-xl;
-        spacing: Theme.space-l;
+        padding-top: Theme.space-xxl;
+        spacing: Theme.space-section;
 
         ScreenHeader {
             overline: VazioState.date-label;
@@ -47,55 +254,62 @@ export component VazioScreen inherits Rectangle {
             VerticalLayout {
                 padding-bottom: Theme.space-xxl;
                 alignment: start;
-                spacing: Theme.space-l;
+                spacing: Theme.space-section;
 
-                Label {
-                    text: "Seu primeiro hábito começa aqui";
-                    text-style: Theme.type-sheet-title;
-                    wrap: word-wrap;
-                }
-                Label {
-                    text: "Crie um hábito, uma rotina de treino ou uma meta de água. O progresso aparece neste painel assim que você registrar algo.";
-                    text-style: Theme.type-body;
-                    color: Theme.text-muted;
-                    wrap: word-wrap;
-                }
-                PrimaryButton {
-                    text: "Criar primeiro hábito";
-                    clicked => {
-                        Nav.open-create-sheet();
-                    }
-                }
-                Label {
-                    text: "OU COMECE COM UM TEMPLATE";
-                    text-style: Theme.type-label-caps;
-                    color: Theme.text-muted;
-                }
-                for template in VazioState.templates: Card {
+                VerticalLayout {
+                    alignment: start;
+                    spacing: Theme.space-m;
                     HorizontalLayout {
-                        spacing: Theme.space-m;
-                        VerticalLayout {
-                            horizontal-stretch: 1;
-                            alignment: center;
-                            spacing: Theme.space-xs;
-                            Label {
-                                text: template.name;
-                                text-style: Theme.type-card-title;
-                            }
-                            Label {
-                                text: template.description;
-                                text-style: Theme.type-caption;
-                                color: Theme.text-muted;
-                                wrap: word-wrap;
+                        alignment: center;
+                        EmptyRings { }
+                    }
+                    Label {
+                        text: "Seu primeiro hábito começa aqui";
+                        text-style: Theme.type-sheet-title;
+                        horizontal-alignment: center;
+                        wrap: word-wrap;
+                    }
+                    HorizontalLayout {
+                        alignment: center;
+                        Label {
+                            // Medida do EmptyState.dc.html (max-width 300).
+                            max-width: 300px;
+                            text: "Crie um hábito, uma rotina de treino ou uma meta de água. O progresso aparece neste painel assim que você registrar algo.";
+                            text-style: Theme.type-body;
+                            color: Theme.text-muted;
+                            horizontal-alignment: center;
+                            wrap: word-wrap;
+                        }
+                    }
+                    HorizontalLayout {
+                        alignment: center;
+                        CreateButton {
+                            text: "Criar primeiro hábito";
+                            clicked => {
+                                Nav.open-create-sheet();
                             }
                         }
-                        VerticalLayout {
-                            alignment: center;
-                            TextButton {
-                                text: "Usar";
-                                clicked => {
-                                    Nav.open-form-template(template.id);
-                                }
+                    }
+                }
+
+                // PROVISÓRIO: sem templates embutidos no banco, a seção inteira some.
+                if VazioState.templates.length > 0: VerticalLayout {
+                    spacing: Theme.space-s;
+                    Label {
+                        text: "OU COMECE COM UM TEMPLATE";
+                        text-style: Theme.type-label-caps;
+                        color: Theme.text-muted;
+                    }
+                    Card {
+                        content-padding: 0px;
+                        content-spacing: 0px;
+                        for item[i] in VazioState.templates: TemplateRow {
+                            template: item;
+                            separated: i > 0;
+                            used => {
+                                // PROVISÓRIO: "Usar" abre o Formulário em modo template, como no
+                                // .dc.html (o §6.8 diz que cria os hábitos direto).
+                                Nav.open-form-template(item.id);
                             }
                         }
                     }
@@ -106,12 +320,6 @@ export component VazioScreen inherits Rectangle {
                     color: Theme.text-muted;
                     horizontal-alignment: center;
                     wrap: word-wrap;
-                }
-                SecondaryButton {
-                    text: "PLACEHOLDER · Dashboard com hábitos";
-                    clicked => {
-                        VazioState.preview-with-habits();
-                    }
                 }
             }
         }

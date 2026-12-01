@@ -4,87 +4,56 @@ import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.Build
 
 /**
- * Agenda e cancela alarmes no `AlarmManager`. O Rust decide O QUE agendar a partir do domínio
- * (docs/dominio/lembretes.md); esta classe só agenda.
+ * Agenda no `AlarmManager` a lista que o Rust entrega (`Platform::schedule_alarms`) e cancela a
+ * anterior: a lista é sempre completa, então cada agendamento **substitui** o conjunto.
  *
- * Contrato JNI (chamado do Rust, crate `ritmo-android`, métodos estáticos de `app/ritmo/AlarmScheduler`):
+ * PROVISÓRIO: alarme **exato** (`setExactAndAllowWhileIdle`) quando o usuário permite
+ * (`SCHEDULE_EXACT_ALARM`, ver [canScheduleExact]); senão **inexato** (`setAndAllowWhileIdle`), que o
+ * sistema pode atrasar (em Doze, por minutos). Ver docs/arquitetura/android.md.
  *
- * | Método                                         | Assinatura JNI                                                |
- * |------------------------------------------------|---------------------------------------------------------------|
- * | `schedule(context, id, triggerAtMillis, title, body)` | `(Landroid/content/Context;IJLjava/lang/String;Ljava/lang/String;)V` |
- * | `cancel(context, id)`                          | `(Landroid/content/Context;I)V`                               |
- * | `cancelAll(context)`                           | `(Landroid/content/Context;)V`                                |
- * | `canScheduleExact(context)`                    | `(Landroid/content/Context;)Z`                                |
- *
- * - `context`: o `Context` que o Rust já tem (`ndk_context::android_context().context()`).
- * - `id`: `jint`. Identifica o alarme e a notificação. O Rust deve dar um id estável e único
- *   por disparo; agendar de novo com o mesmo id substitui o alarme anterior.
- * - `triggerAtMillis`: `jlong`, instante em milissegundos desde a época Unix (UTC). O Rust converte
- *   a data e a hora locais do aparelho (`chrono::Local`) para esse instante.
- * - `title`, `body`: texto já formatado pelo Rust. O título do lembrete de hábito é o nome do hábito.
- *
- * Atenção ao chamar do Rust: numa thread nativa (como `android_main`) o `FindClass` usa o class
- * loader do sistema e não acha classes do app. Carregue a classe pelo `ClassLoader` da Activity
- * (`context.getClassLoader().loadClass("app.ritmo.AlarmScheduler")`) e guarde a referência global.
- *
- * Os alarmes são de um disparo só. Lembrete por intervalo e lembretes diários precisam que o
- * próximo disparo seja agendado de novo (pelo Rust) depois de cada exibição.
+ * O domínio agenda só as próximas 24 horas. Dois mecanismos mantêm a janela andando:
+ * cada disparo termina chamando o Rust para reagendar (`AlarmReceiver`), e um alarme de rolagem
+ * (`Wire.KIND_ROLL`) cobre a janela vazia (hábito semanal, por exemplo, em que nenhum alarme
+ * dispararia por dias). A rolagem sai **uma hora antes** de a janela acabar, e não depois do último
+ * alarme: assim a próxima janela de 24 horas sempre começa antes de a anterior terminar, sem buraco.
  */
 object AlarmScheduler {
-    internal const val ACTION_ALARM = "app.ritmo.action.ALARM"
-    internal const val EXTRA_ID = "app.ritmo.extra.ID"
-    internal const val EXTRA_TITLE = "app.ritmo.extra.TITLE"
-    internal const val EXTRA_BODY = "app.ritmo.extra.BODY"
-
-    // O AlarmManager não tem "cancelar todos do app". Guardamos só os ids agendados (nada de
-    // regra de negócio nem de dados do banco) para o cancelAll() poder cancelá-los.
     private const val PREFS = "ritmo_alarms"
-    private const val KEY_IDS = "ids"
-    private val lock = Any()
+    private const val KEY_SCHEDULED = "scheduled"
+    private const val ROLL_AFTER_MILLIS = 23L * 60 * 60 * 1000
 
-    @JvmStatic
-    fun schedule(context: Context, id: Int, triggerAtMillis: Long, title: String, body: String) {
-        val alarmManager = context.getSystemService(AlarmManager::class.java)
-        val pending = pendingIntent(context, id, title, body, PendingIntent.FLAG_UPDATE_CURRENT)
-            ?: return
-
-        // PROVISÓRIO: exato quando o usuário permite; senão inexato (pode atrasar minutos em
-        // Doze). Ver docs/arquitetura/android.md.
-        var scheduled = false
-        if (canScheduleExact(context)) {
-            try {
-                alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pending)
-                scheduled = true
-            } catch (e: SecurityException) {
-                // Permissão revogada entre a checagem e a chamada. Cai para o inexato.
+    /** Substitui os alarmes agendados pelos de `payload` (formato de `Wire.parseAlarms`) e agenda a rolagem. */
+    @Synchronized
+    fun schedule(context: Context, payload: String) {
+        cancelAll(context)
+        val now = System.currentTimeMillis()
+        val manager = context.getSystemService(AlarmManager::class.java)
+        val scheduled = mutableSetOf<String>()
+        val roll = Wire.Alarm(Wire.KIND_ROLL, Wire.NO_HABIT, now + ROLL_AFTER_MILLIS)
+        var exact = canScheduleExact(context)
+        for (alarm in Wire.parseAlarms(payload) + roll) {
+            if (alarm.epochMillis <= now) continue
+            val pending = pendingIntent(context, alarm)
+            var done = false
+            if (exact) {
+                try {
+                    manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, alarm.epochMillis, pending)
+                    done = true
+                } catch (e: SecurityException) {
+                    // Permissão revogada entre a checagem e a chamada. Cai para o inexato.
+                    exact = false
+                }
             }
+            if (!done) {
+                manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, alarm.epochMillis, pending)
+            }
+            scheduled += key(alarm)
         }
-        if (!scheduled) {
-            alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pending)
-        }
-        track(context, id)
-    }
-
-    @JvmStatic
-    fun cancel(context: Context, id: Int) {
-        val alarmManager = context.getSystemService(AlarmManager::class.java)
-        // FLAG_NO_CREATE: só devolve algo se o alarme existe.
-        pendingIntent(context, id, null, null, PendingIntent.FLAG_NO_CREATE)?.let {
-            alarmManager.cancel(it)
-            it.cancel()
-        }
-        untrack(context, id)
-    }
-
-    @JvmStatic
-    fun cancelAll(context: Context) {
-        val ids = synchronized(lock) { trackedIds(context).toList() }
-        for (id in ids) {
-            cancel(context, id.toInt())
-        }
+        prefs(context).edit().putStringSet(KEY_SCHEDULED, scheduled).apply()
     }
 
     /**
@@ -92,51 +61,41 @@ object AlarmScheduler {
      * No Android 12+ depende de SCHEDULE_EXACT_ALARM, que o usuário concede em
      * Configurações do sistema > Alarmes e lembretes.
      */
-    @JvmStatic
     fun canScheduleExact(context: Context): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return true
         return context.getSystemService(AlarmManager::class.java).canScheduleExactAlarms()
     }
 
-    /**
-     * O `PendingIntent` é identificado pelo `id` (código de requisição) e pelo componente e ação
-     * da `Intent`; os extras não entram na comparação. Por isso `cancel` acha o alarme sem
-     * precisar de título nem texto.
-     */
-    private fun pendingIntent(
-        context: Context,
-        id: Int,
-        title: String?,
-        body: String?,
-        flag: Int,
-    ): PendingIntent? {
-        val intent = Intent(context, AlarmReceiver::class.java).apply {
-            action = ACTION_ALARM
-            if (title != null) {
-                putExtra(EXTRA_ID, id)
-                putExtra(EXTRA_TITLE, title)
-                putExtra(EXTRA_BODY, body ?: "")
-            }
+    /** Cancela tudo o que este objeto agendou (inclusive a rolagem). */
+    @Synchronized
+    fun cancelAll(context: Context) {
+        val manager = context.getSystemService(AlarmManager::class.java)
+        val previous = prefs(context).getStringSet(KEY_SCHEDULED, emptySet()).orEmpty().toSet()
+        for (alarm in Wire.parseAlarms(previous.joinToString("\n"))) {
+            manager.cancel(pendingIntent(context, alarm))
         }
-        return PendingIntent.getBroadcast(context, id, intent, flag or PendingIntent.FLAG_IMMUTABLE)
+        prefs(context).edit().remove(KEY_SCHEDULED).apply()
     }
 
-    private fun prefs(context: Context) =
-        context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-    private fun trackedIds(context: Context): Set<String> =
-        prefs(context).getStringSet(KEY_IDS, emptySet()) ?: emptySet()
+    // Mesmo formato da agenda: serve para guardar o que foi agendado e reconstruir o `PendingIntent`.
+    private fun key(alarm: Wire.Alarm) = "${alarm.kind}\t${alarm.habitId}\t${alarm.epochMillis}"
 
-    private fun track(context: Context, id: Int) = synchronized(lock) {
-        // O conjunto devolvido pelo SharedPreferences não pode ser alterado: copiar antes.
-        val ids = HashSet(trackedIds(context))
-        ids.add(id.toString())
-        prefs(context).edit().putStringSet(KEY_IDS, ids).commit()
-    }
-
-    private fun untrack(context: Context, id: Int) = synchronized(lock) {
-        val ids = HashSet(trackedIds(context))
-        ids.remove(id.toString())
-        prefs(context).edit().putStringSet(KEY_IDS, ids).commit()
+    /**
+     * Cada alarme é um `PendingIntent` distinto porque o `Intent` leva uma `data` única; os extras
+     * não entram na comparação do sistema, então a `data` é que o identifica (e permite cancelá-lo).
+     */
+    private fun pendingIntent(context: Context, alarm: Wire.Alarm): PendingIntent {
+        val intent = Intent(context, AlarmReceiver::class.java)
+            .setData(Uri.parse("ritmo://alarm/${alarm.kind}/${alarm.habitId}/${alarm.epochMillis}"))
+            .putExtra(Wire.EXTRA_KIND, alarm.kind)
+            .putExtra(Wire.EXTRA_HABIT_ID, alarm.habitId)
+        return PendingIntent.getBroadcast(
+            context,
+            0,
+            intent,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
     }
 }

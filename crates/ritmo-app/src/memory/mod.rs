@@ -6,6 +6,8 @@
 //! banco que a aplicação deve respeitar (índices únicos de água e alimentação,
 //! `CHECK`s), devolvendo `AppError::Conflict` ou `AppError::Storage`.
 
+mod aggregates;
+mod backup;
 mod habits;
 mod logs;
 mod nutrition;
@@ -28,7 +30,7 @@ struct Data {
 }
 
 /// Implementa `HabitRepo`, `LogRepo`, `WaterRepo`, `NutritionRepo`,
-/// `SettingsRepo` e `TemplateRepo` (logo, `Store`).
+/// `SettingsRepo`, `TemplateRepo` e `BackupRepo` (logo, `Store`).
 #[derive(Debug, Default)]
 pub struct MemoryStore {
     data: Mutex<Data>,

@@ -9,8 +9,16 @@
 use std::path::PathBuf;
 use std::rc::Rc;
 
-use ritmo_app::{App, FixedClock, NullPlatform, SystemClock};
+use ritmo_app::usecases::reminders;
+use ritmo_app::{App, FixedClock, Platform, SystemClock};
 use ritmo_storage::{SqliteStore, StorageError, seed::REFERENCE_DATE};
+
+pub mod background;
+
+// Pontos de entrada JNI dos receptores Kotlin. Só no Android; no host, só com a feature
+// `host-check` (checagem de tipos sem NDK).
+#[cfg(any(target_os = "android", feature = "host-check"))]
+mod native;
 
 /// Onde ficam os dados do app.
 #[derive(Debug, Clone)]
@@ -34,10 +42,17 @@ impl DataSource {
 
 /// Monta o `App`: portas de dados, relógio e plataforma. Ponto único de montagem.
 ///
-/// PROVISÓRIO (onda 1): a plataforma é sempre a neutra (`NullPlatform`); a ponte
-/// `ritmo-android` (alarmes, vibração, tema do sistema) entra quando o JNI existir.
+/// A plataforma é a da ponte `ritmo-android`: no Android, a que chama o Kotlin por JNI; fora dele,
+/// a `DesktopPlatform` (PROVISÓRIO, só para desenvolver). No Android, chame na thread da UI.
 pub fn build_app(source: &DataSource) -> Result<App, StorageError> {
-    let platform = Box::new(NullPlatform::new());
+    build_app_with(source, ritmo_android::platform())
+}
+
+/// Como [`build_app`], com a plataforma dada (os testes passam a `NullPlatform`).
+pub fn build_app_with(
+    source: &DataSource,
+    platform: Box<dyn Platform>,
+) -> Result<App, StorageError> {
     match source {
         DataSource::DevSeed => {
             let store = SqliteStore::open_in_memory()?;
@@ -79,6 +94,12 @@ impl std::error::Error for RunError {}
 /// Monta o app e roda o loop de eventos da UI até a janela fechar.
 pub fn run(source: &DataSource) -> Result<(), RunError> {
     let app = build_app(source).map_err(RunError::Storage)?;
+    // Reconstrói os alarmes ao abrir: o app pode ter sido atualizado ou ter ficado dias fechado, e
+    // a lista agendada cobre só 24 horas. O reinício do aparelho e cada mudança de estado também
+    // reagendam. Falha não impede abrir o app, como em `reminders::refresh`.
+    if let Err(error) = reminders::reschedule(&app) {
+        eprintln!("ritmo: não reagendou os lembretes ao abrir: {error}");
+    }
     ritmo_ui::run(Rc::new(app)).map_err(RunError::Ui)
 }
 
@@ -110,5 +131,16 @@ mod tests {
         assert_eq!(app.today(), REFERENCE_DATE);
         let view = ritmo_app::usecases::today::today_view(&app).expect("visão do dia");
         assert!(!view.habits.is_empty());
+    }
+
+    #[test]
+    fn build_app_with_hands_the_given_platform_to_the_app() {
+        let platform = ritmo_app::NullPlatform::new();
+        let app = build_app_with(&DataSource::DevSeed, Box::new(platform.clone()))
+            .expect("seed em memória abre");
+        // O mesmo reagendamento que `run` faz ao abrir o app.
+        reminders::reschedule(&app).expect("reagenda");
+        assert_eq!(platform.schedule_calls(), 1);
+        assert!(!platform.alarms().is_empty(), "o seed tem lembretes");
     }
 }
