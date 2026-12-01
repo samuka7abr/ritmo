@@ -1,0 +1,8 @@
+.gradle/
+.idea/
+*.iml
+local.properties
+build/
+app/build/
+# Bibliotecas geradas pelo cargo-ndk.
+app/src/main/jniLibs/

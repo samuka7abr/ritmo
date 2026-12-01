@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Ritmo</string>
+    <!-- Canais de notificação. PROVISÓRIO: nomes não definidos no handoff. -->
+    <string name="channel_reminders">Lembretes</string>
+    <string name="channel_alerts">Avisos</string>
+    <!-- Ação da notificação de hábito checkbox (DESIGN.md §6.9). -->
+    <string name="action_complete">Concluir</string>
+</resources>
