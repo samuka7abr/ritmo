@@ -646,151 +646,158 @@ export component HabitosScreen inherits Rectangle {
                 }
             }
         }
-        Flickable {
+        // Área de rolagem. O Flickable fica num Rectangle (sem layout) com o tamanho do pai: solto
+        // num layout, ele herda do conteúdo o `max-width` (o menor máximo dos filhos, como a fileira
+        // de templates de cards com largura fixa), e a coluna toda encolhe, com o cabeçalho de fora.
+        Rectangle {
             vertical-stretch: 1;
-            // Só rola na vertical: sem isto a largura da fileira de chips ou de templates alarga
-            // a coluna toda além da janela.
-            content-width: self.width;
-            VerticalLayout {
-                padding-bottom: Theme.space-xxl;
-                alignment: start;
-                spacing: Theme.space-m;
+            Flickable {
+                width: parent.width;
+                height: parent.height;
+                // Só rola na vertical: sem isto a largura da fileira de chips ou de templates alarga
+                // a coluna toda além da janela.
+                content-width: self.width;
+                VerticalLayout {
+                    padding-bottom: Theme.space-xxl;
+                    alignment: start;
+                    spacing: Theme.space-m;
 
-                HorizontalLayout {
-                    padding-left: Theme.page-x;
-                    padding-right: Theme.page-x;
-                    SearchField {
-                        text <=> HabitosState.query;
-                        placeholder: "Buscar por nome ou categoria";
-                        edited(text) => {
-                            HabitosState.query-edited(text);
-                        }
-                    }
-                }
-                HorizontalLayout {
-                    padding-left: Theme.page-x;
-                    padding-right: Theme.page-x;
-                    StatusTabs {
-                        current: HabitosState.tab;
-                        active-count: HabitosState.active-count;
-                        paused-count: HabitosState.paused-count;
-                        archived-count: HabitosState.archived-count;
-                        selected(index) => {
-                            HabitosState.tab-selected(index);
-                        }
-                    }
-                }
-                // Chips de categoria, com rolagem horizontal.
-                Flickable {
-                    height: Theme.touch-min;
                     HorizontalLayout {
                         padding-left: Theme.page-x;
                         padding-right: Theme.page-x;
-                        spacing: Theme.space-s;
-                        VerticalLayout {
-                            alignment: center;
-                            Chip {
-                                text: "Todos";
-                                selected: HabitosState.category-filter == 0;
-                                clicked => {
-                                    HabitosState.category-selected(0);
-                                }
-                            }
-                        }
-                        for def[i] in root.chip-defs: VerticalLayout {
-                            alignment: center;
-                            Chip {
-                                text: def.label;
-                                has-dot: true;
-                                category: def.category;
-                                selected: HabitosState.category-filter == i + 1;
-                                clicked => {
-                                    HabitosState.category-selected(i + 1);
-                                }
+                        SearchField {
+                            text <=> HabitosState.query;
+                            placeholder: "Buscar por nome ou categoria";
+                            edited(text) => {
+                                HabitosState.query-edited(text);
                             }
                         }
                     }
-                }
-                // Contagem da lista e filtro Tipo.
-                HorizontalLayout {
-                    padding-left: Theme.page-x;
-                    padding-right: Theme.page-x;
-                    Label {
-                        horizontal-stretch: 1;
-                        text: HabitosState.count-label;
-                        text-style: Theme.type-caption;
-                        color: Theme.text-muted;
-                        vertical-alignment: center;
-                    }
-                    TypeButton {
-                        text: HabitosState.type-label;
-                        clicked => {
-                            root.type-sheet-open = true;
-                        }
-                    }
-                }
-                // Lista.
-                HorizontalLayout {
-                    padding-left: Theme.page-x;
-                    padding-right: Theme.page-x;
-                    VerticalLayout {
-                        spacing: Theme.space-s;
-                        for entry in HabitosState.items: ManageRow {
-                            item: entry;
-                            opened => {
-                                Nav.open-habit(entry.id);
-                            }
-                            more => {
-                                Nav.open-habit-menu(entry.id);
-                            }
-                            reactivate => {
-                                HabitosState.reactivate(entry.id);
-                            }
-                        }
-                        if HabitosState.empty-text != "": Label {
-                            text: HabitosState.empty-text;
-                            text-style: Theme.type-body;
-                            color: Theme.text-muted;
-                            horizontal-alignment: center;
-                            wrap: word-wrap;
-                        }
-                    }
-                }
-                // Templates.
-                HorizontalLayout {
-                    padding-left: Theme.page-x;
-                    padding-right: Theme.page-x;
-                    padding-top: Theme.space-m;
-                    Label {
-                        text: "Templates";
-                        text-style: Theme.type-section;
-                        vertical-alignment: bottom;
-                    }
-                    Rectangle {
-                        horizontal-stretch: 1;
-                    }
-                    Label {
-                        text: "Reutilize rotinas prontas";
-                        text-style: Theme.type-caption;
-                        color: Theme.text-muted;
-                        vertical-alignment: bottom;
-                    }
-                }
-                Flickable {
-                    height: templates-row.preferred-height;
-                    templates-row := HorizontalLayout {
+                    HorizontalLayout {
                         padding-left: Theme.page-x;
                         padding-right: Theme.page-x;
-                        spacing: Theme.space-m;
-                        for entry in HabitosState.templates: TemplateCard {
-                            template: entry;
-                            clicked => {
-                                HabitosState.use-template(entry.id);
+                        StatusTabs {
+                            current: HabitosState.tab;
+                            active-count: HabitosState.active-count;
+                            paused-count: HabitosState.paused-count;
+                            archived-count: HabitosState.archived-count;
+                            selected(index) => {
+                                HabitosState.tab-selected(index);
                             }
                         }
-                        NewTemplateCard {
+                    }
+                    // Chips de categoria, com rolagem horizontal.
+                    Flickable {
+                        height: Theme.touch-min;
+                        HorizontalLayout {
+                            padding-left: Theme.page-x;
+                            padding-right: Theme.page-x;
+                            spacing: Theme.space-s;
+                            VerticalLayout {
+                                alignment: center;
+                                Chip {
+                                    text: "Todos";
+                                    selected: HabitosState.category-filter == 0;
+                                    clicked => {
+                                        HabitosState.category-selected(0);
+                                    }
+                                }
+                            }
+                            for def[i] in root.chip-defs: VerticalLayout {
+                                alignment: center;
+                                Chip {
+                                    text: def.label;
+                                    has-dot: true;
+                                    category: def.category;
+                                    selected: HabitosState.category-filter == i + 1;
+                                    clicked => {
+                                        HabitosState.category-selected(i + 1);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    // Contagem da lista e filtro Tipo.
+                    HorizontalLayout {
+                        padding-left: Theme.page-x;
+                        padding-right: Theme.page-x;
+                        Label {
+                            horizontal-stretch: 1;
+                            text: HabitosState.count-label;
+                            text-style: Theme.type-caption;
+                            color: Theme.text-muted;
+                            vertical-alignment: center;
+                        }
+                        TypeButton {
+                            text: HabitosState.type-label;
                             clicked => {
-                                Nav.open-form-create("generic");
+                                root.type-sheet-open = true;
+                            }
+                        }
+                    }
+                    // Lista.
+                    HorizontalLayout {
+                        padding-left: Theme.page-x;
+                        padding-right: Theme.page-x;
+                        VerticalLayout {
+                            spacing: Theme.space-s;
+                            for entry in HabitosState.items: ManageRow {
+                                item: entry;
+                                opened => {
+                                    Nav.open-habit(entry.id);
+                                }
+                                more => {
+                                    Nav.open-habit-menu(entry.id);
+                                }
+                                reactivate => {
+                                    HabitosState.reactivate(entry.id);
+                                }
+                            }
+                            if HabitosState.empty-text != "": Label {
+                                text: HabitosState.empty-text;
+                                text-style: Theme.type-body;
+                                color: Theme.text-muted;
+                                horizontal-alignment: center;
+                                wrap: word-wrap;
+                            }
+                        }
+                    }
+                    // Templates.
+                    HorizontalLayout {
+                        padding-left: Theme.page-x;
+                        padding-right: Theme.page-x;
+                        padding-top: Theme.space-m;
+                        Label {
+                            text: "Templates";
+                            text-style: Theme.type-section;
+                            vertical-alignment: bottom;
+                        }
+                        Rectangle {
+                            horizontal-stretch: 1;
+                        }
+                        Label {
+                            text: "Reutilize rotinas prontas";
+                            text-style: Theme.type-caption;
+                            color: Theme.text-muted;
+                            vertical-alignment: bottom;
+                        }
+                    }
+                    Flickable {
+                        height: templates-row.preferred-height;
+                        templates-row := HorizontalLayout {
+                            padding-left: Theme.page-x;
+                            padding-right: Theme.page-x;
+                            spacing: Theme.space-m;
+                            for entry in HabitosState.templates: TemplateCard {
+                                template: entry;
+                                clicked => {
+                                    HabitosState.use-template(entry.id);
+                                }
+                            }
+                            NewTemplateCard {
+                                clicked => {
+                                    Nav.open-form-create("generic");
+                                }
                             }
                         }
                     }
