@@ -17,8 +17,9 @@ concurrency:
 
 env:
   CARGO_TERM_COLOR: always
-  # NDK r28c, padrão do AGP 9.5 (docs/arquitetura/android.md).
-  NDK_VERSION: 28.2.13676358
+  # NDK r30: os binários pré-compilados do skia-bindings (renderer do Slint no Android) usam
+  # std::__ndk1::__hash_memory, que a libc++ do r28 e do r29 não tem (docs/arquitetura/android.md).
+  NDK_VERSION: 30.0.16248370
   # Sem gradlew no repositório: o setup-gradle instala a versão do gradle-wrapper.properties.
   GRADLE_VERSION: 9.9.3
   # Manter igual a MIN_SDK de android/build-apk.sh e minSdk de app/build.gradle.kts.
@@ -57,7 +58,7 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
         with:
-          key: android
+          key: android-ndk-${{ env.NDK_VERSION }}
           cache-bin: true
 
       - name: cargo-ndk
@@ -82,3 +83,52 @@ jobs:
           name: ritmo-apk
           path: android/app/build/outputs/apk/**/*.apk
           if-no-files-found: error
+
+  # Abre o APK debug no emulador e falha se o app fechar (android/smoke-test.sh).
+  emulator:
+    name: Emulador (API ${{ matrix.api }})
+    needs: apk
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [30, 34]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: ritmo-apk
+          path: apk
+
+      # A imagem da API 34 pede ~7,4 GB para a partição userdata e o runner tem ~7 GB livres:
+      # sem isto o emulador morre com "Not enough space to create userdata partition".
+      - name: Liberar disco
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/share/boost \
+            /usr/local/lib/node_modules /opt/hostedtoolcache/CodeQL /usr/share/swift
+          df -h /
+
+      - name: KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Abrir o app no emulador
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: bash android/smoke-test.sh apk/debug/app-debug.apk smoke
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: emulador-api-${{ matrix.api }}
+          path: smoke/
+          if-no-files-found: warn
