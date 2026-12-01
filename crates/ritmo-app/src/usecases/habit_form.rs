@@ -329,9 +329,7 @@ mod tests {
     use ritmo_domain::reminders::ReminderSchedule;
 
     use super::*;
-    use crate::testing::{
-        TestEnv, checkbox, food_habit, test_env, time, water_habit, workout,
-    };
+    use crate::testing::{TestEnv, checkbox, food_habit, test_env, time, water_habit, workout};
 
     fn named_draft(env: &TestEnv, kind: HabitKind, name: &str) -> FormDraft {
         let mut draft = new_draft(&env.app, kind);
