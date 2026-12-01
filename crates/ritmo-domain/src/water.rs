@@ -228,6 +228,8 @@ pub fn range_dates(end: NaiveDate, days: i64) -> Vec<NaiveDate> {
 pub struct EvolutionDay {
     pub date: NaiveDate,
     pub total_ml: Option<i64>,
+    /// O total chegou à meta ideal (`meets_goal`, o mesmo critério de `goal_days`).
+    pub met: bool,
 }
 
 /// Evolução da água num período, pronta para exibir.
@@ -264,9 +266,13 @@ pub fn average_ml(totals: &[Option<i64>]) -> Option<i64> {
 pub fn goal_days(totals: &[Option<i64>], ideal_ml: i64) -> usize {
     totals
         .iter()
-        .flatten()
-        .filter(|ml| **ml >= ideal_ml)
+        .filter(|total| meets_goal(**total, ideal_ml))
         .count()
+}
+
+/// O dia chegou à meta ideal: tem registro e o total é a meta ou mais.
+pub fn meets_goal(total_ml: Option<i64>, ideal_ml: i64) -> bool {
+    total_ml.is_some_and(|ml| ml >= ideal_ml)
 }
 
 /// Topo da escala do gráfico: 120% da meta ideal, ou o dia mais alto se passar.
@@ -286,12 +292,16 @@ pub fn evolution(
 ) -> Evolution {
     let days: Vec<EvolutionDay> = range_dates(end, range.days())
         .into_iter()
-        .map(|date| EvolutionDay {
-            date,
-            total_ml: totals
+        .map(|date| {
+            let total_ml = totals
                 .iter()
                 .find(|(day, _)| *day == date)
-                .map(|(_, ml)| *ml),
+                .map(|(_, ml)| *ml);
+            EvolutionDay {
+                date,
+                total_ml,
+                met: meets_goal(total_ml, ideal_ml),
+            }
         })
         .collect();
     let recorded: Vec<Option<i64>> = days.iter().map(|day| day.total_ml).collect();
@@ -693,6 +703,36 @@ mod tests {
         ];
         assert_eq!(goal_days(&totals, 3000), 3, "igualdade conta");
         assert_eq!(goal_days(&[None, None], 3000), 0);
+    }
+
+    #[test]
+    fn each_evolution_day_says_if_it_met_the_goal_like_goal_days() {
+        let end = NaiveDate::from_ymd_opt(2026, 11, 30).expect("data válida");
+        let day = |d| NaiveDate::from_ymd_opt(2026, 11, d).expect("data válida");
+        let totals = [(day(24), 3000), (day(25), 2999), (day(27), 3500)];
+        let evo = evolution(EvolutionRange::Week, end, &totals, 3000);
+        let met: Vec<(u32, bool)> = evo
+            .days
+            .iter()
+            .map(|d| (chrono::Datelike::day(&d.date), d.met))
+            .collect();
+        assert_eq!(
+            met,
+            vec![
+                (24, true),
+                (25, false),
+                (26, false),
+                (27, true),
+                (28, false),
+                (29, false),
+                (30, false)
+            ]
+        );
+        assert_eq!(evo.days.iter().filter(|d| d.met).count(), evo.goal_days);
+        assert!(
+            !meets_goal(None, 0),
+            "sem registro não cumpre nem meta zero"
+        );
     }
 
     #[test]
