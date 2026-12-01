@@ -1,4 +1,4 @@
-package xyz.ritmo.app
+package app.ritmo
 
 import android.app.NativeActivity
 import android.content.Intent
@@ -20,6 +20,9 @@ class MainActivity : NativeActivity() {
         // Antes do `super`: é ele que inicia a thread do Rust, que já pode chamar a ponte.
         instance = WeakReference(this)
         super.onCreate(savedInstanceState)
+        Notifications.ensureChannels(this)
+        // A permissão POST_NOTIFICATIONS não é pedida aqui: o Rust a pede pela ponte
+        // (`RitmoBridge.requestNotificationPermission`) quando o usuário liga um aviso.
     }
 
     override fun onDestroy() {

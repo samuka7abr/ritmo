@@ -2,7 +2,7 @@
 //! vibração, seletor de arquivos de backup, permissão de notificações).
 //!
 //! - **Android** ([`android`], só no alvo Android): chama, por JNI, o módulo Kotlin do projeto Gradle
-//!   em `android/` (`xyz.ritmo.app.RitmoBridge`).
+//!   em `android/` (`app.ritmo.RitmoBridge`).
 //! - **Fora do Android** ([`DesktopPlatform`]): só para desenvolver as telas no desktop. PROVISÓRIO.
 //!
 //! [`platform`] devolve a certa para o alvo. A ponte não conhece SQLite nem a UI (regras 5 e 6 de

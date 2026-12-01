@@ -1,4 +1,4 @@
-package xyz.ritmo.app
+package app.ritmo
 
 /**
  * Formato de troca com o Rust. Espelha `crates/ritmo-android/src/wire.rs`: mudou lá, mude aqui.
@@ -18,8 +18,8 @@ object Wire {
     /** `id-do-hábito` dos alarmes sem hábito. */
     const val NO_HABIT = -1L
 
-    const val EXTRA_KIND = "xyz.ritmo.app.KIND"
-    const val EXTRA_HABIT_ID = "xyz.ritmo.app.HABIT_ID"
+    const val EXTRA_KIND = "app.ritmo.extra.KIND"
+    const val EXTRA_HABIT_ID = "app.ritmo.extra.HABIT_ID"
 
     data class Alarm(val kind: Int, val habitId: Long, val epochMillis: Long)
 

@@ -279,6 +279,31 @@ pub fn show_complete_action(tracking: Tracking, blocked: bool) -> bool {
     }
 }
 
+/// Próximo horário de lembrete de um hábito no dia, estritamente depois de
+/// `after`: o primeiro disparo que o app de fato exibiria (mesmas decisões de
+/// `should_display_habit_reminder`). `None` sem lembrete, ou sem disparo que
+/// sobre no dia. Usado pela caixa "Próximo lembrete" da tela de Hidratação.
+pub fn next_habit_reminder_after(
+    reminders: &[Reminder],
+    status: HabitDayStatus,
+    settings: &NotificationSettings,
+    after: NaiveTime,
+) -> Option<NaiveTime> {
+    reminders
+        .iter()
+        .flat_map(|reminder| {
+            reminder
+                .schedule
+                .firing_times()
+                .into_iter()
+                .filter(move |time| {
+                    *time > after
+                        && should_display_habit_reminder(reminder, status, settings, *time)
+                })
+        })
+        .min()
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum AlarmKind {
     HabitReminder,
@@ -1107,6 +1132,129 @@ mod tests {
                 enabled: true,
                 time: t(20, 0)
             }
+        );
+    }
+
+    // Próximo lembrete do dia (caixa "Próximo lembrete" da tela de Hidratação).
+
+    fn next(
+        reminders: &[Reminder],
+        status: HabitDayStatus,
+        settings: &NotificationSettings,
+        after: NaiveTime,
+    ) -> Option<NaiveTime> {
+        next_habit_reminder_after(reminders, status, settings, after)
+    }
+
+    #[test]
+    fn next_reminder_is_the_first_interval_slot_after_the_given_time() {
+        let water = [water_reminder()];
+        let found = next(&water, HabitDayStatus::Partial, &settings(), t(16, 40));
+        assert_eq!(found, Some(t(17, 0)));
+    }
+
+    #[test]
+    fn next_reminder_is_strictly_after_the_given_time() {
+        let water = [water_reminder()];
+        let found = next(&water, HabitDayStatus::Partial, &settings(), t(17, 0));
+        assert_eq!(found, Some(t(19, 0)));
+    }
+
+    #[test]
+    fn next_reminder_before_the_window_is_the_window_start() {
+        let water = [water_reminder()];
+        let found = next(&water, HabitDayStatus::Pending, &settings(), t(7, 30));
+        assert_eq!(found, Some(t(9, 0)));
+    }
+
+    #[test]
+    fn no_next_reminder_once_the_window_has_ended() {
+        let water = [water_reminder()];
+        assert_eq!(
+            next(&water, HabitDayStatus::Partial, &settings(), t(21, 0)),
+            None
+        );
+        assert_eq!(
+            next(&water, HabitDayStatus::Partial, &settings(), t(21, 30)),
+            None
+        );
+    }
+
+    #[test]
+    fn no_next_reminder_without_reminders_or_with_only_disabled_ones() {
+        assert_eq!(
+            next(&[], HabitDayStatus::Pending, &settings(), t(8, 0)),
+            None
+        );
+        let off = Reminder {
+            enabled: false,
+            ..water_reminder()
+        };
+        assert_eq!(
+            next(&[off], HabitDayStatus::Pending, &settings(), t(8, 0)),
+            None
+        );
+    }
+
+    #[test]
+    fn no_next_reminder_when_the_general_switch_is_off() {
+        let mut s = settings();
+        s.reminders_enabled = false;
+        assert_eq!(
+            next(&[water_reminder()], HabitDayStatus::Pending, &s, t(8, 0)),
+            None
+        );
+    }
+
+    #[test]
+    fn no_next_reminder_once_the_habit_is_done_when_only_if_pending_is_on() {
+        let water = [water_reminder()];
+        assert_eq!(
+            next(&water, HabitDayStatus::Completed, &settings(), t(8, 0)),
+            None
+        );
+    }
+
+    #[test]
+    fn next_reminder_skips_slots_inside_do_not_disturb() {
+        let mut s = settings();
+        s.dnd = dnd((18, 0), (20, 0), true);
+        let water = [water_reminder()];
+        // 19:00 cai no não perturbe: o próximo que dispara é 21:00.
+        assert_eq!(
+            next(&water, HabitDayStatus::Partial, &s, t(17, 30)),
+            Some(t(21, 0))
+        );
+    }
+
+    #[test]
+    fn next_reminder_is_the_earliest_among_several() {
+        let single = Reminder {
+            id: ReminderId(5),
+            schedule: ReminderSchedule::At(t(14, 30)),
+            only_if_pending: false,
+            enabled: true,
+        };
+        // O intervalo dispara às 15:00; o horário único das 14:30 vem antes.
+        let found = next(
+            &[water_reminder(), single],
+            HabitDayStatus::Partial,
+            &settings(),
+            t(14, 0),
+        );
+        assert_eq!(found, Some(t(14, 30)));
+    }
+
+    #[test]
+    fn no_next_reminder_on_a_day_the_habit_is_not_scheduled() {
+        let water = [water_reminder()];
+        assert_eq!(
+            next(&water, HabitDayStatus::NotScheduled, &settings(), t(8, 0)),
+            None
+        );
+        assert_eq!(
+            next(&water, HabitDayStatus::Skipped, &settings(), t(8, 0)),
+            None
         );
     }
 }

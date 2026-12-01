@@ -1,4 +1,4 @@
-package xyz.ritmo.app
+package app.ritmo
 
 import android.content.BroadcastReceiver
 import android.content.Context

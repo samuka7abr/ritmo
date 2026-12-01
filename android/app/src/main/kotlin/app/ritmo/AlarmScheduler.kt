@@ -1,18 +1,19 @@
-package xyz.ritmo.app
+package app.ritmo
 
 import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 
 /**
  * Agenda no `AlarmManager` a lista que o Rust entrega (`Platform::schedule_alarms`) e cancela a
  * anterior: a lista é sempre completa, então cada agendamento **substitui** o conjunto.
  *
- * PROVISÓRIO: alarmes **inexatos** (`setAndAllowWhileIdle`). Não pedem permissão extra, mas o
- * sistema pode atrasar o disparo (em Doze, por minutos). Alarme exato exige `SCHEDULE_EXACT_ALARM`
- * ou `USE_EXACT_ALARM` no Android 12+; decidir com o usuário.
+ * PROVISÓRIO: alarme **exato** (`setExactAndAllowWhileIdle`) quando o usuário permite
+ * (`SCHEDULE_EXACT_ALARM`, ver [canScheduleExact]); senão **inexato** (`setAndAllowWhileIdle`), que o
+ * sistema pode atrasar (em Doze, por minutos). Ver docs/arquitetura/android.md.
  *
  * O domínio agenda só as próximas 24 horas. Dois mecanismos mantêm a janela andando:
  * cada disparo termina chamando o Rust para reagendar (`AlarmReceiver`), e um alarme de rolagem
@@ -33,16 +34,36 @@ object AlarmScheduler {
         val manager = context.getSystemService(AlarmManager::class.java)
         val scheduled = mutableSetOf<String>()
         val roll = Wire.Alarm(Wire.KIND_ROLL, Wire.NO_HABIT, now + ROLL_AFTER_MILLIS)
+        var exact = canScheduleExact(context)
         for (alarm in Wire.parseAlarms(payload) + roll) {
             if (alarm.epochMillis <= now) continue
-            manager.setAndAllowWhileIdle(
-                AlarmManager.RTC_WAKEUP,
-                alarm.epochMillis,
-                pendingIntent(context, alarm),
-            )
+            val pending = pendingIntent(context, alarm)
+            var done = false
+            if (exact) {
+                try {
+                    manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, alarm.epochMillis, pending)
+                    done = true
+                } catch (e: SecurityException) {
+                    // Permissão revogada entre a checagem e a chamada. Cai para o inexato.
+                    exact = false
+                }
+            }
+            if (!done) {
+                manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, alarm.epochMillis, pending)
+            }
             scheduled += key(alarm)
         }
         prefs(context).edit().putStringSet(KEY_SCHEDULED, scheduled).apply()
+    }
+
+    /**
+     * `true` se o app pode agendar alarme exato. Antes do Android 12 não exige permissão.
+     * No Android 12+ depende de SCHEDULE_EXACT_ALARM, que o usuário concede em
+     * Configurações do sistema > Alarmes e lembretes.
+     */
+    fun canScheduleExact(context: Context): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return true
+        return context.getSystemService(AlarmManager::class.java).canScheduleExactAlarms()
     }
 
     /** Cancela tudo o que este objeto agendou (inclusive a rolagem). */

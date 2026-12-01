@@ -10,6 +10,9 @@
 //! (os registros de água e refeição pertencem a ele), e editar `start_date`
 //! não mexe nos períodos de status.
 
+use std::collections::HashMap;
+
+use chrono::{Days, NaiveDate};
 use ritmo_domain::habit::{Frequency, Habit, HabitKind, HabitStatus, StatusPeriod};
 use ritmo_domain::ids::{HabitId, TemplateId};
 use ritmo_domain::lifecycle::{
@@ -17,11 +20,14 @@ use ritmo_domain::lifecycle::{
     can_modify_template, deletion_dialog_count, duplicate, ensure_kind_available, initial_period,
     instantiate_template, is_singleton_kind, quick_log_requires_creation,
 };
+use ritmo_domain::nutrition::Nutrient;
+use ritmo_domain::rate::completion_rate;
 use ritmo_domain::reminders::Reminder;
+use ritmo_domain::state::{DayTiming, HabitDayState};
 use ritmo_domain::subtasks::{DependencyEdge, validate_dependencies, validate_subtask_config};
 use ritmo_domain::water::{WaterError, WaterGoals};
 
-use super::engine::require_habit;
+use super::engine::{RangeData, require_habit};
 use super::reminders;
 use crate::app::App;
 use crate::error::{AppError, AppResult, Entity, ValidationError};
@@ -215,6 +221,110 @@ pub fn list_habits(app: &App, status: HabitStatus) -> AppResult<Vec<Habit>> {
         .into_iter()
         .filter(|h| h.status == status)
         .collect())
+}
+
+/// Dias das mini-barras da lista de Hábitos, de hoje para trás (PROVISÓRIO
+/// sessão C, P7).
+pub const SPARK_DAYS: usize = 14;
+
+/// Janela da taxa de conclusão da lista de Hábitos, em dias, contando hoje
+/// (PROVISÓRIO sessão C, P11).
+pub const RATE_DAYS: u64 = 30;
+
+/// Uma linha da lista de Hábitos (gerenciamento): o hábito e o que a lista
+/// mostra dele.
+#[derive(Debug, Clone, PartialEq)]
+pub struct HabitListItem {
+    pub habit: Habit,
+    pub subtasks_total: u32,
+    /// Desde quando vale o status atual (`from` do período aberto): "Pausado
+    /// desde 12 nov", "Arquivado em 14 set".
+    pub status_since: Option<NaiveDate>,
+    /// Estado nos últimos `SPARK_DAYS` dias, do mais antigo ao de hoje. Dia
+    /// fora de qualquer período ativo é `Unscheduled`, inclusive em pausados e
+    /// arquivados (P7).
+    pub last_days: [HabitDayState; SPARK_DAYS],
+    /// Taxa de conclusão de `RATE_DAYS` dias, 0..=100 (P11). `None` = sem dia
+    /// contável.
+    pub rate_30: Option<u8>,
+}
+
+/// Quantos hábitos há em cada status.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct StatusCounts {
+    pub active: usize,
+    pub paused: usize,
+    pub archived: usize,
+}
+
+/// A lista de Hábitos de uma vez: todos os hábitos (ativos, pausados e
+/// arquivados), na ordem manual.
+#[derive(Debug, Clone, PartialEq)]
+pub struct HabitsOverview {
+    pub items: Vec<HabitListItem>,
+    /// Meta de kcal de `nutrition_goal` (D5), para o selo do hábito de
+    /// alimentação.
+    pub kcal_goal: Option<f64>,
+}
+
+impl HabitsOverview {
+    pub fn counts(&self) -> StatusCounts {
+        let count = |status| {
+            self.items
+                .iter()
+                .filter(|item| item.habit.status == status)
+                .count()
+        };
+        StatusCounts {
+            active: count(HabitStatus::Active),
+            paused: count(HabitStatus::Paused),
+            archived: count(HabitStatus::Archived),
+        }
+    }
+}
+
+/// Visão da lista de Hábitos: estados dos últimos 14 dias e taxa de 30 dias de
+/// cada hábito, calculados com o domínio numa só leitura (PROVISÓRIO sessão C).
+/// Filtros (aba, categoria, tipo, busca) são da tela.
+pub fn habits_overview(app: &App, today: NaiveDate) -> AppResult<HabitsOverview> {
+    let from = today
+        .checked_sub_days(Days::new(RATE_DAYS - 1))
+        .unwrap_or(today);
+    let data = RangeData::load(app, from, today)?;
+
+    let mut since: HashMap<HabitId, NaiveDate> = HashMap::new();
+    for (id, period) in app.store().all_status_periods()? {
+        if period.to.is_none() {
+            since.insert(id, period.from);
+        }
+    }
+
+    let mut items = Vec::with_capacity(data.habits().len());
+    for habit in data.habits() {
+        let mut window = Vec::new();
+        let mut subtasks_total = 0;
+        for date in from.iter_days().take_while(|date| *date <= today) {
+            let eval = data.evaluate(habit, date, today);
+            subtasks_total = eval.subtasks_total;
+            window.push((eval.outcome.state, DayTiming::of(date, today)));
+        }
+        let mut last_days = [HabitDayState::Unscheduled; SPARK_DAYS];
+        for (slot, (state, _)) in last_days.iter_mut().rev().zip(window.iter().rev()) {
+            *slot = *state;
+        }
+        items.push(HabitListItem {
+            habit: habit.clone(),
+            subtasks_total,
+            status_since: since.get(&habit.id).copied(),
+            last_days,
+            rate_30: completion_rate(window.iter().copied())
+                .map(|rate| (rate * 100.0).round().clamp(0.0, 100.0) as u8),
+        });
+    }
+    Ok(HabitsOverview {
+        items,
+        kcal_goal: app.store().nutrition_goals()?.target(Nutrient::Kcal),
+    })
 }
 
 /// Duplica: configuração e subtarefas, nome "<nome> (cópia)", sem registros,
@@ -823,10 +933,15 @@ mod tests {
             validation(error),
             ValidationError::Lifecycle(LifecycleError::InvalidTransition { .. })
         ));
-        pause_habit(&env.app, id).expect("pausa");
         assert!(
-            archive_habit(&env.app, id).is_err(),
-            "pausado exige retomar antes"
+            restore_habit(&env.app, id).is_err(),
+            "ativo não se restaura"
+        );
+        pause_habit(&env.app, id).expect("pausa");
+        assert!(pause_habit(&env.app, id).is_err(), "pausado não pausa");
+        assert!(
+            restore_habit(&env.app, id).is_err(),
+            "pausado não se restaura"
         );
         assert_eq!(
             detail(&env, id)
@@ -834,6 +949,26 @@ mod tests {
                 .iter()
                 .filter(|p| p.to.is_none())
                 .count(),
+            1
+        );
+    }
+
+    #[test]
+    fn a_paused_habit_can_be_archived_directly() {
+        // P2 (sessão C): arquivar vale a partir de pausado.
+        let env = test_env();
+        let id = create(&env, checkbox("Meditar"));
+        env.clock.set(crate::testing::at(date(2026, 11, 10), 9, 0));
+        pause_habit(&env.app, id).expect("pausa");
+        env.clock.set(crate::testing::at(date(2026, 11, 20), 9, 0));
+        archive_habit(&env.app, id).expect("arquiva direto");
+        let d = detail(&env, id);
+        assert_eq!(d.habit.status, HabitStatus::Archived);
+        assert_eq!(d.periods.iter().filter(|p| p.to.is_none()).count(), 1);
+        assert_eq!(
+            list_habits(&env.app, HabitStatus::Archived)
+                .expect("lê")
+                .len(),
             1
         );
     }
@@ -976,6 +1111,136 @@ mod tests {
             delete_habit(&env.app, HabitId(3)).expect_err("rejeita"),
             AppError::not_found(Entity::Habit, 3)
         );
+    }
+
+    // Visão da lista de Hábitos (sessão C).
+
+    fn overview(env: &TestEnv) -> HabitsOverview {
+        habits_overview(&env.app, env.app.today()).expect("lê a visão")
+    }
+
+    fn item(overview: &HabitsOverview, id: HabitId) -> &HabitListItem {
+        overview
+            .items
+            .iter()
+            .find(|item| item.habit.id == id)
+            .expect("hábito na visão")
+    }
+
+    #[test]
+    fn overview_counts_every_status_and_keeps_the_manual_order() {
+        let env = test_env();
+        let a = create(&env, checkbox("A"));
+        let b = create(&env, checkbox("B"));
+        let c = create(&env, checkbox("C"));
+        let d = create(&env, checkbox("D"));
+        pause_habit(&env.app, b).expect("pausa");
+        archive_habit(&env.app, c).expect("arquiva");
+
+        let view = overview(&env);
+        assert_eq!(
+            view.counts(),
+            StatusCounts {
+                active: 2,
+                paused: 1,
+                archived: 1
+            }
+        );
+        let order: Vec<HabitId> = view.items.iter().map(|i| i.habit.id).collect();
+        assert_eq!(order, vec![a, b, c, d]);
+    }
+
+    #[test]
+    fn overview_status_since_is_the_start_of_the_open_period() {
+        let env = test_env();
+        let id = create(&env, checkbox("Corrida"));
+        env.clock.set(crate::testing::at(date(2026, 11, 12), 8, 0));
+        pause_habit(&env.app, id).expect("pausa");
+        env.clock.set(crate::testing::at(date(2026, 11, 30), 10, 0));
+        let view = overview(&env);
+        assert_eq!(item(&view, id).status_since, Some(date(2026, 11, 12)));
+    }
+
+    #[test]
+    fn overview_last_days_end_today_and_follow_the_day_state() {
+        let env = test_env();
+        let today = env.app.today();
+        let id = create(&env, checkbox("Meditar"));
+        for day in [27, 29, 30] {
+            toggle_checkbox(&env.app, id, date(2026, 11, day)).expect("marca");
+        }
+        let days = item(&overview(&env), id).last_days;
+        // 17..=30: feito em 27, 29 e hoje; o resto passou sem registro.
+        assert_eq!(days[13], HabitDayState::Done, "hoje");
+        assert_eq!(days[12], HabitDayState::Done, "29");
+        assert_eq!(days[11], HabitDayState::Missed, "28");
+        assert_eq!(days[10], HabitDayState::Done, "27");
+        assert_eq!(days[0], HabitDayState::Missed, "17");
+        assert_eq!(today, date(2026, 11, 30));
+    }
+
+    #[test]
+    fn overview_rate_is_done_over_scheduled_days_with_today_only_when_done() {
+        let env = test_env();
+        let id = create(&env, checkbox("Meditar"));
+        // Janela 01/11..=30/11; hoje pendente não entra: 0 de 29 dias.
+        assert_eq!(item(&overview(&env), id).rate_30, Some(0));
+
+        for day in 1..=29 {
+            if day % 2 == 1 {
+                toggle_checkbox(&env.app, id, date(2026, 11, day)).expect("marca");
+            }
+        }
+        // 15 dias ímpares feitos de 29.
+        assert_eq!(item(&overview(&env), id).rate_30, Some(52));
+
+        toggle_checkbox(&env.app, id, date(2026, 11, 30)).expect("marca hoje");
+        // Hoje concluído entra nos dois lados: 16 de 30.
+        assert_eq!(item(&overview(&env), id).rate_30, Some(53));
+    }
+
+    #[test]
+    fn overview_pause_turns_the_following_days_into_unscheduled_and_the_rate_ignores_them() {
+        let env = test_env();
+        let id = create(&env, checkbox("Meditar"));
+        env.clock.set(crate::testing::at(date(2026, 11, 20), 9, 0));
+        pause_habit(&env.app, id).expect("pausa");
+        env.clock.set(crate::testing::at(date(2026, 11, 30), 10, 0));
+
+        let view = overview(&env);
+        let days = item(&view, id).last_days;
+        // Janela de 14 dias: 17, 18 e 19 ainda ativos (não cumpridos); 20 a 30 pausados.
+        assert!(days[..3].iter().all(|s| *s == HabitDayState::Missed));
+        assert!(days[3..].iter().all(|s| *s == HabitDayState::Unscheduled));
+        assert_eq!(item(&view, id).rate_30, Some(0), "01 a 19 sem registro");
+    }
+
+    #[test]
+    fn overview_habit_that_starts_in_the_future_has_no_rate() {
+        let env = test_env();
+        let mut write = checkbox("Futuro");
+        write.config.start_date = date(2026, 12, 15);
+        let id = create(&env, write);
+        let view = overview(&env);
+        assert_eq!(item(&view, id).rate_30, None);
+        assert!(
+            item(&view, id)
+                .last_days
+                .iter()
+                .all(|s| *s == HabitDayState::Unscheduled)
+        );
+    }
+
+    #[test]
+    fn overview_has_the_subtask_total_and_the_kcal_goal() {
+        let env = test_env();
+        let train = create(&env, workout("Upper", &["A", "B", "C"]));
+        assert_eq!(overview(&env).kcal_goal, None);
+        assert_eq!(item(&overview(&env), train).subtasks_total, 3);
+
+        crate::usecases::nutrition::set_nutrition_goal(&env.app, Nutrient::Kcal, Some(2400.0))
+            .expect("meta");
+        assert_eq!(overview(&env).kcal_goal, Some(2400.0));
     }
 
     // Ordem e listas.

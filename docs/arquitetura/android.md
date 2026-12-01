@@ -10,10 +10,73 @@ Fonte: [DESIGN.md §8](../ritmo-design-handoff/DESIGN.md), com §2.4, §4, §6.9
 
 Decisão D9 (ver [decisoes](../decisoes.md)):
 
-- **`minSdk` 26** (Android 8). Todo aparelho suportado tem ícone adaptativo e canais de notificação. `targetSdk` e `compileSdk` 35.
-- **Build.** `cargo-ndk` compila a biblioteca Rust (`cdylib` `libritmo.so`, com `android_main`, Slint com `backend-android-activity-06`). O projeto Gradle em [`android/`](../../android/README.md) empacota o APK com as `.so` geradas e o código Kotlin ([estrutura](estrutura-do-projeto.md)). Comandos em `android/README.md`.
-- **Activity.** `xyz.ritmo.app.MainActivity`, subclasse de `NativeActivity` (PROVISÓRIO, resolve a pendência de [stack](stack.md)). A subclasse existe só para guardar a instância atual e receber `onActivityResult` (seletor de arquivos). Nenhuma regra mora nela.
-- **Módulo Kotlin.** Pacote `xyz.ritmo.app`, dentro do projeto Gradle, sem dependências de biblioteca. O Rust o chama pelo crate `jni`.
+- **`minSdk` 26** (Android 8). Todo aparelho suportado tem ícone adaptativo e canais de notificação.
+- **Build.** `cargo-ndk` compila a biblioteca Rust (`cdylib` `libritmo.so`, com `android_main`, Slint com `backend-android-activity-06`). O projeto Gradle em [`android/`](../../android/README.md) empacota o APK com as `.so` geradas e o código Kotlin ([estrutura](estrutura-do-projeto.md)). Ver [Como buildar o APK](#como-buildar-o-apk).
+- **Activity.** `app.ritmo.MainActivity`, subclasse de `NativeActivity` (PROVISÓRIO, resolve a pendência de [stack](stack.md)). A subclasse existe só para guardar a instância atual, receber `onActivityResult` (seletor de arquivos) e servir de base ao pedido de `POST_NOTIFICATIONS`. Nenhuma regra mora nela.
+- **Módulo Kotlin.** Pacote `app.ritmo`, dentro do projeto Gradle, sem dependências de biblioteca: ponte JNI, alarmes (`AlarmManager`), receptores (`BroadcastReceiver`), notificações e seletor de arquivos. O Rust o chama pelo crate `jni`. Código em `android/app/src/main/kotlin/app/ritmo/`.
+
+### Escolhas do projeto Gradle
+
+Fixadas por D9 (`minSdk`, build com `cargo-ndk` + Gradle, sem PNGs legados) ou pelo [stack](stack.md). As demais estão marcadas PROVISÓRIO: foram tomadas para deixar o projeto estruturado e podem ser trocadas sem decisão de arquitetura.
+
+| Item | Escolha | Estado |
+|---|---|---|
+| `namespace` e `applicationId` | `app.ritmo` | PROVISÓRIO. Mudar depois de instalar o app em aparelho trata o APK como outro app. Mudar também exige renomear os símbolos JNI `Java_app_ritmo_RitmoNative_*` (`crates/ritmo/src/native.rs`) e a classe `app.ritmo.RitmoBridge` (`crates/ritmo-android/src/android.rs`) |
+| `minSdk` | 26 | Decisão D9 |
+| `compileSdk` e `targetSdk` | 35 e 35 | PROVISÓRIO. Com 35 o Android 15 impõe borda a borda (ver Insets). O AGP 9.5 aceita até a API 37 |
+| ABIs | `arm64-v8a` e `x86_64` | PROVISÓRIO. Aparelhos 64 bits e emulador. Sem `armeabi-v7a` (32 bits) nem `x86` |
+| Activity | `MainActivity`, subclasse de `NativeActivity`, `android.app.lib_name = ritmo` (o `libritmo.so` do crate `ritmo`) | PROVISÓRIO |
+| `launchMode` | `singleTask` | PROVISÓRIO. Tocar na notificação não cria outra Activity (e outra thread `android_main`) |
+| `configChanges` | orientação, tamanho de tela, teclado, `uiMode`, densidade, fonte, idioma, direção de layout, cor | PROVISÓRIO. Evita recriar a Activity, o que reiniciaria o Rust. `uiMode` permite reagir ao tema do sistema sem recriar |
+| Orientação | Não fixada | Em aberto em [escopo](../produto/escopo.md): o design cobre só retrato |
+| `allowBackup` | `false` | PROVISÓRIO. O backup automático do Android envia dados à nuvem do Google, o que contraria "100% offline". O backup do app é exportar e importar arquivo |
+| Alarme exato | `SCHEDULE_EXACT_ALARM`, com `canScheduleExactAlarms()` e queda para alarme inexato | PROVISÓRIO. Ver Permissões e componentes |
+| Canais de notificação | Dois: `reminders` (hábitos) e `alerts` (resumo do dia e sequência em risco), importância padrão | PROVISÓRIO. Ver Permissões e componentes |
+| Pedido de `POST_NOTIFICATIONS` | Pelo Rust, ao ligar um aviso em Configurações (`Platform::request_notification_permission`) | PROVISÓRIO. Segue a sugestão dos docs de pedir ao ligar o primeiro lembrete |
+| Receptor de boot | `BOOT_COMPLETED`, `TIME_SET`, `TIMEZONE_CHANGED`, `MY_PACKAGE_REPLACED` e a mudança da permissão de alarme exato | PROVISÓRIO. Atualizar o APK descarta os alarmes |
+| AGP, Gradle e Kotlin | AGP 9.5.1, Gradle 9.9.3, JDK 17 ou superior, Kotlin 2.2.10 (embutido no AGP) | PROVISÓRIO. Versões estáveis conferidas em developer.android.com e gradle.org em 2026-11-30; o projeto ainda não foi compilado |
+| Dependências do módulo Kotlin | Nenhuma (nem AndroidX) | Só a plataforma Android. Nada de rede ou analytics |
+| Assinatura do APK de distribuição | Não configurada | Em aberto. `assembleDebug` usa a chave de debug do AGP |
+
+O AGP 9 compila Kotlin sozinho (Kotlin embutido): o projeto **não** aplica o plugin `org.jetbrains.kotlin.android`, e aplicá-lo faz o build falhar.
+
+## Como buildar o APK
+
+O script [`android/build-apk.sh`](../../android/build-apk.sh) faz os dois passos. Rode da raiz do repositório ou de qualquer pasta.
+
+1. `cargo-ndk` compila o crate `ritmo` (`cdylib`, `libritmo.so`) para `arm64-v8a` e `x86_64` e copia as bibliotecas para `android/app/src/main/jniLibs/<abi>/` (pasta ignorada pelo git):
+
+   ```bash
+   cargo ndk -t arm64-v8a -t x86_64 -o android/app/src/main/jniLibs build -p ritmo --lib --release
+   ```
+
+   O script acrescenta `--platform 26`, para alinhar o NDK ao `minSdk`. `--lib` evita compilar o binário de desktop (`src/main.rs`) para o Android.
+2. O Gradle empacota o APK:
+
+   ```bash
+   cd android && ./gradlew assembleDebug
+   ```
+
+   Saída: `android/app/build/outputs/apk/debug/app-debug.apk`. Sem mudança em Rust, `android/build-apk.sh --skip-rust` pula o passo 1.
+
+### Pré-requisitos
+
+O script confere os itens abaixo e não instala nada.
+
+| Item | Detalhe |
+|---|---|
+| Android SDK | Plataforma `android-35` e Build Tools 36.0.0 (exigência do AGP 9.5). `ANDROID_HOME` apontando para ele. O `build.rs` do backend Android do Slint compila a parte Java dele com o `android.jar` da plataforma |
+| Android NDK | De preferência r28c (`28.2.13676358`, padrão do AGP 9.5; o r28 alinha as `.so` em 16 KB). `ANDROID_NDK_HOME` apontando para ele |
+| JDK | 17 ou superior |
+| Rust | 1.95 ou superior, com `rustup target add aarch64-linux-android x86_64-linux-android` |
+| `cargo-ndk` | `cargo install cargo-ndk --locked` |
+| Wrapper do Gradle | O `gradle-wrapper.jar` binário não está no repositório. Gere uma vez, com um Gradle 9.x instalado: `cd android && gradle wrapper --gradle-version 9.9.3 --gradle-distribution-sha256-sum 4f2135b741f272acc88c168a52202a0a63fceee0cd61ee753da79694cd2b1e4b`. Cria `gradlew`, `gradlew.bat` e o jar, e mantém a versão de [`gradle-wrapper.properties`](../../android/gradle/wrapper/gradle-wrapper.properties) |
+
+O crate `ritmo` precisa ser `cdylib` com `android_main` (Slint `backend-android-activity-06`); o nome da biblioteca tem de continuar `ritmo`, o mesmo do `android.app.lib_name` no manifest e do `System.loadLibrary("ritmo")` de `RitmoNative`.
+
+O build do Gradle baixa o AGP e o Kotlin Gradle plugin dos repositórios Maven; o app em si não tem dependências nem rede. Se o R8 for ligado no `release`, manter `android/app/proguard-rules.pro`: o Rust chama classes Kotlin por nome e exporta os métodos nativos de `RitmoNative`.
+
+## Ponte JNI
 
 ### Quem fala com quem
 
@@ -28,13 +91,31 @@ Receptores Kotlin  --JNI--> RitmoNative (Rust, crates/ritmo/src/native.rs)   rea
 | `DesktopPlatform` | `crates/ritmo-android/src/desktop.rs` | Implementação de desenvolvimento fora do Android (PROVISÓRIO) |
 | `wire` | `crates/ritmo-android/src/wire.rs` e `Wire.kt` | Formato texto de troca (agenda e conteúdo). Espelhado nos dois lados |
 | `background` | `crates/ritmo/src/background.rs` | Abre o banco e usa os casos de uso, sem UI. Testado no desktop |
-| `native` | `crates/ritmo/src/native.rs` | Símbolos JNI `Java_xyz_ritmo_app_RitmoNative_*` (só adaptam argumentos) |
-| `RitmoBridge`, `AlarmScheduler`, `Notifications`, `Picker` | `android/app/src/main/kotlin/xyz/ritmo/app/` | Lado Kotlin da ponte |
+| `native` | `crates/ritmo/src/native.rs` | Símbolos JNI `Java_app_ritmo_RitmoNative_*` (só adaptam argumentos) |
+| `RitmoBridge`, `AlarmScheduler`, `Notifications`, `Picker` | `android/app/src/main/kotlin/app/ritmo/` | Lado Kotlin da ponte |
 | `AlarmReceiver`, `BootReceiver`, `CompleteActionReceiver` | idem | Receptores de broadcast |
 
 Os símbolos JNI ficam em `crates/ritmo` (e não em `ritmo-android`) por dois motivos: precisam abrir o banco, e a ponte Android não conhece SQLite ([regras 5 e 6](estrutura-do-projeto.md)); e o símbolo `#[no_mangle]` vive no próprio `cdylib`, sem depender de o linker exportar símbolos de uma biblioteca estática.
 
 Detalhes da chamada JNI (`android.rs`): a `JavaVM` e o contexto vêm de `ndk_context` na UI e dos argumentos da chamada nos receptores (o processo pode ter nascido só para o receptor); a classe `RitmoBridge` é achada pelo `ClassLoader` do contexto (o `FindClass` de uma thread nativa só vê classes do sistema); cada chamada abre um quadro de referências locais (a thread da UI nunca volta ao Java); exceção Java vira `AppError::Platform` com o texto da exceção.
+
+### Contrato JNI
+
+Métodos estáticos (`@JvmStatic` em `object`) de `app.ritmo.RitmoBridge`, chamados por `AndroidPlatform`. O primeiro argumento é sempre o `Context` da aplicação. `Ctx` abrevia `Landroid/content/Context;` e `Str`, `Ljava/lang/String;`. Não renomeie nem mude assinatura de um lado sem mudar o outro: erro só aparece em tempo de execução (`NoSuchMethodError`).
+
+| Método | Assinatura | Porta `Platform` |
+|---|---|---|
+| `scheduleAlarms(context, payload)` | `(CtxStr)V` | `schedule_alarms` (payload no formato de `wire`) |
+| `cancelAlarms(context)` | `(Ctx)V` | `cancel_alarms` |
+| `isSystemDark(context)` | `(Ctx)Z` | `system_theme_is_dark` |
+| `vibrate(context)` | `(Ctx)V` | `vibrate` |
+| `cacheDir(context)` | `(Ctx)Str` | `scratch_dir` |
+| `saveBackupFile(context, path, suggestedName)` | `(CtxStrStr)Z` | `save_backup_file` |
+| `openBackupFile(context, destPath)` | `(CtxStr)Z` | `open_backup_file` |
+| `notificationsAllowed(context)` | `(Ctx)Z` | `notifications_allowed` |
+| `requestNotificationPermission(context)` | `(Ctx)V` | `request_notification_permission` |
+
+No sentido inverso, `app.ritmo.RitmoNative` declara `reschedule`, `completeHabit` e `describeAlarm` como `@JvmStatic external`; os símbolos são `Java_app_ritmo_RitmoNative_<método>`.
 
 ## Tema do sistema
 
@@ -57,7 +138,7 @@ O botão e o gesto de voltar fecham, nesta ordem: sheet, diálogo, tela empilhad
 
 - O Rust mantém a pilha de navegação (abas, telas empilhadas, sheet e diálogo abertos) como única fonte da verdade. O evento de voltar remove o topo da pilha.
 - Se a pilha tiver algo a fechar, o app consome o evento. Se estiver em uma aba principal sem nada aberto, o comportamento não está definido no handoff. A decidir; o padrão do Android é entregar o evento ao sistema.
-- A decidir: como o Slint 1.19.1 (`backend-android-activity-06`) entrega o evento de voltar. Verificar se chega ao Rust; se não, tratar na Activity (Kotlin) e repassar ao Rust por JNI.
+- Resolvido: o Slint 1.19.1 (`backend-android-activity-06`) entrega o voltar ao `.slint` como `Key.Back`, então a `MainActivity` não precisa tratá-lo nem repassá-lo por JNI. `Nav.back()` devolve `false` na raiz do Dashboard e, nesse caso, a Activity encerra (comportamento padrão do Android).
 
 ## Notificações e alarmes
 
@@ -80,11 +161,11 @@ Todos precisam funcionar com o app fechado. O Rust decide o que agendar a partir
 2. **Disparar.** `AlarmReceiver` pede o conteúdo ao Rust (`RitmoNative.describeAlarm`: título e se leva "Concluir"; `null` se o hábito já não existe), exibe a notificação (`Notifications`) e **reagenda por JNI** (`RitmoNative.reschedule(dbPath)`). O Rust abre o banco, monta um `App` com `SystemClock` e `AndroidPlatform` e chama `usecases::reminders::reschedule`. O receptor só exibe: a decisão de exibir é do domínio, tomada ao agendar.
 3. **"Concluir".** `CompleteActionReceiver` chama `RitmoNative.completeHabit(dbPath, habitId)`: `usecases::reminders::complete_from_notification` grava `habit_log.value = 1` no dia local atual (o mesmo caso de uso do check, que já reagenda e vibra) e não desfaz se já estava marcado. Depois a notificação sai.
 4. **Rolagem.** O domínio agenda só 24 horas; sem rolagem, um hábito semanal nunca entraria na janela. Cada disparo reagenda (passo 2) e, além disso, `AlarmScheduler` agenda um alarme de **rolagem** (`Wire.KIND_ROLL`) 23 horas à frente, que só reagenda. Ele sai uma hora antes de a janela acabar, e não depois do último alarme dela: assim a janela seguinte sempre começa antes de a anterior terminar, sem buraco.
-5. **Boot e relógio.** `BootReceiver` reagenda em `BOOT_COMPLETED`, `TIME_SET`, `TIMEZONE_CHANGED` e `MY_PACKAGE_REPLACED` (esta última acrescentada: o sistema pode descartar os alarmes ao atualizar o app).
+5. **Boot e relógio.** `BootReceiver` reagenda em `BOOT_COMPLETED`, `TIME_SET`, `TIMEZONE_CHANGED`, `MY_PACKAGE_REPLACED` (o sistema pode descartar os alarmes ao atualizar o app) e na mudança da permissão de alarme exato.
 
 Dois processos podem abrir o banco ao mesmo tempo (a UI e o receptor): o SQLite está em WAL, e cada lado usa a própria conexão (`rusqlite` espera até 5 segundos por bloqueio). Se o app estiver aberto quando alguém toca em "Concluir", a tela só vê a mudança na próxima leitura do banco.
 
-Textos (PROVISÓRIO, lembretes.md, Em aberto 8): título do lembrete = nome do hábito, sem corpo; resumo do dia = `Resumo do dia`; sequência em risco = `Sequência em risco`. Canais (PROVISÓRIO): `lembretes` (hábitos) e `avisos` (resumo do dia e sequência em risco), ambos com importância padrão. Alarmes **inexatos** (PROVISÓRIO): `setAndAllowWhileIdle`, sem permissão extra; o sistema pode atrasar o disparo. Alarme exato exigiria `SCHEDULE_EXACT_ALARM` ou `USE_EXACT_ALARM` no Android 12+, e não foi pedido.
+Textos (PROVISÓRIO, lembretes.md, Em aberto 8): título do lembrete = nome do hábito, sem corpo; resumo do dia = `Resumo do dia`; sequência em risco = `Sequência em risco`. Canais (PROVISÓRIO): `reminders` (hábitos) e `alerts` (resumo do dia e sequência em risco), ambos com importância padrão. Alarmes exatos quando o usuário permite, senão inexatos (PROVISÓRIO, ver Permissões e componentes).
 
 ### Decisão resolvida: como o receptor decide com o app fechado
 
@@ -94,10 +175,10 @@ Textos (PROVISÓRIO, lembretes.md, Em aberto 8): título do lembrete = nome do h
 
 | Item | Regra |
 |---|---|
-| `POST_NOTIFICATIONS` | Android 13+. Permissão de tempo de execução pedida pela Activity (`RitmoBridge.requestNotificationPermission`, chamado por `Platform::request_notification_permission` ao ligar um aviso em Configurações; não espera a resposta, que aparece em `notifications_allowed` = `NotificationManager.areNotificationsEnabled`). Se negada, o app continua funcionando e a tela de Configurações reflete que as notificações não serão exibidas |
-| `RECEIVE_BOOT_COMPLETED` | Receptor de broadcast reagenda todos os alarmes após o reinício. Alarmes do sistema se perdem ao reiniciar |
-| Canais de notificação | Obrigatórios a partir do Android 8. Dois (PROVISÓRIO): `lembretes` e `avisos` |
-| Alarme exato ou inexato | Inexato, `setAndAllowWhileIdle` (PROVISÓRIO). Sem `SCHEDULE_EXACT_ALARM` |
+| `POST_NOTIFICATIONS` | Android 13+. Permissão de tempo de execução pedida pela Activity (`RitmoBridge.requestNotificationPermission`, chamado por `Platform::request_notification_permission` ao ligar um aviso em Configurações; não espera a resposta, que aparece em `notifications_allowed`). A `MainActivity` não pede ao abrir o app. Se negada, o app continua funcionando e a tela de Configurações reflete que as notificações não serão exibidas (`Notifications.allowed`: falso se a permissão foi negada, se as notificações do app foram desligadas ou se o usuário silenciou os dois canais) |
+| `RECEIVE_BOOT_COMPLETED` | Receptor de broadcast reagenda todos os alarmes após o reinício. Alarmes do sistema se perdem ao reiniciar. O `BootReceiver` é exportado, com filtro só para `BOOT_COMPLETED`, `TIME_SET`, `TIMEZONE_CHANGED`, `MY_PACKAGE_REPLACED` (atualizar o APK também descarta alarmes) e a mudança da permissão de alarme exato, e confere a ação antes de agir. `AlarmReceiver` e `CompleteActionReceiver` não são exportados |
+| Canais de notificação | Obrigatórios a partir do Android 8. PROVISÓRIO: dois canais com importância padrão, `reminders` (lembretes de hábito) e `alerts` (resumo do dia e sequência em risco). Mudar a importância de um canal já criado não funciona, porque o usuário passa a controlá-la |
+| Alarme exato ou inexato | PROVISÓRIO: `SCHEDULE_EXACT_ALARM`, a opção conservadora. `USE_EXACT_ALARM` é pré-concedida e o usuário não pode revogá-la, mas a política do Google Play a limita a apps de alarme e agenda, e um app de hábitos não se encaixa com clareza. `SCHEDULE_EXACT_ALARM` o usuário revoga, e no Android 14+ ela vem negada em instalação nova. O `AlarmScheduler` checa `canScheduleExactAlarms()`: com permissão, `setExactAndAllowWhileIdle`; sem, `setAndAllowWhileIdle` (inexato, pode atrasar minutos em modo Doze). Consequência: a pontualidade depende de o usuário ligar "Alarmes e lembretes" nas configurações do sistema. Em aberto: oferecer esse atalho na tela de Configurações (`ACTION_REQUEST_SCHEDULE_EXACT_ALARM`) |
 | `VIBRATE` | Para "Vibração ao concluir" (`RitmoBridge.vibrate`, 30 ms, PROVISÓRIO) |
 | `INTERNET` | Nunca declarar |
 | Permissões de armazenamento | Não declarar. Arquivos de backup passam pelo seletor de arquivos do sistema |
@@ -117,10 +198,10 @@ O receptor de boot e o receptor de alarme são classes Kotlin do módulo Android
 
 ## Ícone adaptativo
 
-1. Os arquivos de `android/res/drawable/*.xml` e `android/res/mipmap-anydpi-v26/*.xml` do handoff foram **copiados** para `android/app/src/main/res/`.
+1. Os arquivos de `android/res/drawable/*.xml` e `android/res/mipmap-anydpi-v26/*.xml` do handoff foram **copiados** para `android/app/src/main/res/`. O `ic_stat_ritmo.xml` (ícone pequeno das notificações, só alfa) é o mesmo desenho sem o recuo do ícone adaptativo; o Android rejeita notificação sem ícone pequeno.
 2. No manifest: `android:icon="@mipmap/ic_launcher"` e `android:roundIcon="@mipmap/ic_launcher_round"`.
 3. Sem PNGs legados: o `minSdk` 26 tem ícone adaptativo nativo (decisão D9, ver [decisoes](../decisoes.md)). O [assets/logo/playstore-512.svg](../ritmo-design-handoff/assets/logo/playstore-512.svg) não gera ícone de launcher.
-4. Versão monocromática (`ic_launcher_monochrome.xml`) já vem no pacote para ícone temático. As notificações a usam como ícone pequeno (PROVISÓRIO: o glifo ocupa a área segura do ícone adaptativo e sai pequeno; um ícone próprio de notificação ainda não existe no handoff).
+4. Versão monocromática (`ic_launcher_monochrome.xml`) já vem no pacote para ícone temático. As notificações usam `ic_stat_ritmo` como ícone pequeno e na ação "Concluir" (PROVISÓRIO: um ícone próprio de notificação ainda não existe no handoff).
 5. Não editar os arquivos dentro de `docs/ritmo-design-handoff/`. A cópia vive no `res/` do módulo Android em `android/`.
 
 ## Seletor de arquivos
@@ -166,10 +247,11 @@ Para checar de novo o que o host consegue: `cargo check -p ritmo -p ritmo-androi
 - [x] Sem `INTERNET`.
 - [x] `minSdk` 26.
 - [x] Activity é `NativeActivity` ou subclasse (`MainActivity`, com `android.app.lib_name` = `ritmo`).
-- [x] `POST_NOTIFICATIONS`, `RECEIVE_BOOT_COMPLETED`, `VIBRATE` declaradas.
+- [x] `POST_NOTIFICATIONS`, `RECEIVE_BOOT_COMPLETED`, `VIBRATE` declaradas, mais `SCHEDULE_EXACT_ALARM` (PROVISÓRIO).
+- [x] `android:allowBackup="false"`.
 - [x] Receptores de boot e de alarme declarados (e o da ação "Concluir").
 - [x] Ícone e ícone redondo apontando para `@mipmap/ic_launcher` e `@mipmap/ic_launcher_round`, sem PNGs legados.
 - [x] Nenhum `AppWidgetProvider`.
-- [x] Sem permissões de armazenamento e sem `SCHEDULE_EXACT_ALARM`.
+- [x] Sem permissões de armazenamento.
 
 Os itens acima descrevem o arquivo; o manifest **não foi validado por uma compilação do Gradle**.

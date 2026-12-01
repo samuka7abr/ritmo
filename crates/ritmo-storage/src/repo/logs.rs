@@ -92,6 +92,23 @@ impl LogRepo for SqliteStore {
         })
     }
 
+    fn habit_log_times(
+        &self,
+        habit_id: HabitId,
+        from: NaiveDate,
+        to: NaiveDate,
+    ) -> AppResult<Vec<(NaiveDate, NaiveDateTime)>> {
+        self.read(|conn| {
+            Ok(query_all(
+                conn,
+                "SELECT date, updated_at FROM habit_log \
+                 WHERE habit_id = ?1 AND date BETWEEN ?2 AND ?3 ORDER BY date",
+                params![habit_id.0, date_text(from), date_text(to)],
+                |row| Ok((get_date(row, 0)?, get_stamp(row, 1)?)),
+            )?)
+        })
+    }
+
     fn subtask_logs_between(&self, from: NaiveDate, to: NaiveDate) -> AppResult<Vec<SubtaskLog>> {
         self.read(|conn| {
             Ok(query_all(

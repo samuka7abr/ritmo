@@ -1,4 +1,4 @@
-package xyz.ritmo.app
+package app.ritmo
 
 import android.Manifest
 import android.content.Context
@@ -12,7 +12,7 @@ import java.io.File
 
 /**
  * Métodos estáticos que o Rust chama por JNI (`crates/ritmo-android/src/android.rs`, classe
- * `xyz.ritmo.app.RitmoBridge`). Implementam a porta `Platform` do Rust. Não renomeie nem mude as
+ * `app.ritmo.RitmoBridge`). Implementam a porta `Platform` do Rust. Não renomeie nem mude as
  * assinaturas sem mudar o Rust: o JNI acha os métodos pelo nome e pela assinatura.
  *
  * Todo método recebe o `Context` da aplicação como primeiro argumento (o Rust o guarda). Nenhuma

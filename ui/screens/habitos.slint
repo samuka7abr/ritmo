@@ -1,91 +1,595 @@
 // Ritmo · Hábitos (gerenciamento). Aba. Spec: docs/telas/habitos.md.
-// PLACEHOLDER (onda 1.5): lista com abrir (Detalhe) e ⋮ (sheet de ações), card de template
-// e "Novo template" (Formulário). Conteúdo real da sessão S2.
+// Referência visual: docs/ritmo-design-handoff/screens/Habits.dc.html.
+//
+// O .slint só exibe: abas, chips, filtro e busca guardam o índice escolhido em `HabitosState`
+// e o Rust (`crates/ritmo-ui/src/screens/habitos.rs`) monta a lista já filtrada, com todos os
+// textos prontos (recorrência, selo do mecanismo, taxa, datas).
+//
+// PROVISÓRIO (sessão C): o sheet do filtro Tipo (P5) é local a esta tela e cobre só a área
+// acima da barra inferior (o `Nav` não tem esse sheet); tocar no scrim fecha.
 
 import { Theme } from "../theme.slint";
 import { Icons } from "../icons.slint";
 import { Category } from "../types.slint";
-import { Label, Card, CategoryIcon, SecondaryButton, IconButton, ScreenHeader } from "../components.slint";
+import { Label, Icon, CategoryIcon, Chip, IconButton, DashedBorder, BottomSheet } from "../components.slint";
 import { Nav } from "../nav.slint";
 
+// Um item da lista. `bars`: 14 níveis do mais antigo ao de hoje (0 nada, 1 parcial, 2 concluído).
 export struct HabitosItem {
     id: int,
     name: string,
-    subtitle: string,
+    // `Semanal · Seg · 18:30`, `Pausado desde 12 nov`, `Arquivado em 14 set`.
+    recurrence: string,
+    // Selo do mecanismo: `Subtarefas · 5`, `Contador · 3 L`.
+    badge: string,
+    // Chave do ícone (`Icons.by-name`).
+    icon: string,
     category: Category,
+    bars: [int],
+    // `97%` ou `—`.
+    rate: string,
+    // `30 dias` (ativos) ou o nome da categoria (pausados e arquivados).
+    rate-caption: string,
+    // `Retomar`, `Restaurar` ou vazio (ativos).
+    action: string,
+    archived: bool,
 }
 
-// Card de template (embutido ou do usuário).
+// Card de template (embutido ou do usuário): até três categorias.
 export struct HabitosTemplate {
     id: int,
     name: string,
     description: string,
+    categories: [Category],
 }
 
 export global HabitosState {
     // Ex.: "10 ativos · 2 pausados · 3 arquivados".
     in property <string> subtitle;
+    in property <int> active-count;
+    in property <int> paused-count;
+    in property <int> archived-count;
+    // Escolhas do usuário. O Rust lê para filtrar e escreve de volta (aba: 0 Ativos, 1 Pausados,
+    // 2 Arquivados; categoria: 0 Todos e 1.. na ordem do enum; tipo: 0 Todos e 1.. mecanismos).
+    in-out property <int> tab: 0;
+    in-out property <int> category-filter: 0;
+    in-out property <int> type-filter: 0;
+    in-out property <string> query;
+    // Ex.: "10 hábitos", "3 hábitos em Treino".
+    in property <string> count-label;
+    // Ex.: "Tipo: todos", "Tipo: Checkbox".
+    in property <string> type-label;
+    in property <[string]> type-options;
+    // Texto da lista vazia; vazio quando há itens.
+    in property <string> empty-text;
     in property <[HabitosItem]> items;
     in property <[HabitosTemplate]> templates;
+
+    callback tab-selected(int);
+    callback category-selected(int);
+    callback type-selected(int);
+    callback query-edited(string);
+    // Retomar (pausado) ou Restaurar (arquivado), na hora.
+    callback reactivate(int);
+    // Cria os hábitos do template direto.
+    callback use-template(int);
 }
 
-// Linha da lista: toque na área abre o Detalhe; ⋮ abre o sheet de ações.
-component ManageRow inherits Rectangle {
-    in property <string> name;
-    in property <string> subtitle;
+// Abas Ativos n | Pausados n | Arquivados n: como o `Segmented`, com o número em text-muted.
+component StatusTabs inherits Rectangle {
+    in property <int> current;
+    in property <int> active-count;
+    in property <int> paused-count;
+    in property <int> archived-count;
+    callback selected(int);
+
+    height: Theme.segmented-height;
+    border-radius: Theme.radius-button;
+    background: Theme.surface-2;
+    accessible-role: tab-list;
+
+    HorizontalLayout {
+        padding: Theme.space-xs;
+        spacing: Theme.space-xs;
+        for label[i] in ["Ativos", "Pausados", "Arquivados"]: Rectangle {
+            property <int> count: i == 0 ? root.active-count : i == 1 ? root.paused-count : root.archived-count;
+
+            horizontal-stretch: 1;
+            border-radius: Theme.radius-item;
+            background: i == root.current ? Theme.segmented-active : transparent;
+            animate background { duration: Theme.motion-control; easing: ease-out; }
+            accessible-role: tab;
+            accessible-label: "\{label} \{count}";
+            accessible-item-selectable: true;
+            accessible-item-selected: i == root.current;
+            accessible-action-default => {
+                root.selected(i);
+            }
+
+            TouchArea {
+                y: -Theme.space-xs;
+                height: parent.height + 2 * Theme.space-xs;
+                clicked => {
+                    root.selected(i);
+                }
+            }
+            HorizontalLayout {
+                alignment: center;
+                spacing: Theme.space-xs;
+                Label {
+                    text: label;
+                    text-style: Theme.type-control;
+                    color: i == root.current ? Theme.text : Theme.text-muted;
+                    vertical-alignment: center;
+                }
+                Label {
+                    text: "\{count}";
+                    text-style: Theme.type-control;
+                    font-weight: Theme.weight-medium;
+                    color: Theme.text-muted;
+                    vertical-alignment: center;
+                }
+            }
+        }
+    }
+}
+
+// Campo de busca de 48 com a lupa (o `TextField` compartilhado não tem ícone).
+component SearchField inherits Rectangle {
+    in-out property <string> text;
+    in property <string> placeholder;
+    callback edited(string);
+
+    height: Theme.input-height;
+    border-radius: Theme.radius-input;
+    background: Theme.surface;
+    border-width: input.has-focus ? Theme.border-strong : Theme.border-thin;
+    border-color: input.has-focus ? Theme.accent : Theme.line;
+
+    HorizontalLayout {
+        padding-left: Theme.space-l;
+        padding-right: Theme.space-l;
+        spacing: Theme.space-m;
+        VerticalLayout {
+            alignment: center;
+            Icon {
+                source: Icons.search;
+                tint: Theme.text-muted;
+                size: Theme.icon-m;
+            }
+        }
+        Rectangle {
+            horizontal-stretch: 1;
+            if input.text == "": Label {
+                width: parent.width;
+                height: parent.height;
+                text: root.placeholder;
+                text-style: Theme.type-body;
+                color: Theme.text-muted;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+            input := TextInput {
+                width: parent.width;
+                height: parent.height;
+                text <=> root.text;
+                font-family: Theme.type-body.family;
+                font-size: Theme.type-body.size;
+                font-weight: Theme.type-body.weight;
+                color: Theme.text;
+                selection-background-color: Theme.accent-soft;
+                selection-foreground-color: Theme.text;
+                vertical-alignment: center;
+                single-line: true;
+                accessible-label: "Buscar hábitos";
+                accessible-placeholder-text: root.placeholder;
+                edited => {
+                    root.edited(self.text);
+                }
+            }
+        }
+    }
+}
+
+// Botão "Tipo: todos" com ícone de filtro; área tocável de 44 de altura.
+component TypeButton inherits Rectangle {
+    in property <string> text;
+    callback clicked();
+
+    min-height: Theme.touch-min;
+    min-width: Theme.touch-min;
+    border-radius: Theme.radius-button;
+    background: touch.pressed ? Theme.surface-2 : transparent;
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-action-default => {
+        root.clicked();
+    }
+
+    touch := TouchArea {
+        clicked => {
+            root.clicked();
+        }
+    }
+    HorizontalLayout {
+        padding-left: Theme.space-xs;
+        padding-right: Theme.space-xs;
+        spacing: Theme.space-s;
+        alignment: center;
+        VerticalLayout {
+            alignment: center;
+            Icon {
+                source: Icons.filter;
+                tint: Theme.text;
+                size: Theme.icon-s;
+            }
+        }
+        Label {
+            text: root.text;
+            text-style: Theme.type-control;
+            vertical-alignment: center;
+        }
+    }
+}
+
+// Selo do mecanismo (`Badge` neutro) que encolhe e corta o texto com reticências quando a linha
+// não tem largura (`Quantidade · 2.400 kcal` ao lado das 14 barras).
+component MechanismBadge inherits Rectangle {
+    in property <string> text;
+
+    min-width: 0px;
+    border-radius: Theme.radius-chip;
+    background: Theme.surface-2;
+    accessible-role: AccessibleRole.text;
+    accessible-label: root.text;
+
+    HorizontalLayout {
+        padding-left: Theme.space-s;
+        padding-right: Theme.space-s;
+        padding-top: Theme.space-xs;
+        padding-bottom: Theme.space-xs;
+        Label {
+            text: root.text;
+            text-style: Theme.type-micro;
+            color: Theme.text-muted;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+    }
+}
+
+// Mini-barras dos últimos 14 dias: cheia na cor da categoria (concluído), meio tom e meia
+// altura (parcial), `line` e altura baixa (nada). Forma + cor.
+component SparkBars inherits Rectangle {
+    in property <[int]> levels;
     in property <Category> category;
+
+    height: Theme.spark-height;
+    accessible-role: none;
+
+    HorizontalLayout {
+        spacing: Theme.space-xxs;
+        alignment: start;
+        for level in root.levels: VerticalLayout {
+            alignment: end;
+            Rectangle {
+                width: Theme.bar-height-thin;
+                height: level == 2 ? Theme.spark-height : level == 1 ? Theme.spark-height / 2 : Theme.spark-height / 5;
+                border-radius: Theme.space-xxs;
+                background: level == 2 ? Theme.category-color(root.category)
+                    : level == 1 ? Theme.category-color(root.category).with-alpha(Theme.opacity-spark-partial)
+                    : Theme.line;
+            }
+        }
+    }
+}
+
+// Botão `Retomar` / `Restaurar` do item pausado ou arquivado (44 de altura).
+component RowAction inherits Rectangle {
+    in property <string> text;
+    callback clicked();
+
+    height: Theme.touch-min;
+    min-width: Theme.touch-min;
+    border-radius: Theme.radius-item;
+    background: touch.pressed ? Theme.surface : Theme.surface-2;
+    border-width: Theme.border-thin;
+    border-color: Theme.line;
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-action-default => {
+        root.clicked();
+    }
+
+    touch := TouchArea {
+        clicked => {
+            root.clicked();
+        }
+    }
+    HorizontalLayout {
+        padding-left: Theme.space-s;
+        padding-right: Theme.space-s;
+        alignment: center;
+        Label {
+            text: root.text;
+            text-style: Theme.type-caption;
+            font-weight: Theme.weight-semibold;
+            vertical-alignment: center;
+        }
+    }
+}
+
+// Linha da lista: tocar na área do ícone, nome e taxa abre o Detalhe; ⋮ abre o sheet de ações;
+// `Retomar`/`Restaurar` agem na hora. Arquivados a 80% de opacidade.
+component ManageRow inherits Rectangle {
+    in property <HabitosItem> item;
     callback opened();
     callback more();
+    callback reactivate();
 
     background: Theme.surface;
     border-radius: Theme.radius-row;
     border-width: Theme.border-thin;
     border-color: Theme.line;
+    opacity: root.item.archived ? Theme.opacity-archived : 1;
+
+    // Sem margem à direita: o ⋮ de 44×44 já traz a folga ao redor do ícone, e a linha ganha
+    // largura para o nome e o selo.
+    HorizontalLayout {
+        padding-left: Theme.space-m;
+        padding-top: Theme.space-m;
+        padding-bottom: Theme.space-m;
+        spacing: Theme.space-s;
+        Rectangle {
+            horizontal-stretch: 1;
+            accessible-role: button;
+            accessible-label: root.item.name + ", " + root.item.recurrence + ", " + root.item.badge + ", " + root.item.rate + " " + root.item.rate-caption;
+            accessible-action-default => {
+                root.opened();
+            }
+
+            TouchArea {
+                clicked => {
+                    root.opened();
+                }
+            }
+            HorizontalLayout {
+                spacing: Theme.space-m;
+                VerticalLayout {
+                    alignment: center;
+                    CategoryIcon {
+                        category: root.item.category;
+                        icon: Icons.by-name(root.item.icon);
+                    }
+                }
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    alignment: center;
+                    spacing: Theme.space-xs;
+                    // Nome, recorrência e a taxa à direita.
+                    HorizontalLayout {
+                        spacing: Theme.space-s;
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            spacing: Theme.space-xs;
+                            Label {
+                                text: root.item.name;
+                                text-style: Theme.type-card-title;
+                                overflow: elide;
+                            }
+                            Label {
+                                text: root.item.recurrence;
+                                text-style: Theme.type-caption;
+                                color: Theme.text-muted;
+                                overflow: elide;
+                            }
+                        }
+                        VerticalLayout {
+                            alignment: center;
+                            spacing: Theme.space-xxs;
+                            Label {
+                                text: root.item.rate;
+                                text-style: Theme.type-section;
+                                font-family: Theme.font-display;
+                                horizontal-alignment: right;
+                            }
+                            Label {
+                                text: root.item.rate-caption;
+                                text-style: Theme.type-micro;
+                                font-weight: Theme.weight-regular;
+                                color: Theme.text-muted;
+                                horizontal-alignment: right;
+                            }
+                        }
+                    }
+                    // Selo do mecanismo e mini-barras de 14 dias.
+                    HorizontalLayout {
+                        alignment: start;
+                        spacing: Theme.space-s;
+                        MechanismBadge {
+                            text: root.item.badge;
+                        }
+                        VerticalLayout {
+                            alignment: center;
+                            SparkBars {
+                                levels: root.item.bars;
+                                category: root.item.category;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        // `Retomar`/`Restaurar` e ⋮ colados: o ⋮ de 44 já traz a folga ao redor do ícone.
+        HorizontalLayout {
+            spacing: 0px;
+            if root.item.action != "": VerticalLayout {
+                alignment: center;
+                RowAction {
+                    text: root.item.action;
+                    clicked => {
+                        root.reactivate();
+                    }
+                }
+            }
+            VerticalLayout {
+                alignment: center;
+                IconButton {
+                    icon: Icons.more-vertical;
+                    bordered: false;
+                    tint: Theme.text-muted;
+                    accessible-label: "Mais ações para " + root.item.name;
+                    clicked => {
+                        root.more();
+                    }
+                }
+            }
+        }
+    }
+}
+
+// Card de template (168 de largura): ícones das categorias, nome e subtítulo. Tocar cria os
+// hábitos do template.
+component TemplateCard inherits Rectangle {
+    in property <HabitosTemplate> template;
+    callback clicked();
+
+    width: Theme.template-card-width;
+    background: Theme.surface;
+    border-radius: Theme.radius-row;
+    border-width: Theme.border-thin;
+    border-color: Theme.line;
     accessible-role: button;
-    accessible-label: root.name + ", " + root.subtitle;
+    accessible-label: "Usar template " + root.template.name + ", " + root.template.description;
     accessible-action-default => {
-        root.opened();
+        root.clicked();
     }
 
     TouchArea {
         clicked => {
-            root.opened();
+            root.clicked();
+        }
+    }
+    VerticalLayout {
+        padding: Theme.space-l;
+        spacing: Theme.space-m;
+        alignment: start;
+        HorizontalLayout {
+            alignment: start;
+            spacing: Theme.space-xs;
+            for category in root.template.categories: Rectangle {
+                width: Theme.template-icon;
+                height: Theme.template-icon;
+                border-radius: Theme.space-s;
+                background: Theme.category-soft(category);
+                Icon {
+                    source: Icons.category(category);
+                    tint: Theme.category-color(category);
+                    size: Theme.icon-s;
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                }
+            }
+        }
+        VerticalLayout {
+            spacing: Theme.space-xxs;
+            Label {
+                text: root.template.name;
+                text-style: Theme.type-card-title;
+                wrap: word-wrap;
+            }
+            Label {
+                text: root.template.description;
+                text-style: Theme.type-caption;
+                color: Theme.text-muted;
+                wrap: word-wrap;
+            }
+        }
+    }
+}
+
+// Card tracejado "Novo template" (120 de largura).
+component NewTemplateCard inherits Rectangle {
+    callback clicked();
+
+    width: Theme.template-new-width;
+    border-radius: Theme.radius-row;
+    accessible-role: button;
+    accessible-label: "Novo template";
+    accessible-action-default => {
+        root.clicked();
+    }
+
+    DashedBorder {
+        radius: Theme.radius-row;
+    }
+    TouchArea {
+        clicked => {
+            root.clicked();
+        }
+    }
+    VerticalLayout {
+        padding: Theme.space-l;
+        spacing: Theme.space-s;
+        alignment: center;
+        HorizontalLayout {
+            alignment: center;
+            Icon {
+                source: Icons.plus;
+                tint: Theme.text-muted;
+                size: Theme.icon-m;
+            }
+        }
+        Label {
+            text: "Novo template";
+            text-style: Theme.type-caption;
+            font-weight: Theme.weight-semibold;
+            color: Theme.text-muted;
+            horizontal-alignment: center;
+            wrap: word-wrap;
+        }
+    }
+}
+
+// Linha de escolha do sheet de Tipo: o escolhido ganha check e texto em accent (forma + cor).
+component TypeOption inherits Rectangle {
+    in property <string> text;
+    in property <bool> selected;
+    callback clicked();
+
+    height: Theme.touch-min;
+    border-radius: Theme.radius-button;
+    background: touch.pressed ? Theme.surface-2 : transparent;
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-checkable: true;
+    accessible-checked: root.selected;
+    accessible-action-default => {
+        root.clicked();
+    }
+
+    touch := TouchArea {
+        clicked => {
+            root.clicked();
         }
     }
     HorizontalLayout {
-        padding: Theme.space-m;
+        padding-left: Theme.space-m;
+        padding-right: Theme.space-m;
         spacing: Theme.space-m;
-        VerticalLayout {
-            alignment: center;
-            CategoryIcon {
-                category: root.category;
-            }
-        }
-        VerticalLayout {
+        Label {
             horizontal-stretch: 1;
-            alignment: center;
-            spacing: Theme.space-xs;
-            Label {
-                text: root.name;
-                text-style: Theme.type-card-title;
-                overflow: elide;
-            }
-            Label {
-                text: root.subtitle;
-                text-style: Theme.type-caption;
-                color: Theme.text-muted;
-                overflow: elide;
-            }
+            text: root.text;
+            text-style: Theme.type-card-title;
+            color: root.selected ? Theme.accent : Theme.text;
+            vertical-alignment: center;
         }
-        VerticalLayout {
+        if root.selected: VerticalLayout {
             alignment: center;
-            IconButton {
-                icon: Icons.more-vertical;
-                bordered: false;
-                accessible-label: "Mais ações";
-                clicked => {
-                    root.more();
-                }
+            Icon {
+                source: Icons.check;
+                tint: Theme.accent;
+                size: Theme.icon-m;
             }
         }
     }
@@ -94,70 +598,236 @@ component ManageRow inherits Rectangle {
 export component HabitosScreen inherits Rectangle {
     background: Theme.bg;
 
-    VerticalLayout {
-        padding-left: Theme.page-x;
-        padding-right: Theme.page-x;
-        padding-top: Theme.space-xl;
-        spacing: Theme.space-l;
+    // Fica na tela: sai junto com ela (o sheet de Tipo não sobrevive à troca de aba).
+    property <bool> type-sheet-open: false;
+    property <[{label: string, category: Category}]> chip-defs: [
+        { label: "Genérico", category: Category.generic },
+        { label: "Treino", category: Category.workout },
+        { label: "Alimentação", category: Category.food },
+        { label: "Hidratação", category: Category.water },
+        { label: "Leitura", category: Category.reading },
+        { label: "Estudos", category: Category.study },
+        { label: "Sono", category: Category.sleep },
+    ];
 
-        ScreenHeader {
-            title: "Hábitos";
-            overline: HabitosState.subtitle;
-            IconButton {
-                icon: Icons.settings;
-                accessible-label: "Configurações";
-                clicked => {
-                    Nav.open-settings();
+    VerticalLayout {
+        // Cabeçalho: título, subtítulo de contagens e ⚙.
+        HorizontalLayout {
+            padding-left: Theme.page-x;
+            padding-right: Theme.page-x;
+            padding-top: Theme.space-xl;
+            padding-bottom: Theme.space-m;
+            spacing: Theme.space-s;
+            VerticalLayout {
+                horizontal-stretch: 1;
+                alignment: center;
+                spacing: Theme.space-xxs;
+                Label {
+                    text: "Hábitos";
+                    text-style: Theme.type-screen-title;
+                    overflow: elide;
+                }
+                Label {
+                    text: HabitosState.subtitle;
+                    text-style: Theme.type-control;
+                    font-weight: Theme.weight-regular;
+                    color: Theme.text-muted;
+                    overflow: elide;
+                }
+            }
+            VerticalLayout {
+                alignment: center;
+                IconButton {
+                    icon: Icons.settings;
+                    accessible-label: "Configurações";
+                    clicked => {
+                        Nav.open-settings();
+                    }
                 }
             }
         }
-        Flickable {
+        // Área de rolagem. O Flickable fica num Rectangle (sem layout) com o tamanho do pai: solto
+        // num layout, ele herda do conteúdo o `max-width` (o menor máximo dos filhos, como a fileira
+        // de templates de cards com largura fixa), e a coluna toda encolhe, com o cabeçalho de fora.
+        Rectangle {
             vertical-stretch: 1;
-            VerticalLayout {
-                padding-bottom: Theme.space-xxl;
-                alignment: start;
-                spacing: Theme.space-m;
+            Flickable {
+                width: parent.width;
+                height: parent.height;
+                // Só rola na vertical: sem isto a largura da fileira de chips ou de templates alarga
+                // a coluna toda além da janela.
+                content-width: self.width;
+                VerticalLayout {
+                    padding-bottom: Theme.space-xxl;
+                    alignment: start;
+                    spacing: Theme.space-m;
 
-                for item in HabitosState.items: ManageRow {
-                    name: item.name;
-                    subtitle: item.subtitle;
-                    category: item.category;
-                    opened => {
-                        Nav.open-habit(item.id);
+                    HorizontalLayout {
+                        padding-left: Theme.page-x;
+                        padding-right: Theme.page-x;
+                        SearchField {
+                            text <=> HabitosState.query;
+                            placeholder: "Buscar por nome ou categoria";
+                            edited(text) => {
+                                HabitosState.query-edited(text);
+                            }
+                        }
                     }
-                    more => {
-                        Nav.open-habit-menu(item.id);
+                    HorizontalLayout {
+                        padding-left: Theme.page-x;
+                        padding-right: Theme.page-x;
+                        StatusTabs {
+                            current: HabitosState.tab;
+                            active-count: HabitosState.active-count;
+                            paused-count: HabitosState.paused-count;
+                            archived-count: HabitosState.archived-count;
+                            selected(index) => {
+                                HabitosState.tab-selected(index);
+                            }
+                        }
                     }
-                }
-
-                Label {
-                    text: "TEMPLATES";
-                    text-style: Theme.type-label-caps;
-                    color: Theme.text-muted;
-                }
-                for template in HabitosState.templates: Card {
-                    Label {
-                        text: template.name;
-                        text-style: Theme.type-card-title;
+                    // Chips de categoria, com rolagem horizontal.
+                    Flickable {
+                        height: Theme.touch-min;
+                        HorizontalLayout {
+                            padding-left: Theme.page-x;
+                            padding-right: Theme.page-x;
+                            spacing: Theme.space-s;
+                            VerticalLayout {
+                                alignment: center;
+                                Chip {
+                                    text: "Todos";
+                                    selected: HabitosState.category-filter == 0;
+                                    clicked => {
+                                        HabitosState.category-selected(0);
+                                    }
+                                }
+                            }
+                            for def[i] in root.chip-defs: VerticalLayout {
+                                alignment: center;
+                                Chip {
+                                    text: def.label;
+                                    has-dot: true;
+                                    category: def.category;
+                                    selected: HabitosState.category-filter == i + 1;
+                                    clicked => {
+                                        HabitosState.category-selected(i + 1);
+                                    }
+                                }
+                            }
+                        }
                     }
-                    Label {
-                        text: template.description;
-                        text-style: Theme.type-caption;
-                        color: Theme.text-muted;
-                        wrap: word-wrap;
+                    // Contagem da lista e filtro Tipo.
+                    HorizontalLayout {
+                        padding-left: Theme.page-x;
+                        padding-right: Theme.page-x;
+                        Label {
+                            horizontal-stretch: 1;
+                            text: HabitosState.count-label;
+                            text-style: Theme.type-caption;
+                            color: Theme.text-muted;
+                            vertical-alignment: center;
+                        }
+                        TypeButton {
+                            text: HabitosState.type-label;
+                            clicked => {
+                                root.type-sheet-open = true;
+                            }
+                        }
                     }
-                    SecondaryButton {
-                        text: "Usar";
-                        clicked => {
-                            Nav.open-form-template(template.id);
+                    // Lista.
+                    HorizontalLayout {
+                        padding-left: Theme.page-x;
+                        padding-right: Theme.page-x;
+                        VerticalLayout {
+                            spacing: Theme.space-s;
+                            for entry in HabitosState.items: ManageRow {
+                                item: entry;
+                                opened => {
+                                    Nav.open-habit(entry.id);
+                                }
+                                more => {
+                                    Nav.open-habit-menu(entry.id);
+                                }
+                                reactivate => {
+                                    HabitosState.reactivate(entry.id);
+                                }
+                            }
+                            if HabitosState.empty-text != "": Label {
+                                text: HabitosState.empty-text;
+                                text-style: Theme.type-body;
+                                color: Theme.text-muted;
+                                horizontal-alignment: center;
+                                wrap: word-wrap;
+                            }
+                        }
+                    }
+                    // Templates.
+                    HorizontalLayout {
+                        padding-left: Theme.page-x;
+                        padding-right: Theme.page-x;
+                        padding-top: Theme.space-m;
+                        Label {
+                            text: "Templates";
+                            text-style: Theme.type-section;
+                            vertical-alignment: bottom;
+                        }
+                        Rectangle {
+                            horizontal-stretch: 1;
+                        }
+                        Label {
+                            text: "Reutilize rotinas prontas";
+                            text-style: Theme.type-caption;
+                            color: Theme.text-muted;
+                            vertical-alignment: bottom;
+                        }
+                    }
+                    Flickable {
+                        height: templates-row.preferred-height;
+                        templates-row := HorizontalLayout {
+                            padding-left: Theme.page-x;
+                            padding-right: Theme.page-x;
+                            spacing: Theme.space-m;
+                            for entry in HabitosState.templates: TemplateCard {
+                                template: entry;
+                                clicked => {
+                                    HabitosState.use-template(entry.id);
+                                }
+                            }
+                            NewTemplateCard {
+                                clicked => {
+                                    Nav.open-form-create("generic");
+                                }
+                            }
                         }
                     }
                 }
-                SecondaryButton {
-                    text: "Novo template";
-                    clicked => {
-                        Nav.open-form-template(0);
-                    }
+            }
+        }
+    }
+
+    // Sheet do filtro Tipo (P5): escolha simples entre os mecanismos.
+    BottomSheet {
+        width: parent.width;
+        height: parent.height;
+        open: root.type-sheet-open;
+        sheet-height: type-column.preferred-height + Theme.space-section + Theme.space-xs + Theme.space-xl;
+        dismissed => {
+            root.type-sheet-open = false;
+        }
+
+        type-column := VerticalLayout {
+            spacing: Theme.space-xs;
+            Label {
+                text: "Tipo de hábito";
+                text-style: Theme.type-sheet-title;
+            }
+            for option[i] in HabitosState.type-options: TypeOption {
+                text: option;
+                selected: i == HabitosState.type-filter;
+                clicked => {
+                    HabitosState.type-selected(i);
+                    root.type-sheet-open = false;
                 }
             }
         }

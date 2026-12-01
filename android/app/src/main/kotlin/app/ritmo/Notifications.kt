@@ -1,4 +1,4 @@
-package xyz.ritmo.app
+package app.ritmo
 
 import android.app.Notification
 import android.app.NotificationChannel
@@ -14,12 +14,13 @@ import android.net.Uri
  * agendar (o Rust só agenda o que passa por `schedule_alarms`: lembrete ativo, `only_if_pending`, dia
  * programado e não perturbe). O texto e a ação "Concluir" vêm do Rust (`RitmoNative.describeAlarm`).
  *
- * PROVISÓRIO: dois canais, "lembretes" (hábitos) e "avisos" (resumo do dia e sequência em risco).
- * A quantidade e os nomes dos canais estão em aberto em docs/arquitetura/android.md.
+ * PROVISÓRIO: dois canais, `reminders` (hábitos) e `alerts` (resumo do dia e sequência em risco),
+ * ambos com importância padrão. Mudar a importância de um canal já criado não funciona, porque o
+ * usuário passa a controlá-la. Ver docs/arquitetura/android.md.
  */
 object Notifications {
-    const val CHANNEL_REMINDERS = "lembretes"
-    const val CHANNEL_ALERTS = "avisos"
+    const val CHANNEL_REMINDERS = "reminders"
+    const val CHANNEL_ALERTS = "alerts"
 
     private const val TAG_HABIT = "habit"
     private const val TAG_SUMMARY = "summary"
@@ -31,22 +32,32 @@ object Notifications {
         manager.createNotificationChannel(
             NotificationChannel(
                 CHANNEL_REMINDERS,
-                context.getString(R.string.channel_reminders),
+                context.getString(R.string.channel_reminders_name),
                 NotificationManager.IMPORTANCE_DEFAULT,
-            ),
+            ).apply { description = context.getString(R.string.channel_reminders_description) },
         )
         manager.createNotificationChannel(
             NotificationChannel(
                 CHANNEL_ALERTS,
-                context.getString(R.string.channel_alerts),
+                context.getString(R.string.channel_alerts_name),
                 NotificationManager.IMPORTANCE_DEFAULT,
-            ),
+            ).apply { description = context.getString(R.string.channel_alerts_description) },
         )
     }
 
-    /** As notificações do app aparecem? No Android 13+ inclui a permissão `POST_NOTIFICATIONS`. */
-    fun allowed(context: Context): Boolean =
-        context.getSystemService(NotificationManager::class.java).areNotificationsEnabled()
+    /**
+     * As notificações do app aparecem? Falso se a permissão `POST_NOTIFICATIONS` foi negada
+     * (Android 13+), se as notificações do app foram desligadas ou se o usuário silenciou os dois
+     * canais. Serve à tela de Configurações.
+     */
+    fun allowed(context: Context): Boolean {
+        val manager = context.getSystemService(NotificationManager::class.java)
+        if (!manager.areNotificationsEnabled()) return false
+        val channels = listOf(CHANNEL_REMINDERS, CHANNEL_ALERTS).mapNotNull {
+            manager.getNotificationChannel(it)
+        }
+        return channels.isEmpty() || channels.any { it.importance != NotificationManager.IMPORTANCE_NONE }
+    }
 
     /** Exibe a notificação do alarme `kind`. Lembrete de hábito substitui o anterior do mesmo hábito. */
     fun show(context: Context, kind: Int, habitId: Long, content: Wire.Content) {
@@ -55,7 +66,8 @@ object Notifications {
         val channel = if (habitReminder) CHANNEL_REMINDERS else CHANNEL_ALERTS
 
         val builder = Notification.Builder(context, channel)
-            .setSmallIcon(R.drawable.ic_launcher_monochrome)
+            // Ícone pequeno próprio (só alfa), sem o recuo do ícone adaptativo.
+            .setSmallIcon(R.drawable.ic_stat_ritmo)
             .setContentTitle(content.title)
             .setCategory(Notification.CATEGORY_REMINDER)
             .setAutoCancel(true)
@@ -64,7 +76,7 @@ object Notifications {
         if (habitReminder && content.completeAction && habitId != Wire.NO_HABIT) {
             builder.addAction(
                 Notification.Action.Builder(
-                    Icon.createWithResource(context, R.drawable.ic_launcher_monochrome),
+                    Icon.createWithResource(context, R.drawable.ic_stat_ritmo),
                     context.getString(R.string.action_complete),
                     completeIntent(context, habitId),
                 ).build(),

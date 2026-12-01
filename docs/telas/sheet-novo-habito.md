@@ -56,10 +56,18 @@ Os sete tipos correspondem aos valores de `habit.kind` e `habit.category` do sch
 
 Todos os da estrutura: `Novo hábito`, `Escolha o tipo. Você ajusta tudo no próximo passo.`, os oito nomes e descrições, `Registro rápido`, `Refeição`, `Água`, `Fechar`.
 
+## Implementação
+
+- Tela: `ui/screens/sheet-novo-habito.slint` (herda `BottomSheet`; a altura do painel segue o conteúdo, com 28 de respiro embaixo como no design) e `crates/ritmo-ui/src/screens/sheet_novo_habito.rs`.
+- Cartões de tipo comuns (`Genérico`, `Treino`, `Leitura`, `Estudos`, `Sono`) chamam `Nav.open-form-create(<tipo>)`. `Alimentação`, `Hidratação`, `Refeição` e `Água` chamam o Rust, que pergunta a `habit_form::new_habit_target` (caso de uso testado com o store em memória, decisão D4) e navega.
+- Textos e medidas de `CreateSheet.dc.html`: título em Space Grotesk 24 (`type-stat`), cartão com ícone em quadrado de 36 (`Theme.icon-box-m`, raio 12 em vez de 11), descrições que quebram em duas linhas quando não cabem (como no design).
+
 ## Divergências / Em aberto
 
-- **Destino ao fechar.** O `.dc.html` volta ao Dashboard. Siga a pilha: volta à aba de onde veio o (+) ([navegacao.md](navegacao.md)).
-- **Cartões `Alimentação` e `Hidratação` com o hábito já criado.** Só pode existir um hábito de cada tipo (decisão D4). Tocar no cartão nesse caso abre o hábito existente, fica desabilitado ou avisa? Não definido.
-- **Retorno do Registro rápido.** Depois de salvar uma refeição ou fechar Hidratação, o usuário volta para a aba de origem ou fica em Alimentação e Hidratação? Ver [navegacao.md](navegacao.md).
-- **Toque no scrim.** Fecha o sheet? Não definido.
-- **Descrição de `Usar template`.** `Rotinas salvas por você` sugere só templates do usuário. A tela Hábitos e o estado vazio mostram também templates prontos (Rotina matinal, Treino ABC). Quais templates embutidos existem?
+Os pontos abaixo seguem o plano da onda 2. Todos estão **PROVISÓRIOS** até o usuário confirmar.
+
+- **Destino ao fechar.** O `.dc.html` volta ao Dashboard. **PROVISÓRIO (P-S3):** segue a pilha ([navegacao.md](navegacao.md)): ✕, scrim e voltar do Android fecham o sheet e voltam à aba de onde veio o (+). Ação que leva a outra tela fecha o sheet e a tela entra na pilha sobre essa aba, então voltar cai nela.
+- **Cartões `Alimentação` e `Hidratação` com o hábito já criado.** Só pode existir um hábito de cada tipo (decisão D4). **PROVISÓRIO (P-S1):** o cartão leva ao mesmo destino do Registro rápido: `Alimentação` abre o sheet Nova refeição e `Hidratação` abre a tela Hidratação. Hábito pausado ou arquivado conta como existente (só excluir libera o tipo). Sem o hábito, abre o formulário de criação pré-preenchido (hidratação com 3.000 ml).
+- **Retorno do Registro rápido.** **PROVISÓRIO (P-S3):** depois de salvar uma refeição ou fechar Hidratação, o usuário volta para a aba de origem (a pilha decide, [navegacao.md](navegacao.md)).
+- **Toque no scrim.** **PROVISÓRIO (P-S2):** fecha o sheet.
+- **Descrição de `Usar template`.** **PROVISÓRIO (P-S4):** o texto do design (`Rotinas salvas por você`) fica como está e o toque abre a aba Hábitos. Rolar até a seção Templates fica por conta da tela Hábitos; a lista de templates embutidos também (não é desta tela).

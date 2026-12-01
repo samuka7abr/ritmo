@@ -139,6 +139,124 @@ pub fn session_duration(
     Some(max - min)
 }
 
+/// Como o treino do dia foi concluído, para o banner e o botão de conclusão
+/// manual da tela de treino (§5.9).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CompletionKind {
+    /// Não concluído: o botão oferece "Concluir treino manualmente".
+    InProgress,
+    /// Concluído pelo progresso (todas as subtarefas, `auto_complete`): sem ação.
+    Automatic,
+    /// Concluído por `manual_done = 1`: o botão oferece desfazer.
+    Manual,
+}
+
+/// Classifica a conclusão a partir do estado já calculado (`is_done`) e do
+/// `manual_done` do dia. Só `manual_done = 1` é manual; concluído sem ele veio
+/// do progresso. Não concluído é sempre `InProgress`, inclusive com o hábito
+/// fora do dia programado.
+pub fn completion_kind(is_done: bool, manual_done: Option<bool>) -> CompletionKind {
+    match (is_done, manual_done) {
+        (false, _) => CompletionKind::InProgress,
+        (true, Some(true)) => CompletionKind::Manual,
+        (true, Some(false) | None) => CompletionKind::Automatic,
+    }
+}
+
+/// Teto de marcadores de séries por exercício, para a linha não estourar.
+/// PROVISÓRIO: o handoff não define limite.
+pub const MAX_SERIES_MARKERS: usize = 12;
+
+/// Quantidade de séries de um exercício, lida do início de `subtask.detail` no
+/// formato "N séries" (ex.: "4 séries × 10 · 60 kg" vale 4). Sem esse padrão,
+/// zero (sem marcadores). Limitada a [`MAX_SERIES_MARKERS`]. PROVISÓRIO: as
+/// séries não são marcáveis, só desenhadas.
+pub fn series_count(detail: Option<&str>) -> usize {
+    let Some(text) = detail else {
+        return 0;
+    };
+    let text = text.trim_start();
+    let digits_end = text
+        .find(|c: char| !c.is_ascii_digit())
+        .unwrap_or(text.len());
+    let (digits, rest) = text.split_at(digits_end);
+    if digits.is_empty() || !rest.trim_start().to_lowercase().starts_with("série") {
+        return 0;
+    }
+    // Número grande demais para `usize` conta como "muitas" e cai no teto.
+    digits
+        .parse::<usize>()
+        .unwrap_or(usize::MAX)
+        .min(MAX_SERIES_MARKERS)
+}
+
+/// Uma sessão de dias anteriores, para "Sessões anteriores" (§5.9).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SessionSummary {
+    pub date: NaiveDate,
+    /// Duração derivada (D7) em minutos inteiros. `None` quando não há o que
+    /// mostrar: uma só subtarefa feita ou menos de um minuto entre a primeira e
+    /// a última.
+    pub minutes: Option<u32>,
+    /// Subtarefas feitas no dia.
+    pub done: usize,
+    /// Subtarefas atuais do hábito.
+    pub total: usize,
+    /// Uma entrada por subtarefa, na ordem recebida: feita naquele dia?
+    pub marks: Vec<bool>,
+}
+
+impl SessionSummary {
+    /// Todas as subtarefas feitas ("todas as séries").
+    pub fn all_done(&self) -> bool {
+        self.total > 0 && self.done >= self.total
+    }
+}
+
+/// Até `limit` sessões anteriores a `today`: os dias mais recentes com ao menos
+/// uma linha de `subtask_log` do hábito, do mais novo para o mais antigo. Dia
+/// sem linha (inclusive conclusão manual sem subtarefas) não é sessão.
+/// `subtasks` está na ordem de exibição (`position`).
+pub fn previous_sessions(
+    subtasks: &[SubtaskId],
+    logs: &[SubtaskLog],
+    today: NaiveDate,
+    limit: usize,
+) -> Vec<SessionSummary> {
+    let all: HashSet<SubtaskId> = subtasks.iter().copied().collect();
+    let days: BTreeSet<NaiveDate> = logs
+        .iter()
+        .filter(|l| l.date < today && all.contains(&l.subtask_id))
+        .map(|l| l.date)
+        .collect();
+    days.into_iter()
+        .rev()
+        .take(limit)
+        .map(|date| {
+            let done: HashSet<SubtaskId> = logs
+                .iter()
+                .filter(|l| l.date == date)
+                .map(|l| l.subtask_id)
+                .collect();
+            let marks: Vec<bool> = subtasks.iter().map(|id| done.contains(id)).collect();
+            SessionSummary {
+                date,
+                minutes: session_duration(subtasks, logs, date).and_then(whole_minutes),
+                done: marks.iter().filter(|&&mark| mark).count(),
+                total: subtasks.len(),
+                marks,
+            }
+        })
+        .collect()
+}
+
+/// Minutos inteiros da duração; `None` abaixo de um minuto (inclui zero).
+fn whole_minutes(duration: TimeDelta) -> Option<u32> {
+    u32::try_from(duration.num_minutes())
+        .ok()
+        .filter(|&minutes| minutes > 0)
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Error)]
 pub enum SubtaskConfigError {
     #[error("um hábito de subtarefas precisa de ao menos uma subtarefa")]
@@ -573,6 +691,249 @@ mod tests {
         let logs = logs_at(&[(3, 18, 47), (1, 18, 2), (2, 18, 20)]);
         let duration = session_duration(&subtasks(), &logs, today());
         assert_eq!(duration, Some(TimeDelta::minutes(45)));
+    }
+
+    // Como o treino foi concluído (banner e botão manual da tela de treino).
+
+    #[test]
+    fn open_workout_stays_in_progress_whatever_the_manual_flag() {
+        assert_eq!(completion_kind(false, None), CompletionKind::InProgress);
+        assert_eq!(
+            completion_kind(false, Some(false)),
+            CompletionKind::InProgress
+        );
+        // Fora do dia programado o estado não é concluído nem com `manual_done = 1`.
+        assert_eq!(
+            completion_kind(false, Some(true)),
+            CompletionKind::InProgress
+        );
+    }
+
+    #[test]
+    fn done_without_manual_flag_is_automatic() {
+        assert_eq!(completion_kind(true, None), CompletionKind::Automatic);
+    }
+
+    #[test]
+    fn done_with_manual_flag_is_manual() {
+        assert_eq!(completion_kind(true, Some(true)), CompletionKind::Manual);
+    }
+
+    // Séries: o inteiro inicial de "N séries" no detalhe do exercício.
+
+    #[test]
+    fn series_count_reads_the_leading_number_of_n_series() {
+        assert_eq!(series_count(Some("4 séries × 10 · 60 kg")), 4);
+        assert_eq!(series_count(Some("3 séries × 12 · 22 kg")), 3);
+        assert_eq!(series_count(Some("10 séries")), 10);
+    }
+
+    #[test]
+    fn series_count_is_zero_without_the_n_series_pattern() {
+        assert_eq!(series_count(None), 0);
+        assert_eq!(series_count(Some("")), 0);
+        assert_eq!(series_count(Some("3 × 45 s")), 0);
+        assert_eq!(series_count(Some("séries 4")), 0);
+        assert_eq!(series_count(Some("60 kg")), 0);
+        assert_eq!(series_count(Some("4 repetições")), 0);
+    }
+
+    #[test]
+    fn series_count_of_zero_series_is_zero() {
+        assert_eq!(series_count(Some("0 séries × 10")), 0);
+    }
+
+    #[test]
+    fn series_count_tolerates_spacing_case_and_singular() {
+        assert_eq!(series_count(Some("  5   séries × 8")), 5);
+        assert_eq!(series_count(Some("4 Séries")), 4);
+        assert_eq!(series_count(Some("4séries")), 4);
+        assert_eq!(series_count(Some("1 série × 20")), 1);
+    }
+
+    #[test]
+    fn series_count_is_capped_and_survives_overflow() {
+        assert_eq!(series_count(Some("50 séries")), MAX_SERIES_MARKERS);
+        assert_eq!(
+            series_count(Some("99999999999999999999999999 séries")),
+            MAX_SERIES_MARKERS
+        );
+    }
+
+    // Sessões anteriores: os dias mais recentes antes de hoje com linhas do hábito.
+
+    fn log_on(subtask: i64, date: NaiveDate, h: u32, m: u32) -> SubtaskLog {
+        SubtaskLog {
+            subtask_id: SubtaskId(subtask),
+            date,
+            done_at: at(date, h, m),
+        }
+    }
+
+    /// Cinco subtarefas, ids 1 a 5, feitas nos horários dados (`ids` e minuto).
+    fn session_logs(date: NaiveDate, done: &[(i64, u32)]) -> Vec<SubtaskLog> {
+        done.iter()
+            .map(|&(id, minute)| log_on(id, date, 18, minute))
+            .collect()
+    }
+
+    #[test]
+    fn previous_sessions_are_the_latest_days_with_rows_newest_first() {
+        let mondays = [
+            d(2026, 11, 2),
+            d(2026, 11, 9),
+            d(2026, 11, 16),
+            d(2026, 11, 23),
+        ];
+        let logs: Vec<SubtaskLog> = mondays
+            .iter()
+            .flat_map(|&day| session_logs(day, &[(1, 0), (2, 10)]))
+            .collect();
+        let sessions = previous_sessions(&subtasks(), &logs, today(), 4);
+        let dates: Vec<NaiveDate> = sessions.iter().map(|s| s.date).collect();
+        assert_eq!(
+            dates,
+            vec![
+                d(2026, 11, 23),
+                d(2026, 11, 16),
+                d(2026, 11, 9),
+                d(2026, 11, 2)
+            ]
+        );
+    }
+
+    #[test]
+    fn previous_sessions_stop_at_the_limit_keeping_the_most_recent() {
+        let days = [
+            d(2026, 11, 2),
+            d(2026, 11, 9),
+            d(2026, 11, 16),
+            d(2026, 11, 23),
+        ];
+        let logs: Vec<SubtaskLog> = days
+            .iter()
+            .flat_map(|&day| session_logs(day, &[(1, 0)]))
+            .collect();
+        let sessions = previous_sessions(&subtasks(), &logs, today(), 2);
+        let dates: Vec<NaiveDate> = sessions.iter().map(|s| s.date).collect();
+        assert_eq!(dates, vec![d(2026, 11, 23), d(2026, 11, 16)]);
+        assert!(previous_sessions(&subtasks(), &logs, today(), 0).is_empty());
+    }
+
+    #[test]
+    fn previous_sessions_exclude_today_and_the_future() {
+        let mut logs = logs_done(3);
+        logs.extend(session_logs(d(2026, 12, 7), &[(1, 0)]));
+        logs.extend(session_logs(d(2026, 11, 23), &[(1, 0)]));
+        let sessions = previous_sessions(&subtasks(), &logs, today(), 4);
+        let dates: Vec<NaiveDate> = sessions.iter().map(|s| s.date).collect();
+        assert_eq!(dates, vec![d(2026, 11, 23)]);
+    }
+
+    #[test]
+    fn previous_sessions_ignore_other_habits_subtasks() {
+        let logs = vec![log_on(99, d(2026, 11, 23), 18, 0)];
+        assert!(previous_sessions(&subtasks(), &logs, today(), 4).is_empty());
+    }
+
+    #[test]
+    fn previous_sessions_are_empty_without_rows() {
+        assert!(previous_sessions(&subtasks(), &[], today(), 4).is_empty());
+    }
+
+    #[test]
+    fn full_session_counts_every_subtask_and_lasts_last_minus_first() {
+        let day = d(2026, 11, 23);
+        let logs = session_logs(day, &[(1, 0), (2, 12), (3, 25), (4, 40), (5, 52)]);
+        let sessions = previous_sessions(&subtasks(), &logs, today(), 4);
+        assert_eq!(
+            sessions,
+            vec![SessionSummary {
+                date: day,
+                minutes: Some(52),
+                done: 5,
+                total: 5,
+                marks: vec![true; 5],
+            }]
+        );
+        assert!(sessions[0].all_done());
+    }
+
+    #[test]
+    fn partial_session_marks_only_the_exercises_done_that_day() {
+        let day = d(2026, 11, 16);
+        // A quarta subtarefa (Desenvolvimento) não foi feita; a quinta sim.
+        let logs = session_logs(day, &[(1, 0), (2, 10), (3, 20), (5, 47)]);
+        let sessions = previous_sessions(&subtasks(), &logs, today(), 4);
+        assert_eq!(sessions[0].done, 4);
+        assert_eq!(sessions[0].total, 5);
+        assert_eq!(sessions[0].marks, vec![true, true, true, false, true]);
+        assert!(!sessions[0].all_done());
+    }
+
+    #[test]
+    fn marks_follow_the_display_order_of_the_subtasks_not_the_ids() {
+        let day = d(2026, 11, 16);
+        let order = vec![SubtaskId(3), SubtaskId(1), SubtaskId(2)];
+        let logs = session_logs(day, &[(1, 0), (2, 10)]);
+        let sessions = previous_sessions(&order, &logs, today(), 4);
+        assert_eq!(sessions[0].marks, vec![false, true, true]);
+    }
+
+    #[test]
+    fn session_with_a_single_subtask_has_no_duration_to_show() {
+        let day = d(2026, 11, 9);
+        let logs = session_logs(day, &[(2, 30)]);
+        let sessions = previous_sessions(&subtasks(), &logs, today(), 4);
+        assert_eq!(sessions[0].minutes, None);
+        assert_eq!(sessions[0].done, 1);
+    }
+
+    #[test]
+    fn session_under_one_minute_has_no_duration_to_show() {
+        let day = d(2026, 11, 9);
+        let logs = vec![
+            SubtaskLog {
+                subtask_id: SubtaskId(1),
+                date: day,
+                done_at: day.and_hms_opt(18, 0, 0).unwrap(),
+            },
+            SubtaskLog {
+                subtask_id: SubtaskId(2),
+                date: day,
+                done_at: day.and_hms_opt(18, 0, 40).unwrap(),
+            },
+        ];
+        let sessions = previous_sessions(&subtasks(), &logs, today(), 4);
+        assert_eq!(sessions[0].minutes, None);
+    }
+
+    #[test]
+    fn session_duration_is_whole_minutes_between_first_and_last_row() {
+        let day = d(2026, 11, 9);
+        let logs = vec![
+            SubtaskLog {
+                subtask_id: SubtaskId(1),
+                date: day,
+                done_at: day.and_hms_opt(18, 2, 50).unwrap(),
+            },
+            SubtaskLog {
+                subtask_id: SubtaskId(2),
+                date: day,
+                done_at: day.and_hms_opt(18, 47, 20).unwrap(),
+            },
+        ];
+        let sessions = previous_sessions(&subtasks(), &logs, today(), 4);
+        assert_eq!(sessions[0].minutes, Some(44));
+    }
+
+    #[test]
+    fn session_count_does_not_double_count_duplicate_rows() {
+        let day = d(2026, 11, 9);
+        let mut logs = session_logs(day, &[(1, 0), (2, 10)]);
+        logs.push(logs[0]);
+        let sessions = previous_sessions(&subtasks(), &logs, today(), 4);
+        assert_eq!(sessions[0].done, 2);
     }
 
     // Validação do formulário (§5.8).

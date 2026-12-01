@@ -1,7 +1,7 @@
 //! Formato de troca entre o Rust e o Kotlin: texto simples, uma linha por item e campos separados
 //! por tab. Código puro (sem JNI): compila e é testado em qualquer alvo.
 //!
-//! Os códigos de tipo de alarme e o separador são espelhados em `Wire.kt`, no pacote `xyz.ritmo.app`
+//! Os códigos de tipo de alarme e o separador são espelhados em `Wire.kt`, no pacote `app.ritmo`
 //! do projeto `android/`. Mudou aqui, mude lá.
 //!
 //! - **Agenda** (`RitmoBridge.scheduleAlarms`): `tipo \t id-do-hábito \t epoch-ms`, uma linha por

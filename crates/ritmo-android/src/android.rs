@@ -1,5 +1,5 @@
 //! `AndroidPlatform`: implementa a porta `Platform` chamando, por JNI, os métodos estáticos de
-//! `xyz.ritmo.app.RitmoBridge` (android/app/src/main/kotlin/xyz/ritmo/app/RitmoBridge.kt).
+//! `app.ritmo.RitmoBridge` (android/app/src/main/kotlin/app/ritmo/RitmoBridge.kt).
 //!
 //! Compilado só no alvo Android (ou, para checagem de tipos sem NDK, com a feature `host-check`).
 //! **Nunca foi executado em aparelho**: ver docs/arquitetura/android.md, "O que não foi verificado".
@@ -29,7 +29,7 @@ use ritmo_domain::reminders::ScheduledAlarm;
 
 use crate::wire;
 
-const BRIDGE_CLASS: &str = "xyz.ritmo.app.RitmoBridge";
+const BRIDGE_CLASS: &str = "app.ritmo.RitmoBridge";
 
 const CONTEXT: &str = "Landroid/content/Context;";
 const STRING: &str = "Ljava/lang/String;";

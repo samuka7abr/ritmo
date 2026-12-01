@@ -1,4 +1,4 @@
-package xyz.ritmo.app
+package app.ritmo
 
 import android.app.Activity
 import android.content.Context

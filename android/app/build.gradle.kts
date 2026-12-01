@@ -1,33 +1,45 @@
+// Módulo do app. Não há código nativo compilado pelo Gradle: o cargo-ndk gera libritmo.so
+// em src/main/jniLibs/<abi>/ e o Gradle só empacota (ver build-apk.sh).
+// Sem plugin kotlin-android: o AGP 9 compila Kotlin sozinho (ver ../build.gradle.kts).
+// Sem dependências: o módulo Kotlin usa só a plataforma Android. Nada de rede ou analytics.
 plugins {
     id("com.android.application")
-    id("org.jetbrains.kotlin.android")
 }
 
 android {
-    namespace = "xyz.ritmo.app"
+    // PROVISÓRIO: o nome do pacote não foi decidido pelo usuário. Mudar depois da primeira
+    // instalação real troca a identidade do app (o Android o trata como outro app).
+    namespace = "app.ritmo"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "xyz.ritmo.app"
+        // PROVISÓRIO: ver namespace.
+        applicationId = "app.ritmo"
+        // Decisão D9: Android 8. Ícone adaptativo e canais de notificação nativos.
         minSdk = 26
+        // PROVISÓRIO: 35 impõe borda a borda no Android 15 (docs/arquitetura/android.md).
         targetSdk = 35
         versionCode = 1
         versionName = "0.1.0"
-    }
 
-    // As bibliotecas nativas (`libritmo.so`) vêm do cargo-ndk, que escreve em
-    // `app/src/main/jniLibs/<abi>/`. Ver ../README.md.
-    sourceSets {
-        getByName("main") {
-            jniLibs.srcDirs("src/main/jniLibs")
+        ndk {
+            // PROVISÓRIO: aparelhos 64 bits (arm64-v8a) e emulador/Chromebook (x86_64).
+            // Sem armeabi-v7a (32 bits) nem x86. Manter igual ao -t do build-apk.sh.
+            abiFilters += listOf("arm64-v8a", "x86_64")
         }
     }
 
     buildTypes {
         release {
-            // Sem R8: os métodos `external` de `RitmoNative` e os que o Rust chama em `RitmoBridge`
-            // são achados por nome (JNI). Com R8, seria preciso manter essas classes.
+            // O Rust chama classes Kotlin por nome via JNI. Se ligar o R8, manter
+            // proguard-rules.pro (ele protege essas classes de renomeação e remoção).
             isMinifyEnabled = false
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
+            // Sem signingConfig: a chave de assinatura do APK de distribuição ainda não existe.
+            // assembleDebug usa a chave de debug do AGP.
         }
     }
 
@@ -36,10 +48,11 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    kotlinOptions {
-        jvmTarget = "17"
+    packaging {
+        jniLibs {
+            // Com minSdk 26 o padrão já é false: .so sem compressão e alinhadas em página.
+            // Explícito porque o alinhamento de 16 KB (Android 15+) depende disso.
+            useLegacyPackaging = false
+        }
     }
 }
-
-// Sem dependências de biblioteca: só a stdlib do Kotlin (adicionada pelo plugin) e o SDK do Android.
-// O app é 100% offline e não puxa nada em tempo de execução.

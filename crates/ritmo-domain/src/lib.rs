@@ -14,8 +14,13 @@ pub mod state;
 // Regras de apoio.
 pub mod analytics;
 pub mod backup;
+pub mod calendar;
+pub mod dashboard;
+pub mod habit_form;
+pub mod habit_stats;
 pub mod lifecycle;
 pub mod nutrition;
+pub mod rate;
 pub mod reminders;
 pub mod subtasks;
 pub mod units;

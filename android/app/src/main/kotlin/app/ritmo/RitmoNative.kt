@@ -1,10 +1,10 @@
-package xyz.ritmo.app
+package app.ritmo
 
 import android.content.Context
 
 /**
  * Funções exportadas pela biblioteca Rust (`crates/ritmo/src/native.rs`, símbolos
- * `Java_xyz_ritmo_app_RitmoNative_*`). Os receptores as chamam para falar com o banco com o app
+ * `Java_app_ritmo_RitmoNative_*`). Os receptores as chamam para falar com o banco com o app
  * fechado, sem reimplementar regra no Kotlin.
  *
  * Todas devolvem "falhou" (`false` ou `null`) em vez de lançar; o motivo vai para o logcat (tag

@@ -1,5 +1,5 @@
-//! Pontos de entrada JNI chamados pelos receptores Kotlin (`xyz.ritmo.app.RitmoNative`, em
-//! android/app/src/main/kotlin/xyz/ritmo/app/RitmoNative.kt). A biblioteca é a deste crate
+//! Pontos de entrada JNI chamados pelos receptores Kotlin (`app.ritmo.RitmoNative`, em
+//! android/app/src/main/kotlin/app/ritmo/RitmoNative.kt). A biblioteca é a deste crate
 //! (`libritmo.so`): o Kotlin a carrega com `System.loadLibrary("ritmo")`.
 //!
 //! Compilado só no Android, ou no host com a feature `host-check` (checagem de tipos, sem NDK).
@@ -51,7 +51,7 @@ fn guarded<T>(name: &str, fallback: T, body: impl FnOnce() -> Result<T, String>)
 /// `RitmoNative.reschedule(context, dbPath): Boolean`: reagenda os alarmes a partir do banco.
 #[allow(non_snake_case)] // O nome do símbolo JNI é fixo: `Java_<pacote>_<classe>_<método>`.
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_xyz_ritmo_app_RitmoNative_reschedule(
+pub extern "system" fn Java_app_ritmo_RitmoNative_reschedule(
     mut env: JNIEnv<'_>,
     _class: JObject<'_>,
     context: JObject<'_>,
@@ -71,7 +71,7 @@ pub extern "system" fn Java_xyz_ritmo_app_RitmoNative_reschedule(
 /// hábito ficou concluído (marcado agora ou já marcado).
 #[allow(non_snake_case)] // O nome do símbolo JNI é fixo: `Java_<pacote>_<classe>_<método>`.
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_xyz_ritmo_app_RitmoNative_completeHabit(
+pub extern "system" fn Java_app_ritmo_RitmoNative_completeHabit(
     mut env: JNIEnv<'_>,
     _class: JObject<'_>,
     context: JObject<'_>,
@@ -92,7 +92,7 @@ pub extern "system" fn Java_xyz_ritmo_app_RitmoNative_completeHabit(
 /// notificação (`wire::encode_content`), ou `null` se não há o que exibir.
 #[allow(non_snake_case)] // O nome do símbolo JNI é fixo: `Java_<pacote>_<classe>_<método>`.
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_xyz_ritmo_app_RitmoNative_describeAlarm(
+pub extern "system" fn Java_app_ritmo_RitmoNative_describeAlarm(
     mut env: JNIEnv<'_>,
     _class: JObject<'_>,
     _context: JObject<'_>,
