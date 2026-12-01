@@ -101,6 +101,14 @@ jobs:
           name: ritmo-apk
           path: apk
 
+      # A imagem da API 34 pede ~7,4 GB para a partição userdata e o runner tem ~7 GB livres:
+      # sem isto o emulador morre com "Not enough space to create userdata partition".
+      - name: Liberar disco
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/share/boost \
+            /usr/local/lib/node_modules /opt/hostedtoolcache/CodeQL /usr/share/swift
+          df -h /
+
       - name: KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
