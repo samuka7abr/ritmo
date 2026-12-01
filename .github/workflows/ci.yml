@@ -19,6 +19,10 @@ env:
   # (tools/pkgconfig). Aqui o libfontconfig-dev está instalado: usar o pkg-config do sistema.
   # O [env] do cargo não sobrescreve variável já definida.
   PKG_CONFIG_PATH: /usr/lib/x86_64-linux-gnu/pkgconfig
+  # Cada binário de teste linka o Slint inteiro. Com debuginfo o target/ enche o disco do
+  # runner e o linker morre com SIGBUS. Sem debuginfo no CI (backtraces continuam com nomes).
+  CARGO_PROFILE_DEV_DEBUG: "0"
+  CARGO_PROFILE_TEST_DEBUG: "0"
 
 jobs:
   rust:
@@ -26,6 +30,12 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+
+      - name: Libera disco (toolchains do runner que o build não usa)
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup \
+            /opt/hostedtoolcache/CodeQL
+          df -h /
 
       - name: Dependências de sistema do Slint
         run: |
