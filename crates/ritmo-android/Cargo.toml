@@ -1,6 +1,6 @@
 [package]
 name = "ritmo-android"
-description = "Ponte Android (JNI); neutra fora do Android."
+description = "Ponte de plataforma: JNI no Android, implementação de desenvolvimento no desktop."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -10,3 +10,17 @@ publish.workspace = true
 [dependencies]
 ritmo-domain = { workspace = true }
 ritmo-app = { workspace = true }
+chrono = { workspace = true }
+
+# `jni` e `ndk-context` só existem no alvo Android. A feature `host-check` os liga no host, apenas
+# para o compilador checar o código JNI sem NDK: `cargo check -p ritmo-android --features host-check`.
+# Não use a feature em build de produção.
+jni = { workspace = true, optional = true }
+ndk-context = { workspace = true, optional = true }
+
+[target.'cfg(target_os = "android")'.dependencies]
+jni = { workspace = true }
+ndk-context = { workspace = true }
+
+[features]
+host-check = ["dep:jni", "dep:ndk-context"]

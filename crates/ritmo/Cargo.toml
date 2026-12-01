@@ -22,9 +22,16 @@ ritmo-app = { workspace = true }
 ritmo-ui = { workspace = true }
 slint = { workspace = true }
 ritmo-storage = { workspace = true }
-# TODO: ligar a ponte de plataforma em `build_app` quando o JNI existir.
-# ritmo-android = { workspace = true }
+ritmo-android = { workspace = true }
+# JNI dos receptores (`native.rs`): só no alvo Android ou na feature `host-check`.
+jni = { workspace = true, optional = true }
 
 # Backend Android do Slint (decisão D9): só para o alvo Android.
 [target.'cfg(target_os = "android")'.dependencies]
 slint = { workspace = true, features = ["backend-android-activity-06"] }
+jni = { workspace = true }
+
+[features]
+# Só checagem de tipos do código JNI no host, sem NDK: `cargo check -p ritmo --features host-check`.
+# Não é um modo de execução.
+host-check = ["ritmo-android/host-check", "dep:jni"]

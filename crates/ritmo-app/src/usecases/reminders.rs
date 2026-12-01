@@ -9,14 +9,17 @@ use std::collections::{BTreeMap, HashMap};
 
 use ritmo_domain::ids::HabitId;
 use ritmo_domain::reminders::{
-    HabitDayStatus, HabitReminders, Reminder, ScheduledAlarm, schedule_alarms,
+    AlarmKind, HabitDayStatus, HabitReminders, Reminder, ScheduledAlarm, schedule_alarms,
+    show_complete_action,
 };
-use ritmo_domain::state::HabitDayState;
+use ritmo_domain::state::{HabitDayState, Mechanism};
 
-use super::engine::RangeData;
+use super::checkin::toggle_checkbox;
+use super::engine::{RangeData, require_habit};
 use super::settings::load_settings;
+use super::today::today_habits;
 use crate::app::App;
-use crate::error::AppResult;
+use crate::error::{AppResult, ValidationError};
 
 fn day_status(state: HabitDayState) -> HabitDayStatus {
     match state {
@@ -82,6 +85,85 @@ pub fn cancel_all(app: &App) -> AppResult<()> {
     app.platform().cancel_alarms()
 }
 
+/// Título do resumo do dia. PROVISÓRIO (lembretes.md, Em aberto 8): o handoff só define o título do
+/// lembrete de hábito; usa-se o nome da configuração, sem corpo.
+pub const DAILY_SUMMARY_TITLE: &str = "Resumo do dia";
+
+/// Título do aviso de sequência em risco. PROVISÓRIO (lembretes.md, Em aberto 8).
+pub const STREAK_RISK_TITLE: &str = "Sequência em risco";
+
+/// O que a notificação de um alarme mostra. A decisão de **exibir** já foi tomada ao agendar
+/// (`schedule_alarms` aplica ativo, `only_if_pending`, dia e não perturbe); isto só preenche o texto
+/// e diz se a notificação leva a ação "Concluir".
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AlarmContent {
+    /// Nome do hábito (lembrete), ou o título fixo do aviso global.
+    pub title: String,
+    /// Ação "Concluir": só em hábito checkbox programado hoje e sem bloqueio por dependência
+    /// (`show_complete_action`, lembretes.md Em aberto 7).
+    pub complete_action: bool,
+}
+
+/// Conteúdo da notificação de um alarme que disparou, lido do banco no momento do disparo (com o app
+/// fechado, quem chama é o receptor Android por JNI). `None` = não há o que exibir: o alarme é de um
+/// hábito que já não existe, ou um lembrete sem hábito.
+pub fn alarm_content(
+    app: &App,
+    kind: AlarmKind,
+    habit_id: Option<HabitId>,
+) -> AppResult<Option<AlarmContent>> {
+    match kind {
+        AlarmKind::DailySummary => Ok(Some(AlarmContent {
+            title: DAILY_SUMMARY_TITLE.to_string(),
+            complete_action: false,
+        })),
+        AlarmKind::StreakRisk => Ok(Some(AlarmContent {
+            title: STREAK_RISK_TITLE.to_string(),
+            complete_action: false,
+        })),
+        AlarmKind::HabitReminder => {
+            let Some(habit_id) = habit_id else {
+                return Ok(None);
+            };
+            let Some(habit) = app.store().habit(habit_id)? else {
+                return Ok(None);
+            };
+            let complete_action = today_habits(app, app.today())?
+                .iter()
+                .find(|row| row.id == habit_id)
+                .is_some_and(|row| {
+                    show_complete_action(habit.tracking, row.blocked_by_id.is_some())
+                });
+            Ok(Some(AlarmContent {
+                title: habit.name,
+                complete_action,
+            }))
+        }
+    }
+}
+
+/// Ação "Concluir" da notificação: faz a mesma conclusão do check do app, no dia local atual
+/// (`habit_log.value = 1`, decisão D6), e reagenda os alarmes (como todo check-in). Não desfaz:
+/// tocar em "Concluir" com o hábito já marcado não muda nada. `Ok(true)` = marcou agora;
+/// `Ok(false)` = já estava marcado. Hábito que não é checkbox: `WrongMechanism`.
+pub fn complete_from_notification(app: &App, habit_id: HabitId) -> AppResult<bool> {
+    let habit = require_habit(app, habit_id)?;
+    if Mechanism::of(&habit) != Mechanism::Checkbox {
+        return Err(ValidationError::WrongMechanism.into());
+    }
+    let today = app.today();
+    let checked = app
+        .store()
+        .habit_log(habit_id, today)?
+        .and_then(|log| log.value)
+        .is_some_and(|value| value >= 1.0);
+    if checked {
+        return Ok(false);
+    }
+    toggle_checkbox(app, habit_id, today)?;
+    Ok(true)
+}
+
 #[cfg(test)]
 mod tests {
     use chrono::TimeDelta;
@@ -89,7 +171,7 @@ mod tests {
 
     use super::*;
     use crate::ports::habits::ReminderDraft;
-    use crate::testing::{TestEnv, at, checkbox, test_env, time};
+    use crate::testing::{TestEnv, at, checkbox, counter, test_env, time};
     use crate::usecases::checkin::toggle_checkbox;
     use crate::usecases::habits::{create_habit, pause_habit};
     use crate::usecases::settings::update_settings;
@@ -200,5 +282,126 @@ mod tests {
         cancel_all(&env.app).expect("cancela");
         assert!(env.platform.alarms().is_empty());
         assert_eq!(env.platform.cancel_calls(), 1);
+    }
+
+    // Conteúdo da notificação e ação "Concluir".
+
+    fn content(env: &TestEnv, id: HabitId) -> Option<AlarmContent> {
+        alarm_content(&env.app, AlarmKind::HabitReminder, Some(id)).expect("lê")
+    }
+
+    #[test]
+    fn reminder_content_carries_the_habit_name_and_the_complete_action_on_a_checkbox() {
+        let env = test_env();
+        let id = with_reminder(&env, false);
+        assert_eq!(
+            content(&env, id),
+            Some(AlarmContent {
+                title: "Ler".to_string(),
+                complete_action: true
+            })
+        );
+    }
+
+    #[test]
+    fn reminder_content_has_no_complete_action_outside_the_checkbox() {
+        let env = test_env();
+        let id = create_habit(&env.app, counter("Páginas", None, 20.0)).expect("cria");
+        let content = content(&env, id).expect("tem conteúdo");
+        assert_eq!(content.title, "Páginas");
+        assert!(!content.complete_action);
+    }
+
+    #[test]
+    fn reminder_content_drops_the_complete_action_while_a_dependency_blocks_the_habit() {
+        let env = test_env();
+        let first = create_habit(&env.app, checkbox("Almoço")).expect("cria");
+        let mut second = checkbox("Escovar os dentes");
+        second.dependencies.push(first);
+        let second = create_habit(&env.app, second).expect("cria");
+        assert!(!content(&env, second).expect("conteúdo").complete_action);
+
+        toggle_checkbox(&env.app, first, env.app.today()).expect("marca a dependência");
+        assert!(content(&env, second).expect("conteúdo").complete_action);
+    }
+
+    #[test]
+    fn reminder_content_is_none_for_a_habit_that_no_longer_exists() {
+        let env = test_env();
+        assert_eq!(content(&env, HabitId(999)), None);
+        assert_eq!(
+            alarm_content(&env.app, AlarmKind::HabitReminder, None).expect("lê"),
+            None
+        );
+    }
+
+    #[test]
+    fn global_alerts_have_fixed_titles_and_no_complete_action() {
+        let env = test_env();
+        let summary = alarm_content(&env.app, AlarmKind::DailySummary, None).expect("lê");
+        let streak = alarm_content(&env.app, AlarmKind::StreakRisk, None).expect("lê");
+        assert_eq!(
+            summary,
+            Some(AlarmContent {
+                title: DAILY_SUMMARY_TITLE.to_string(),
+                complete_action: false
+            })
+        );
+        assert_eq!(
+            streak,
+            Some(AlarmContent {
+                title: STREAK_RISK_TITLE.to_string(),
+                complete_action: false
+            })
+        );
+    }
+
+    #[test]
+    fn complete_from_notification_checks_the_habit_today_and_reschedules() {
+        let env = test_env();
+        let id = with_reminder(&env, true);
+        assert_eq!(habit_alarms(&env, id).len(), 1);
+        let calls = env.platform.schedule_calls();
+
+        assert_eq!(complete_from_notification(&env.app, id), Ok(true));
+
+        let log = env
+            .app
+            .store()
+            .habit_log(id, env.app.today())
+            .expect("lê")
+            .expect("tem registro");
+        assert_eq!(log.value, Some(1.0));
+        assert!(env.platform.schedule_calls() > calls, "reagendou");
+        assert!(habit_alarms(&env, id).is_empty(), "only_if_pending cai");
+    }
+
+    #[test]
+    fn complete_from_notification_never_unchecks() {
+        let env = test_env();
+        let id = with_reminder(&env, false);
+        assert_eq!(complete_from_notification(&env.app, id), Ok(true));
+        assert_eq!(complete_from_notification(&env.app, id), Ok(false));
+        let log = env
+            .app
+            .store()
+            .habit_log(id, env.app.today())
+            .expect("lê")
+            .expect("continua marcado");
+        assert_eq!(log.value, Some(1.0));
+    }
+
+    #[test]
+    fn complete_from_notification_refuses_other_mechanisms_and_missing_habits() {
+        let env = test_env();
+        let counter_id = create_habit(&env.app, counter("Páginas", None, 20.0)).expect("cria");
+        assert_eq!(
+            complete_from_notification(&env.app, counter_id),
+            Err(ValidationError::WrongMechanism.into())
+        );
+        assert!(matches!(
+            complete_from_notification(&env.app, HabitId(999)),
+            Err(crate::error::AppError::NotFound { .. })
+        ));
     }
 }

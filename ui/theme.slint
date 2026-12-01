@@ -77,6 +77,20 @@ export global Theme {
     out property <color> brand-mint: #A8EBC8;
     out property <color> brand-ink: #121613;
 
+    // ---------- Cores: miniaturas de tema (Configurações › Aparência) ----------
+    // A miniatura de cada tema mostra a paleta daquele tema, qualquer que seja o tema atual:
+    // por isso são constantes, iguais nos dois modos (mesmos valores de bg, surface/surface-2,
+    // text e accent de cada variante). O cinza da miniatura "Sistema" é o do Settings.dc.html.
+    out property <color> preview-light-bg: #F5F6F3;
+    out property <color> preview-light-card: #FFFFFF;
+    out property <color> preview-light-ink: #121613;
+    out property <color> preview-light-accent: #0B7A53;
+    out property <color> preview-dark-bg: #0D0F0E;
+    out property <color> preview-dark-card: #1F2321;
+    out property <color> preview-dark-ink: #EDEFEC;
+    out property <color> preview-dark-accent: #3DD68C;
+    out property <color> preview-system-ink: #7A817C;
+
     // ---------- Sombra (só o card hero no Light; no Dark, borda `line`) ----------
     // O valor do design tem duas camadas; o Slint aceita uma. Aproximado pela camada ampla.
     out property <color> shadow-card-color: dark ? transparent : #1216130D;
@@ -101,6 +115,8 @@ export global Theme {
     // tokens.json diz -1%; vale o DESIGN.md §2.2 (-2%).
     out property <TextStyle> type-sheet-title: { family: font-display, size: 22px, weight: 600, tracking: -0.02 * 22px };
     out property <TextStyle> type-stat: { family: font-display, size: 24px, weight: 600, tracking: -0.02 * 24px };
+    // PROVISÓRIO (Analytics): valor dos cartões de metas quantitativas (Analytics.dc.html, 18/600).
+    out property <TextStyle> type-stat-compact: { family: font-display, size: 18px, weight: 600, tracking: -0.02 * 18px };
     out property <TextStyle> type-section: { family: font-body, size: 17px, weight: 600, tracking: 0px };
     out property <TextStyle> type-card-title: { family: font-body, size: 15px, weight: 600, tracking: 0px };
     out property <TextStyle> type-body: { family: font-body, size: 14px, weight: 400, tracking: 0px };
@@ -176,6 +192,20 @@ export global Theme {
     out property <length> tile-icon: 18px;
     // Quadrado do ícone do diálogo de confirmação (PROVISÓRIO, onda 1).
     out property <length> dialog-icon: 48px;
+    // PROVISÓRIO (sessão C): lista de Hábitos (Habits.dc.html). Altura máxima das mini-barras
+    // de 14 dias; largura do card de template e do card "Novo template"; ícone do template.
+    out property <length> spark-height: 14px;
+    out property <length> template-card-width: 168px;
+    out property <length> template-new-width: 120px;
+    out property <length> template-icon: 26px;
+    // Quadrados de ícone do Sheet Novo hábito e do Formulário de hábito (onda 2, PROVISÓRIO:
+    // medidas do CreateSheet.dc.html e do HabitForm.dc.html fora da escala do DESIGN.md).
+    // 24: número da subtarefa. 32: ícone do cartão de mecanismo. 36: ícone do cartão de tipo e
+    // círculo de cor. 64: ícone grande da identidade.
+    out property <length> icon-box-xs: 24px;
+    out property <length> icon-box-s: 32px;
+    out property <length> icon-box-m: 36px;
+    out property <length> icon-box-xl: 64px;
 
     // Anéis de progresso (diâmetro e traço).
     out property <length> ring-large: 120px;
@@ -190,6 +220,11 @@ export global Theme {
     out property <length> bar-height: 6px;
     out property <length> bar-height-thick: 8px;
 
+    // Gráfico de barras da Taxa semanal (Dashboard): área de 120 px (percentual + barra) e
+    // barra máxima de 92 px; a mínima é `bar-height-thick`. PROVISÓRIO (onda 2).
+    out property <length> chart-height: 120px;
+    out property <length> chart-bar-max: 92px;
+
     // Heatmap: dashboard 15 px (gap 3, raio 4); anual 10 px (gap 2, raio 3).
     out property <length> heatmap-cell: 15px;
     out property <length> heatmap-gap: 3px;
@@ -197,6 +232,24 @@ export global Theme {
     out property <length> heatmap-cell-compact: 10px;
     out property <length> heatmap-gap-compact: 2px;
     out property <length> heatmap-radius-compact: 3px;
+
+    // Gráficos da tela Analytics (PROVISÓRIO: medidas do Analytics.dc.html, sem token no handoff).
+    out property <length> chart-line-height: 150px;
+    out property <length> chart-bars-height: 120px;
+    out property <length> chart-bars-height-compact: 110px;
+    out property <length> chart-bar-radius: 3px;
+    out property <length> chart-bar-gap: 3px;
+    out property <length> chart-spark-height: 28px;
+    out property <length> chart-spark-radius: 2px;
+    out property <length> chart-spark-gap: 2px;
+    out property <length> chart-swatch: 10px;
+    out property <length> chart-meter: 10px;
+    out property <length> chart-stroke: 2.5px;
+    out property <length> chart-stroke-thin: 2px;
+    out property <length> chart-point: 10px;
+    out property <length> chart-label-day: 30px;
+    out property <length> chart-label-value: 36px;
+    out property <length> chart-label-rate: 40px;
 
     // Ícones (SVG 24×24 desenhados em 16–22; o + do FAB usa 26).
     out property <length> icon-xs: 12px;
@@ -213,6 +266,93 @@ export global Theme {
     out property <float> opacity-outside-month: 0.55;
     // PROVISÓRIO (onda 1): feedback de toque em botões sem fundo próprio (+250 ml, blocos de água).
     out property <float> opacity-pressed: 0.7;
+    // PROVISÓRIO (Analytics): tom claro das barras (dias que não atingem a meta, dia em andamento).
+    out property <float> opacity-chart-muted: 0.4;
+    // PROVISÓRIO (sessão C): card de hábito arquivado a 80% e barra parcial em meio tom
+    // (Habits.dc.html).
+    out property <float> opacity-archived: 0.8;
+    out property <float> opacity-spark-partial: 0.5;
+
+    // ---------- Hidratação (PROVISÓRIO, onda 2: tela Hidratação) ----------
+    // Tons da hidratação derivados da cor da categoria, sem hex próprio (D12).
+    // Borda do copo e elipse do nível.
+    out property <color> water-light: category-color(Category.water).with-alpha(dark ? 0.75 : 0.6);
+    // Barras da evolução: abaixo da meta e a de hoje (tracejada).
+    out property <color> water-bar-below: category-color(Category.water).with-alpha(0.53);
+    out property <color> water-bar-today: category-color(Category.water).with-alpha(0.33);
+    // Marcas de 25/50/75% dentro do copo.
+    out property <color> water-mark: text.with-alpha(dark ? 0.18 : 0.14);
+    out property <float> water-fill-opacity: 0.9;
+    // Total do dia (Space Grotesk 32; a escala vai de 34 a 30).
+    out property <TextStyle> type-display-m: { family: font-display, size: 32px, weight: 600, tracking: -0.02 * 32px };
+    // Copo: 120×220, borda 3, raio 28 no topo e 36 na base.
+    out property <length> vessel-width: 120px;
+    out property <length> vessel-height: 220px;
+    out property <length> vessel-border: 3px;
+    out property <length> vessel-radius-top: 28px;
+    out property <length> vessel-radius-bottom: 36px;
+    out property <length> vessel-mark-inset: 10px;
+    out property <length> vessel-level-height: 10px;
+    // Gráfico de evolução: 120 de altura; barra da semana 8/4 de raio, do mês 3.
+    out property <length> water-chart-height: 120px;
+    out property <length> water-chart-gap-week: 10px;
+    out property <length> water-chart-gap-month: 3px;
+    out property <length> water-chart-radius-week: 8px;
+    out property <length> water-chart-radius-week-base: 4px;
+    out property <length> water-chart-radius-month: 3px;
+    out property <length> water-goal-line: 1.5px;
+
+    // Gota do bloco de adição rápida: cresce com o volume (16, 18, 21, 24).
+    public pure function water-drop-size(ml: int) -> length {
+        return ml >= 1000 ? 24px : ml >= 500 ? 21px : ml >= 250 ? 18px : 16px;
+    }
+
+    // ---------- Alimentação (PROVISÓRIO, onda 2: tela Alimentação) ----------
+    // Botão `+ Adicionar` da refeição salva (design: alimS e alimT): fundo e texto na cor da
+    // categoria alimentação, com o texto escurecido (Light) ou clareado (Dark) para o contraste.
+    out property <color> food-soft: dark ? #F2B84B24 : #F5A6232E;
+    out property <color> food-text: dark ? #F6CB78 : #7A5300;
+    // Valor em destaque do cartão de calorias (`Restam`, `Refeições`): Inter 20/700.
+    out property <TextStyle> type-figure: { family: font-body, size: 20px, weight: 700, tracking: 0px };
+    // Anel de calorias (128, traço `ring-stroke-large`) e donut de distribuição (104, traço 16,
+    // folga de 2 entre as fatias).
+    out property <length> kcal-ring: 128px;
+    out property <length> donut-size: 104px;
+    out property <length> donut-stroke: 16px;
+    out property <length> donut-gap: 2px;
+    // Margem entre o anel do donut e a borda da caixa de 104 (o `.dc.html` desenha o raio 40).
+    out property <length> donut-inset: 4px;
+    // Quadrado de cor: linha de nutriente e legenda (10, raio 3); chip de refeição (6, raio 2).
+    out property <length> swatch: 10px;
+    out property <length> swatch-radius: 3px;
+    out property <length> swatch-small: 6px;
+    out property <length> swatch-small-radius: 2px;
+    // Botão de data do cabeçalho (40; sem ação, então não é alvo de toque).
+    out property <length> date-button-height: 40px;
+    // Cartão de refeição: padding 14, coluna do horário 44 e chips de raio 8. `meal-chips-three-min`
+    // é a largura útil a partir da qual os chips cabem três por linha (senão, dois).
+    out property <length> meal-card-padding: 14px;
+    out property <length> meal-time-width: 44px;
+    out property <length> tag-radius: 8px;
+    out property <length> meal-chips-three-min: 262px;
+    // Linha tracejada `Adicionar refeição`.
+    out property <length> add-row-height: 54px;
+    // Cartão de refeição salva.
+    out property <length> saved-card-width: 150px;
+    // Últimos 7 dias: gráfico de 130, 10 entre as barras, linha de meta de 1,5.
+    out property <length> week-chart-height: 130px;
+    out property <length> week-chart-gap: 10px;
+    out property <length> week-goal-line: 1.5px;
+    // Barra do dia: raio 8 no topo e 4 na base. Linha de meta: `text` a 45%.
+    out property <length> week-bar-radius: 8px;
+    out property <length> week-bar-radius-base: 4px;
+    out property <color> goal-line: text.with-alpha(0.45);
+    // Linha do Histórico (mínimo).
+    out property <length> history-row-height: 52px;
+
+    // ---------- Sheet Nova refeição (PROVISÓRIO, onda 2: sheet Nova refeição) ----------
+    // Camada "com esta refeição" da barra de prévia (o total atual fica sólido).
+    out property <float> meal-preview-opacity: 0.45;
 
     // ---------- Movimento (zera com reduce-motion) ----------
     // Toque em botão: 120 ms ease-out.

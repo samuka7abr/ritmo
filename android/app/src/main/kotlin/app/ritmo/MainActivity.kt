@@ -1,44 +1,49 @@
 package app.ritmo
 
-import android.Manifest
 import android.app.NativeActivity
-import android.content.pm.PackageManager
-import android.os.Build
+import android.content.Intent
 import android.os.Bundle
+import java.lang.ref.WeakReference
 
 /**
- * Activity do app: subclasse de [NativeActivity] (PROVISÓRIO; a decisão D9 aceita a pura ou a
- * subclasse). A biblioteca `libritmo.so` é carregada pelo meta-data `android.app.lib_name` do
- * manifest e a UI é toda do Slint. O botão voltar chega ao Slint como `Key.Back`; quando a
- * pilha de navegação está na raiz o Rust devolve "não tratei" e a Activity encerra.
+ * A Activity do app: `NativeActivity` (carrega `libritmo.so` e chama `android_main`, do Rust) com o
+ * mínimo de Kotlin que o Rust precisa:
+ *
+ * - guarda a instância atual para a ponte (`RitmoBridge`) abrir o seletor de arquivos e pedir a
+ *   permissão de notificações;
+ * - recebe o resultado do seletor de arquivos (`onActivityResult`) e o entrega a `Picker`.
+ *
+ * Nenhuma regra mora aqui.
  */
 class MainActivity : NativeActivity() {
-
     override fun onCreate(savedInstanceState: Bundle?) {
+        // Antes do `super`: é ele que inicia a thread do Rust, que já pode chamar a ponte.
+        instance = WeakReference(this)
         super.onCreate(savedInstanceState)
-        Notifications.ensureChannel(this)
-        // PROVISÓRIO: pede ao abrir o app. A sugestão dos docs é pedir ao ligar o primeiro
-        // lembrete (docs/arquitetura/android.md). Quando isso for decidido, tirar esta chamada
-        // e deixar o Rust chamar requestNotificationPermission() por JNI.
-        requestNotificationPermission()
+        Notifications.ensureChannels(this)
+        // A permissão POST_NOTIFICATIONS não é pedida aqui: o Rust a pede pela ponte
+        // (`RitmoBridge.requestNotificationPermission`) quando o usuário liga um aviso.
     }
 
-    /**
-     * Pede POST_NOTIFICATIONS no Android 13+ (nas versões anteriores a permissão não existe).
-     * Se o usuário negar, o app continua funcionando e as notificações não aparecem;
-     * [Notifications.areEnabled] diz isso à tela de Configurações.
-     */
-    fun requestNotificationPermission() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
-        if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) ==
-            PackageManager.PERMISSION_GRANTED
-        ) {
-            return
-        }
-        requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQUEST_POST_NOTIFICATIONS)
+    override fun onDestroy() {
+        if (instance?.get() === this) instance = null
+        // Solta quem espera o seletor (o resultado nunca chegaria).
+        Picker.cancelPending()
+        super.onDestroy()
     }
 
-    private companion object {
-        const val REQUEST_POST_NOTIFICATIONS = 1001
+    @Deprecated("A API de resultado do framework; NativeActivity não oferece a moderna.")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        @Suppress("DEPRECATION")
+        super.onActivityResult(requestCode, resultCode, data)
+        Picker.onResult(requestCode, resultCode, data)
+    }
+
+    companion object {
+        @Volatile
+        private var instance: WeakReference<MainActivity>? = null
+
+        /** A Activity viva, ou `null` se o app não está aberto. */
+        fun current(): MainActivity? = instance?.get()
     }
 }

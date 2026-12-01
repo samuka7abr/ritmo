@@ -262,6 +262,17 @@ impl Navigator {
         self.dialog = None;
     }
 
+    /// Depois de excluir ou arquivar o hábito pelo diálogo (PROVISÓRIO sessão C, P20): fecha
+    /// sheet e diálogo e tira da pilha as telas desse hábito (Detalhe, Treino). Sobra a
+    /// aba ou a tela de onde o Detalhe foi aberto: Hábitos, se o fluxo começou lá.
+    pub fn leave_habit(&mut self, id: HabitId) {
+        self.sheet = None;
+        self.dialog = None;
+        self.stack.retain(|screen| {
+            !matches!(screen, StackScreen::HabitDetail(habit) | StackScreen::Workout(habit) if *habit == id)
+        });
+    }
+
     // ---------- Voltar ----------
 
     /// Voltar (seta, tecla ou gesto): fecha, nesta ordem, sheet, diálogo, tela empilhada.
@@ -702,6 +713,64 @@ mod tests {
         nav.close_dialog();
         assert_eq!(nav.dialog(), None);
         assert_eq!(nav.top(), Some(&StackScreen::Nutrition));
+    }
+
+    // P20 (sessão C): depois de excluir ou arquivar pelo diálogo.
+
+    #[test]
+    fn leaving_a_habit_from_the_habits_list_stays_in_habits() {
+        let mut nav = Navigator::new();
+        nav.select_tab(Tab::Habits);
+        nav.open_habit_menu(id(4));
+        nav.confirm_delete(id(4));
+        nav.leave_habit(id(4));
+        assert_eq!(nav.dialog(), None);
+        assert_eq!(nav.sheet(), None);
+        assert_eq!(nav.tab(), Tab::Habits);
+        assert!(nav.stack().is_empty());
+    }
+
+    #[test]
+    fn leaving_a_detail_opened_from_habits_returns_to_habits() {
+        let mut nav = Navigator::new();
+        nav.select_tab(Tab::Habits);
+        nav.open_habit(id(4));
+        nav.confirm_delete(id(4));
+        nav.leave_habit(id(4));
+        assert_eq!(nav.dialog(), None);
+        assert_eq!(nav.tab(), Tab::Habits);
+        assert_eq!(nav.top(), None);
+    }
+
+    #[test]
+    fn leaving_a_detail_opened_from_another_screen_returns_to_that_screen() {
+        // Dashboard › Treino › Detalhe (Ver histórico) › Excluir: volta ao Treino de outro hábito.
+        let mut nav = Navigator::new();
+        nav.open_workout(id(2));
+        nav.open_habit(id(5));
+        nav.confirm_delete(id(5));
+        nav.leave_habit(id(5));
+        assert_eq!(nav.top(), Some(&StackScreen::Workout(id(2))));
+        assert_eq!(nav.tab(), Tab::Dashboard);
+
+        // O Treino do próprio hábito também sai: Dashboard › Treino › ⋮ › Excluir.
+        let mut nav = Navigator::new();
+        nav.open_workout(id(2));
+        nav.open_habit_menu(id(2));
+        nav.confirm_delete(id(2));
+        nav.leave_habit(id(2));
+        assert_eq!(nav.top(), None);
+        assert_eq!(nav.tab(), Tab::Dashboard);
+    }
+
+    #[test]
+    fn leaving_a_habit_keeps_the_screens_of_other_habits() {
+        let mut nav = Navigator::new();
+        nav.open_habit(id(1));
+        nav.open_habit(id(2));
+        nav.confirm_delete(id(2));
+        nav.leave_habit(id(2));
+        assert_eq!(nav.stack(), &[StackScreen::HabitDetail(id(1))]);
     }
 
     #[test]

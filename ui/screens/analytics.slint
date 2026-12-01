@@ -1,23 +1,564 @@
 // Ritmo · Analytics. Aba. Spec: docs/telas/analytics.md.
-// PLACEHOLDER (onda 1.5): cabeçalho com ⚙ e "Taxa por hábito" (abre o Detalhe).
-// Conteúdo real da sessão S4.
+//
+// Só exibe: todo número, percentual, texto formatado, geometria de linha e altura de barra chega
+// calculado do Rust (crates/ritmo-ui/src/screens/analytics.rs). Unidades (ml/oz, kcal/kJ) e
+// pluralização já vêm resolvidas no texto. Medidas de gráfico: tokens `chart-*` do Theme.
 
 import { Theme } from "../theme.slint";
 import { Icons } from "../icons.slint";
-import { Category } from "../types.slint";
-import { Label, CategoryIcon, IconButton, ScreenHeader } from "../components.slint";
+import { Category, HeatCell } from "../types.slint";
+import { Label, Card, Icon, IconButton, ScreenHeader, Segmented, Heatmap, ProgressBar } from "../components.slint";
 import { Nav } from "../nav.slint";
 
-// Linha de "Taxa por hábito". `rate` já vem formatado ("86%" ou "—").
+// Cor e sinal da variação: o sinal (+, −) vem no texto, a cor só reforça.
+export enum AnalyticsTone { neutral, positive, negative }
+
+// Barra de um gráfico diário. `gap` = dia sem registro (lacuna, nunca barra zero); `base` e `alt`
+// escolhem a cor (alimentação: `alt` = acima da meta; água: `alt` = meta atingida); `live` é o
+// dia em andamento.
+export enum AnalyticsBarKind { gap, base, alt, live }
+
+export enum AnalyticsMacroKind { protein, carbs, fat, fiber }
+
+export struct AnalyticsKpi {
+    label: string,
+    value: string,
+    delta: string,
+    tone: AnalyticsTone,
+}
+
+export struct AnalyticsWeekday {
+    label: string,
+    // "93%" ou "—".
+    value: string,
+    fraction: float,
+    best: bool,
+}
+
+// Linha de "Taxa por hábito". `rate` e `frequency` já formatados ("87%", "26/30").
 export struct AnalyticsRate {
     id: int,
     name: string,
     rate: string,
+    frequency: string,
+    fraction: float,
     category: Category,
 }
 
+// `height` de 0 a 1 do alto do gráfico.
+export struct AnalyticsBar {
+    height: float,
+    kind: AnalyticsBarKind,
+}
+
+export struct AnalyticsQuant {
+    id: int,
+    name: string,
+    value: string,
+    goal: string,
+    category: Category,
+    bars: [AnalyticsBar],
+}
+
+export struct AnalyticsMacro {
+    name: string,
+    // "142 / 160 g · 89%".
+    detail: string,
+    fraction: float,
+    kind: AnalyticsMacroKind,
+}
+
 export global AnalyticsState {
+    // 0 Semana, 1 Mês (padrão), 2 Ano, 3 Período. O Rust lê e escreve.
+    in-out property <int> period: 1;
+    callback select-period(int);
+
+    in property <string> range-text;
+    in property <string> compare-text;
+    // Não vazio quando o cálculo falhou.
+    in property <string> error-text;
+    // Nenhum dia fechado com hábito no período: KPIs "—" e a mensagem de estado vazio.
+    in property <bool> empty;
+    in property <[AnalyticsKpi]> kpis;
+
+    // Heatmap do ano (fixo): dois blocos de 26 semanas.
+    in property <string> heat-title;
+    in property <string> heat-summary;
+    in property <[HeatCell]> heat-first;
+    in property <[HeatCell]> heat-second;
+    in property <[string]> heat-months-first;
+    in property <[string]> heat-months-second;
+    in property <string> heat-label-first;
+    in property <string> heat-label-second;
+
+    // Evolução da consistência. Geometria em px de um viewbox `evolution-view-*`.
+    in property <bool> evolution-has-data;
+    in property <string> evolution-delta;
+    in property <AnalyticsTone> evolution-tone;
+    in property <string> evolution-line-current;
+    in property <string> evolution-line-previous;
+    in property <string> evolution-area-current;
+    in property <float> evolution-view-width: 318;
+    in property <float> evolution-view-height: 150;
+    in property <[float]> evolution-grid;
+    in property <bool> evolution-has-last;
+    // Posição do último ponto, de 0 a 1 do gráfico.
+    in property <float> evolution-last-x;
+    in property <float> evolution-last-y;
+    in property <[string]> evolution-axis;
+    in property <string> evolution-summary;
+
+    in property <[AnalyticsWeekday]> weekdays;
     in property <[AnalyticsRate]> rates;
+    in property <[AnalyticsQuant]> quants;
+
+    // Alimentação.
+    in property <bool> has-nutrition;
+    in property <string> kcal-average;
+    in property <string> kcal-unit;
+    in property <string> kcal-goal;
+    in property <[AnalyticsBar]> kcal-bars;
+    in property <bool> has-kcal-goal;
+    // Da base do gráfico, de 0 a 1.
+    in property <float> kcal-goal-position;
+    in property <[string]> kcal-axis;
+    in property <string> kcal-summary;
+    in property <[AnalyticsMacro]> macros;
+    in property <string> nutrition-note;
+
+    // Hidratação.
+    in property <bool> has-hydration;
+    in property <string> water-average;
+    in property <string> water-delta;
+    in property <AnalyticsTone> water-delta-tone;
+    in property <string> water-met;
+    in property <string> water-met-detail;
+    in property <[AnalyticsBar]> water-bars;
+    in property <bool> has-water-goal;
+    in property <float> water-goal-position;
+    in property <[string]> water-axis;
+    in property <string> water-summary;
+}
+
+global AnalyticsTones {
+    public pure function color(tone: AnalyticsTone) -> color {
+        return tone == AnalyticsTone.positive ? Theme.accent
+             : tone == AnalyticsTone.negative ? Theme.missed
+             : Theme.text-muted;
+    }
+
+    public pure function macro-color(kind: AnalyticsMacroKind) -> color {
+        return kind == AnalyticsMacroKind.protein ? Theme.macro-protein
+             : kind == AnalyticsMacroKind.carbs ? Theme.macro-carbs
+             : kind == AnalyticsMacroKind.fat ? Theme.macro-fat
+             : Theme.macro-fiber;
+    }
+}
+
+// Linha horizontal tracejada (meta nos gráficos de barras, legenda "Período anterior"): traços
+// de `space-xs` com vão de `space-xs`. A espessura é a altura. (Um `Path` de altura zero não
+// desenha no Slint 1.19.1.)
+component DashedLine inherits Rectangle {
+    in property <color> tint: Theme.text-muted;
+    property <length> dash: Theme.space-xs;
+    property <length> gap: Theme.space-xs;
+
+    height: Theme.border-strong;
+
+    for i in ceil(root.width / (root.dash + root.gap)): Rectangle {
+        x: i * (root.dash + root.gap);
+        width: min(root.dash, root.width - self.x);
+        height: parent.height;
+        background: root.tint;
+    }
+}
+
+// Barras alinhadas à base. `bars` já traz a altura (0..1) e o tipo de cada uma.
+component BarChart inherits Rectangle {
+    in property <[AnalyticsBar]> bars;
+    in property <color> base-color;
+    in property <color> alt-color;
+    in property <color> live-color;
+    in property <length> bar-gap: Theme.chart-bar-gap;
+    in property <length> bar-radius: Theme.chart-bar-radius;
+
+    property <length> bar-width: root.bars.length > 0
+        ? max((root.width - (root.bars.length - 1) * root.bar-gap) / root.bars.length, 0px)
+        : 0px;
+
+    for bar[i] in root.bars: Rectangle {
+        visible: bar.kind != AnalyticsBarKind.gap;
+        x: i * (root.bar-width + root.bar-gap);
+        width: root.bar-width;
+        height: bar.height * root.height;
+        y: root.height - self.height;
+        border-radius: root.bar-radius;
+        background: bar.kind == AnalyticsBarKind.alt ? root.alt-color
+            : bar.kind == AnalyticsBarKind.live ? root.live-color
+            : root.base-color;
+    }
+}
+
+// Eixo do gráfico: rótulos distribuídos de ponta a ponta.
+component AxisLabels inherits HorizontalLayout {
+    in property <[string]> labels;
+
+    alignment: space-between;
+    for entry in root.labels: Label {
+        text: entry;
+        text-style: Theme.type-micro;
+        font-weight: Theme.weight-regular;
+        color: Theme.text-muted;
+    }
+}
+
+// Cabeçalho de seção ("CONSISTÊNCIA"): 28 acima, como no design.
+component SectionTitle inherits VerticalLayout {
+    in property <string> text;
+
+    padding-top: Theme.space-l;
+    Label {
+        text: root.text;
+        text-style: Theme.type-label-caps;
+        color: Theme.text-muted;
+    }
+}
+
+component KpiCard inherits Rectangle {
+    in property <AnalyticsKpi> kpi;
+
+    // Larguras iguais nas duas colunas: parte de 0 e divide o espaço por igual.
+    preferred-width: 0px;
+    min-width: 0px;
+    horizontal-stretch: 1;
+    background: Theme.surface;
+    border-radius: Theme.radius-row;
+    border-width: Theme.border-thin;
+    border-color: Theme.line;
+    accessible-role: AccessibleRole.text;
+    accessible-label: root.kpi.label + ": " + root.kpi.value
+        + (root.kpi.delta != "" ? ", " + root.kpi.delta : "");
+
+    VerticalLayout {
+        padding: Theme.space-m;
+        spacing: Theme.space-xs;
+        Label {
+            text: root.kpi.label;
+            text-style: Theme.type-caption;
+            color: Theme.text-muted;
+            overflow: elide;
+        }
+        Label {
+            text: root.kpi.value;
+            text-style: Theme.type-stat;
+            overflow: elide;
+        }
+        Label {
+            text: root.kpi.delta;
+            text-style: Theme.type-caption;
+            font-weight: Theme.weight-semibold;
+            color: AnalyticsTones.color(root.kpi.tone);
+            overflow: elide;
+        }
+    }
+}
+
+// Intervalo do período: informativo (o seletor de intervalo não está desenhado), sem toque.
+component RangeChip inherits Rectangle {
+    in property <string> text;
+
+    height: Theme.touch-min;
+    background: Theme.surface;
+    border-radius: Theme.radius-item;
+    border-width: Theme.border-thin;
+    border-color: Theme.line;
+    accessible-role: AccessibleRole.text;
+    accessible-label: root.text;
+
+    HorizontalLayout {
+        padding-left: Theme.space-m;
+        padding-right: Theme.space-m;
+        spacing: Theme.space-s;
+        VerticalLayout {
+            alignment: center;
+            Icon {
+                source: Icons.calendar;
+                size: Theme.icon-s;
+            }
+        }
+        Label {
+            text: root.text;
+            text-style: Theme.type-control;
+            vertical-alignment: center;
+        }
+    }
+}
+
+// Dois blocos de 26 semanas com rótulos de mês, como o design.
+component HeatBlock inherits VerticalLayout {
+    in property <[HeatCell]> cells;
+    in property <[string]> months;
+    in property <string> description;
+
+    spacing: Theme.space-xs;
+    HorizontalLayout {
+        alignment: space-between;
+        padding-right: Theme.space-m;
+        for entry in root.months: Label {
+            text: entry;
+            text-style: Theme.type-micro;
+            font-weight: Theme.weight-regular;
+            color: Theme.text-muted;
+        }
+    }
+    Heatmap {
+        cells: root.cells;
+        compact: true;
+        accessible-label: root.description;
+    }
+}
+
+component LineChart inherits Rectangle {
+    in property <string> previous-commands;
+    in property <string> area-commands;
+    in property <string> current-commands;
+    in property <float> view-width;
+    in property <float> view-height;
+    in property <[float]> grid;
+    in property <bool> has-last;
+    in property <float> last-x;
+    in property <float> last-y;
+    in property <string> description;
+
+    height: Theme.chart-line-height;
+    accessible-role: image;
+    accessible-label: root.description;
+
+    for line in root.grid: Rectangle {
+        y: line * root.height;
+        height: Theme.border-thin;
+        background: Theme.line;
+    }
+    Path {
+        width: parent.width;
+        height: parent.height;
+        viewbox-width: root.view-width;
+        viewbox-height: root.view-height;
+        commands: root.previous-commands;
+        stroke: Theme.text-muted;
+        stroke-width: Theme.chart-stroke-thin;
+        stroke-line-cap: round;
+        stroke-line-join: round;
+        stroke-dash-array: [5px, 5px];
+    }
+    Path {
+        width: parent.width;
+        height: parent.height;
+        viewbox-width: root.view-width;
+        viewbox-height: root.view-height;
+        commands: root.area-commands;
+        fill: Theme.accent-soft;
+    }
+    Path {
+        width: parent.width;
+        height: parent.height;
+        viewbox-width: root.view-width;
+        viewbox-height: root.view-height;
+        commands: root.current-commands;
+        stroke: Theme.accent;
+        stroke-width: Theme.chart-stroke;
+        stroke-line-cap: round;
+        stroke-line-join: round;
+    }
+    if root.has-last: Rectangle {
+        width: Theme.chart-point;
+        height: Theme.chart-point;
+        x: root.width * root.last-x - self.width / 2;
+        y: root.height * root.last-y - self.height / 2;
+        border-radius: self.width / 2;
+        background: Theme.surface;
+        border-width: Theme.chart-stroke;
+        border-color: Theme.accent;
+    }
+}
+
+component WeekdayRow inherits HorizontalLayout {
+    in property <AnalyticsWeekday> item;
+
+    spacing: Theme.space-s;
+    Label {
+        width: Theme.chart-label-day;
+        text: root.item.label;
+        text-style: Theme.type-caption;
+        font-weight: Theme.weight-semibold;
+        color: root.item.best ? Theme.accent : Theme.text-muted;
+        vertical-alignment: center;
+    }
+    VerticalLayout {
+        horizontal-stretch: 1;
+        alignment: center;
+        Rectangle {
+            height: Theme.chart-meter;
+            border-radius: self.height / 2;
+            background: Theme.surface-2;
+            clip: true;
+            Rectangle {
+                x: 0px;
+                width: parent.width * root.item.fraction;
+                height: parent.height;
+                border-radius: parent.border-radius;
+                background: root.item.best ? Theme.accent : Theme.heat-color(3);
+            }
+        }
+    }
+    Label {
+        width: Theme.chart-label-value;
+        text: root.item.value;
+        text-style: Theme.type-caption;
+        font-weight: Theme.weight-semibold;
+        horizontal-alignment: right;
+        vertical-alignment: center;
+    }
+}
+
+// Linha de "Taxa por hábito": toque abre o Detalhe.
+component RateRow inherits Rectangle {
+    in property <AnalyticsRate> item;
+    in property <bool> last;
+    callback opened();
+
+    accessible-role: button;
+    accessible-label: root.item.name + ", " + root.item.rate + ", " + root.item.frequency;
+    accessible-action-default => {
+        root.opened();
+    }
+
+    TouchArea {
+        clicked => {
+            root.opened();
+        }
+    }
+    VerticalLayout {
+        padding-top: Theme.space-m;
+        padding-bottom: Theme.space-m;
+        spacing: Theme.space-s;
+        HorizontalLayout {
+            spacing: Theme.space-s;
+            VerticalLayout {
+                alignment: center;
+                Rectangle {
+                    width: Theme.chart-swatch;
+                    height: Theme.chart-swatch;
+                    border-radius: Theme.chart-bar-radius;
+                    background: Theme.category-color(root.item.category);
+                }
+            }
+            Label {
+                horizontal-stretch: 1;
+                text: root.item.name;
+                text-style: Theme.type-card-title;
+                overflow: elide;
+                vertical-alignment: center;
+            }
+            Label {
+                text: root.item.frequency;
+                text-style: Theme.type-caption;
+                color: Theme.text-muted;
+                vertical-alignment: center;
+            }
+            Label {
+                width: Theme.chart-label-rate;
+                text: root.item.rate;
+                text-style: Theme.type-card-title;
+                font-weight: Theme.weight-bold;
+                horizontal-alignment: right;
+                vertical-alignment: center;
+            }
+        }
+        ProgressBar {
+            value: root.item.fraction;
+            tint: Theme.category-color(root.item.category);
+        }
+    }
+    if !root.last: Rectangle {
+        y: parent.height - self.height;
+        height: Theme.border-thin;
+        background: Theme.line;
+    }
+}
+
+component QuantCard inherits Rectangle {
+    in property <AnalyticsQuant> item;
+
+    preferred-width: 0px;
+    min-width: 0px;
+    horizontal-stretch: 1;
+    background: Theme.surface;
+    border-radius: Theme.radius-row;
+    border-width: Theme.border-thin;
+    border-color: Theme.line;
+    accessible-role: AccessibleRole.text;
+    accessible-label: root.item.name + ": " + root.item.value + ", " + root.item.goal;
+
+    VerticalLayout {
+        padding: Theme.space-m;
+        spacing: Theme.space-s;
+        alignment: start;
+        Label {
+            text: root.item.name;
+            text-style: Theme.type-micro;
+            color: Theme.text-muted;
+            overflow: elide;
+        }
+        Label {
+            text: root.item.value;
+            text-style: Theme.type-stat-compact;
+            overflow: elide;
+        }
+        BarChart {
+            height: Theme.chart-spark-height;
+            bars: root.item.bars;
+            base-color: Theme.category-color(root.item.category);
+            alt-color: Theme.category-color(root.item.category);
+            live-color: Theme.category-color(root.item.category);
+            bar-gap: Theme.chart-spark-gap;
+            bar-radius: Theme.chart-spark-radius;
+        }
+        Label {
+            text: root.item.goal;
+            text-style: Theme.type-micro;
+            font-weight: Theme.weight-regular;
+            color: Theme.text-muted;
+            wrap: word-wrap;
+        }
+    }
+}
+
+component MacroRow inherits VerticalLayout {
+    in property <AnalyticsMacro> item;
+
+    spacing: Theme.space-xs;
+    HorizontalLayout {
+        spacing: Theme.space-s;
+        Label {
+            text: root.item.name;
+            text-style: Theme.type-caption;
+            font-weight: Theme.weight-semibold;
+        }
+        Label {
+            horizontal-stretch: 1;
+            text: root.item.detail;
+            text-style: Theme.type-caption;
+            color: Theme.text-muted;
+            horizontal-alignment: right;
+            overflow: elide;
+        }
+    }
+    ProgressBar {
+        value: root.item.fraction;
+        tint: AnalyticsTones.macro-color(root.item.kind);
+        thickness: Theme.bar-height-thick;
+    }
 }
 
 export component AnalyticsScreen inherits Rectangle {
@@ -46,46 +587,402 @@ export component AnalyticsScreen inherits Rectangle {
                 alignment: start;
                 spacing: Theme.space-m;
 
-                Label {
-                    text: "Taxa por hábito";
-                    text-style: Theme.type-section;
-                }
-                for rate in AnalyticsState.rates: Rectangle {
-                    background: Theme.surface;
-                    border-radius: Theme.radius-row;
-                    border-width: Theme.border-thin;
-                    border-color: Theme.line;
-                    accessible-role: button;
-                    accessible-label: rate.name + ", " + rate.rate;
-                    accessible-action-default => {
-                        Nav.open-habit(rate.id);
+                Segmented {
+                    options: ["Semana", "Mês", "Ano", "Período"];
+                    current: AnalyticsState.period;
+                    selected(index) => {
+                        AnalyticsState.select-period(index);
                     }
+                }
+                HorizontalLayout {
+                    spacing: Theme.space-s;
+                    RangeChip {
+                        text: AnalyticsState.range-text;
+                    }
+                    Rectangle {
+                        horizontal-stretch: 1;
+                    }
+                    Label {
+                        text: AnalyticsState.compare-text;
+                        text-style: Theme.type-caption;
+                        color: Theme.text-muted;
+                        overflow: elide;
+                        vertical-alignment: center;
+                    }
+                }
+                HorizontalLayout {
+                    spacing: Theme.space-s;
+                    KpiCard {
+                        kpi: AnalyticsState.kpis[0];
+                    }
+                    KpiCard {
+                        kpi: AnalyticsState.kpis[1];
+                    }
+                }
+                HorizontalLayout {
+                    spacing: Theme.space-s;
+                    KpiCard {
+                        kpi: AnalyticsState.kpis[2];
+                    }
+                    KpiCard {
+                        kpi: AnalyticsState.kpis[3];
+                    }
+                }
 
-                    TouchArea {
-                        clicked => {
-                            Nav.open-habit(rate.id);
+                if AnalyticsState.error-text != "": Card {
+                    Label {
+                        text: AnalyticsState.error-text;
+                        text-style: Theme.type-body;
+                        color: Theme.missed;
+                        wrap: word-wrap;
+                    }
+                }
+
+                // ------------------------------------------------ CONSISTÊNCIA
+                SectionTitle {
+                    text: "CONSISTÊNCIA";
+                }
+                Card {
+                    HorizontalLayout {
+                        spacing: Theme.space-s;
+                        Label {
+                            text: AnalyticsState.heat-title;
+                            text-style: Theme.type-card-title;
+                            vertical-alignment: bottom;
+                        }
+                        Rectangle {
+                            horizontal-stretch: 1;
+                        }
+                        Label {
+                            text: AnalyticsState.heat-summary;
+                            text-style: Theme.type-caption;
+                            color: Theme.text-muted;
+                            overflow: elide;
+                            vertical-alignment: bottom;
                         }
                     }
+                    HeatBlock {
+                        cells: AnalyticsState.heat-first;
+                        months: AnalyticsState.heat-months-first;
+                        description: AnalyticsState.heat-label-first;
+                    }
+                    HeatBlock {
+                        cells: AnalyticsState.heat-second;
+                        months: AnalyticsState.heat-months-second;
+                        description: AnalyticsState.heat-label-second;
+                    }
                     HorizontalLayout {
-                        padding: Theme.space-m;
-                        spacing: Theme.space-m;
-                        VerticalLayout {
+                        alignment: end;
+                        spacing: Theme.space-xs;
+                        Label {
+                            text: "Menos";
+                            text-style: Theme.type-micro;
+                            font-weight: Theme.weight-regular;
+                            color: Theme.text-muted;
+                            vertical-alignment: center;
+                        }
+                        for level in 5: VerticalLayout {
                             alignment: center;
-                            CategoryIcon {
-                                category: rate.category;
+                            Rectangle {
+                                width: Theme.heatmap-cell-compact;
+                                height: Theme.heatmap-cell-compact;
+                                border-radius: Theme.heatmap-radius-compact;
+                                background: Theme.heat-color(level);
                             }
                         }
                         Label {
-                            horizontal-stretch: 1;
-                            text: rate.name;
-                            text-style: Theme.type-card-title;
+                            text: "Mais";
+                            text-style: Theme.type-micro;
+                            font-weight: Theme.weight-regular;
+                            color: Theme.text-muted;
                             vertical-alignment: center;
+                        }
+                    }
+                }
+
+                if AnalyticsState.empty: Card {
+                    Label {
+                        text: "Registre alguns dias para ver tendências";
+                        text-style: Theme.type-body;
+                        color: Theme.text-muted;
+                        horizontal-alignment: center;
+                        wrap: word-wrap;
+                    }
+                }
+
+                if !AnalyticsState.empty: Card {
+                    HorizontalLayout {
+                        spacing: Theme.space-s;
+                        Label {
+                            text: "Evolução da consistência";
+                            text-style: Theme.type-card-title;
+                            overflow: elide;
+                            vertical-alignment: bottom;
+                        }
+                        Rectangle {
+                            horizontal-stretch: 1;
                         }
                         Label {
-                            text: rate.rate;
-                            text-style: Theme.type-card-title;
-                            vertical-alignment: center;
+                            text: AnalyticsState.evolution-delta;
+                            text-style: Theme.type-caption;
+                            font-weight: Theme.weight-semibold;
+                            color: AnalyticsTones.color(AnalyticsState.evolution-tone);
+                            vertical-alignment: bottom;
                         }
+                    }
+                    HorizontalLayout {
+                        spacing: Theme.space-l;
+                        HorizontalLayout {
+                            spacing: Theme.space-s;
+                            VerticalLayout {
+                                alignment: center;
+                                Rectangle {
+                                    width: Theme.space-l;
+                                    height: Theme.chart-stroke;
+                                    border-radius: self.height / 2;
+                                    background: Theme.accent;
+                                }
+                            }
+                            Label {
+                                text: "Período atual";
+                                text-style: Theme.type-caption;
+                                color: Theme.text-muted;
+                                vertical-alignment: center;
+                            }
+                        }
+                        HorizontalLayout {
+                            spacing: Theme.space-s;
+                            VerticalLayout {
+                                alignment: center;
+                                DashedLine {
+                                    width: Theme.space-l;
+                                }
+                            }
+                            Label {
+                                text: "Período anterior";
+                                text-style: Theme.type-caption;
+                                color: Theme.text-muted;
+                                vertical-alignment: center;
+                            }
+                        }
+                        Rectangle {
+                            horizontal-stretch: 1;
+                        }
+                    }
+                    LineChart {
+                        previous-commands: AnalyticsState.evolution-line-previous;
+                        area-commands: AnalyticsState.evolution-area-current;
+                        current-commands: AnalyticsState.evolution-line-current;
+                        view-width: AnalyticsState.evolution-view-width;
+                        view-height: AnalyticsState.evolution-view-height;
+                        grid: AnalyticsState.evolution-grid;
+                        has-last: AnalyticsState.evolution-has-last;
+                        last-x: AnalyticsState.evolution-last-x;
+                        last-y: AnalyticsState.evolution-last-y;
+                        description: AnalyticsState.evolution-summary;
+                    }
+                    AxisLabels {
+                        labels: AnalyticsState.evolution-axis;
+                    }
+                }
+
+                if !AnalyticsState.empty: Card {
+                    Label {
+                        text: "Melhores dias da semana";
+                        text-style: Theme.type-card-title;
+                    }
+                    for entry in AnalyticsState.weekdays: WeekdayRow {
+                        item: entry;
+                    }
+                }
+
+                // ------------------------------------------------ DESEMPENHO INDIVIDUAL
+                if !AnalyticsState.empty: SectionTitle {
+                    text: "DESEMPENHO INDIVIDUAL";
+                }
+                if !AnalyticsState.empty && AnalyticsState.rates.length > 0: Rectangle {
+                    background: Theme.surface;
+                    border-radius: Theme.radius-card;
+                    border-width: Theme.border-thin;
+                    border-color: Theme.line;
+                    accessible-role: AccessibleRole.list;
+                    accessible-label: "Taxa por hábito";
+
+                    VerticalLayout {
+                        padding-left: Theme.space-l;
+                        padding-right: Theme.space-l;
+                        padding-top: Theme.space-xs;
+                        padding-bottom: Theme.space-xs;
+                        for entry[i] in AnalyticsState.rates: RateRow {
+                            item: entry;
+                            last: i == AnalyticsState.rates.length - 1;
+                            opened => {
+                                Nav.open-habit(entry.id);
+                            }
+                        }
+                    }
+                }
+                if !AnalyticsState.empty && AnalyticsState.quants.length > 0: HorizontalLayout {
+                    spacing: Theme.space-s;
+                    for entry in AnalyticsState.quants: QuantCard {
+                        item: entry;
+                    }
+                }
+
+                // ------------------------------------------------ ALIMENTAÇÃO
+                if !AnalyticsState.empty && AnalyticsState.has-nutrition: SectionTitle {
+                    text: "ALIMENTAÇÃO";
+                }
+                if !AnalyticsState.empty && AnalyticsState.has-nutrition: Card {
+                    HorizontalLayout {
+                        spacing: Theme.space-s;
+                        VerticalLayout {
+                            spacing: Theme.space-xxs;
+                            Label {
+                                text: "Média diária";
+                                text-style: Theme.type-caption;
+                                color: Theme.text-muted;
+                            }
+                            HorizontalLayout {
+                                spacing: Theme.space-xs;
+                                alignment: start;
+                                Label {
+                                    text: AnalyticsState.kcal-average;
+                                    text-style: Theme.type-stat;
+                                    vertical-alignment: bottom;
+                                }
+                                Label {
+                                    text: AnalyticsState.kcal-unit;
+                                    text-style: Theme.type-control;
+                                    font-weight: Theme.weight-regular;
+                                    color: Theme.text-muted;
+                                    vertical-alignment: bottom;
+                                }
+                            }
+                        }
+                        Rectangle {
+                            horizontal-stretch: 1;
+                        }
+                        Label {
+                            text: AnalyticsState.kcal-goal;
+                            text-style: Theme.type-caption;
+                            color: Theme.text-muted;
+                            vertical-alignment: bottom;
+                        }
+                    }
+                    Rectangle {
+                        height: Theme.chart-bars-height;
+                        accessible-role: image;
+                        accessible-label: AnalyticsState.kcal-summary;
+                        BarChart {
+                            width: parent.width;
+                            height: parent.height;
+                            bars: AnalyticsState.kcal-bars;
+                            base-color: Theme.category-color(Category.food);
+                            alt-color: Theme.macro-fat;
+                            live-color: Theme.category-color(Category.food).with-alpha(Theme.opacity-chart-muted);
+                        }
+                        if AnalyticsState.has-kcal-goal: DashedLine {
+                            y: parent.height * (1 - AnalyticsState.kcal-goal-position) - self.height / 2;
+                            width: parent.width;
+                            tint: Theme.text-muted;
+                        }
+                    }
+                    AxisLabels {
+                        labels: AnalyticsState.kcal-axis;
+                    }
+                    Rectangle {
+                        height: Theme.border-thin;
+                        background: Theme.line;
+                    }
+                    Label {
+                        text: "Macronutrientes · média vs meta";
+                        text-style: Theme.type-control;
+                    }
+                    for entry in AnalyticsState.macros: MacroRow {
+                        item: entry;
+                    }
+                    if AnalyticsState.nutrition-note != "": Label {
+                        text: AnalyticsState.nutrition-note;
+                        text-style: Theme.type-caption;
+                        color: Theme.text-muted;
+                        wrap: word-wrap;
+                    }
+                }
+
+                // ------------------------------------------------ HIDRATAÇÃO
+                if !AnalyticsState.empty && AnalyticsState.has-hydration: SectionTitle {
+                    text: "HIDRATAÇÃO";
+                }
+                if !AnalyticsState.empty && AnalyticsState.has-hydration: Card {
+                    HorizontalLayout {
+                        spacing: Theme.space-m;
+                        VerticalLayout {
+                            preferred-width: 0px;
+                            min-width: 0px;
+                            horizontal-stretch: 1;
+                            spacing: Theme.space-xxs;
+                            Label {
+                                text: "Média diária";
+                                text-style: Theme.type-caption;
+                                color: Theme.text-muted;
+                            }
+                            Label {
+                                text: AnalyticsState.water-average;
+                                text-style: Theme.type-stat;
+                                overflow: elide;
+                            }
+                            Label {
+                                text: AnalyticsState.water-delta;
+                                text-style: Theme.type-caption;
+                                font-weight: Theme.weight-semibold;
+                                color: AnalyticsTones.color(AnalyticsState.water-delta-tone);
+                                overflow: elide;
+                            }
+                        }
+                        VerticalLayout {
+                            preferred-width: 0px;
+                            min-width: 0px;
+                            horizontal-stretch: 1;
+                            spacing: Theme.space-xxs;
+                            Label {
+                                text: "Meta cumprida";
+                                text-style: Theme.type-caption;
+                                color: Theme.text-muted;
+                            }
+                            Label {
+                                text: AnalyticsState.water-met;
+                                text-style: Theme.type-stat;
+                                overflow: elide;
+                            }
+                            Label {
+                                text: AnalyticsState.water-met-detail;
+                                text-style: Theme.type-caption;
+                                color: Theme.text-muted;
+                                overflow: elide;
+                            }
+                        }
+                    }
+                    Rectangle {
+                        height: Theme.chart-bars-height-compact;
+                        accessible-role: image;
+                        accessible-label: AnalyticsState.water-summary;
+                        BarChart {
+                            width: parent.width;
+                            height: parent.height;
+                            bars: AnalyticsState.water-bars;
+                            base-color: Theme.category-color(Category.water).with-alpha(Theme.opacity-chart-muted);
+                            alt-color: Theme.category-color(Category.water);
+                            live-color: Theme.category-color(Category.water).with-alpha(Theme.opacity-chart-muted);
+                        }
+                        if AnalyticsState.has-water-goal: DashedLine {
+                            y: parent.height * (1 - AnalyticsState.water-goal-position) - self.height / 2;
+                            width: parent.width;
+                            tint: Theme.category-color(Category.water);
+                        }
+                    }
+                    AxisLabels {
+                        labels: AnalyticsState.water-axis;
                     }
                 }
             }

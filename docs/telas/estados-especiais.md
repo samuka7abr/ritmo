@@ -29,16 +29,16 @@ Boas-vindas no lugar do conteúdo do Dashboard enquanto não há hábitos. Refer
 
 | Toque | Resultado |
 |---|---|
-| `Criar primeiro hábito` | [Sheet Novo hábito](sheet-novo-habito.md) |
-| `Usar` em um template | Formulário de hábito no `.dc.html` (ver Em aberto) |
+| `Criar primeiro hábito` | [Sheet Novo hábito](sheet-novo-habito.md) (`Nav.open-create-sheet`) |
+| `Usar` em um template | **PROVISÓRIO:** [Formulário de hábito](formulario-de-habito.md) em modo template (`Nav.open-form-template(id)`), como no `.dc.html` (ver Em aberto). A linha inteira é tocável |
 | ⚙ | [Configurações](configuracoes.md) |
 | (+) da barra | Sheet Novo hábito |
 
 ### Dados e estados
 
-- Os templates sugeridos são templates embutidos (`template.builtin = 1`, [../dados/banco.md](../dados/banco.md)).
-- A tela deixa de aparecer assim que existe um hábito (critério exato em Em aberto).
-- Sem carregando e sem erro.
+- Os templates sugeridos são templates embutidos (`template.builtin = 1`, [../dados/banco.md](../dados/banco.md)), lidos do banco por `usecases::day_complete::empty_state_templates`. Ícone e cor da linha são do primeiro hábito do template. **PROVISÓRIO:** os três do design (`Rotina matinal`, `Treino ABC`, `Beber 3 L de água`) entram se existirem por nome, nessa ordem; se faltar algum, completa com os primeiros templates embutidos por `id`. Templates do usuário nunca entram. **Hoje o banco não traz templates embutidos** (banco.md, pendência 8): sem eles, a seção `OU COMECE COM UM TEMPLATE` inteira some.
+- **PROVISÓRIO — critério:** é "primeiro uso" quando não existe nenhum hábito não excluído (`usecases::day_complete::is_first_use`). Hábitos pausados e arquivados contam como existentes. Excluir o último hábito volta a mostrar o estado vazio. Quem liga a tela é o `DashboardState.empty`, do Dashboard.
+- Sem carregando e sem erro. Se o banco não responder, a lista de templates fica vazia.
 
 ## Tela "Dia completo"
 
@@ -46,13 +46,13 @@ Celebra o dia fechado. Referência: [DayComplete.dc.html](../ritmo-design-handof
 
 ### Estrutura (de cima para baixo)
 
-Tela cheia, sem barra inferior. O fundo usa o token `accent-soft` (decisão D12, ver [../decisoes.md](../decisoes.md)). Os cartões usam um tom esverdeado próprio no `.dc.html` (ver Em aberto).
+Tela cheia, sem barra inferior. O fundo usa o token `accent-soft` (decisão D12, ver [../decisoes.md](../decisoes.md)). **PROVISÓRIO:** os cartões usam o token `surface` (o `.dc.html` usa um tom esverdeado próprio, ver Em aberto). A data usa `accent` (o `accent-text` não tem uso definido). Os círculos dos dias usam o token `day-circle` (38) em vez dos 34 do `.dc.html`.
 
 1. **✕** no canto superior direito (44, `Fechar`).
 2. **Ilustração** de 200 px: três anéis completos (treino, hidratação, accent cheio com check) e um anel pontilhado externo. Rótulo `Todos os anéis completos`.
 3. **Data** em caixa alta (`SEGUNDA, 30 DE NOVEMBRO`, accent), título `Dia completo` (Space Grotesk 34) e `Você concluiu os 8 hábitos de hoje.`
-4. **Card de sequência.** Chama e `13 dias seguidos` à esquerda, `Recorde: 34` à direita. Embaixo, sete círculos de 34 com check, um por dia, com a letra do dia. O de hoje é accent cheio com contorno.
-5. **Três tiles:** `Treino` (`5/5`), `Água` (`3,0 L`) e `Calorias` (`2.380`).
+4. **Card de sequência.** Chama e `13 dias seguidos` à esquerda (`1 dia seguido` no singular), `Recorde: 34` à direita. Embaixo, sete círculos, um por dia, com a letra do dia. O de hoje é accent cheio com contorno. Cada círculo mostra o **estado real** do dia (forma + cor): check quando o dia cumpriu as metas, × em missed quando não cumpriu, tracejado quando nenhum hábito estava programado.
+5. **Três tiles:** `Treino` (`5/5`), `Água` (`3,0 L`) e `Calorias` (`2.380`). Água na unidade escolhida em Configurações (`101,4 oz`); calorias em kJ levam a unidade (`9.958 kJ`). **PROVISÓRIO:** tile sem hábito programado hoje mostra `—`.
 6. **Botões** no rodapé: `Ver resumo do dia` (primário, 52) e `Voltar ao início` (texto, 48).
 
 ### Interações
@@ -64,12 +64,16 @@ Tela cheia, sem barra inferior. O fundo usa o token `accent-soft` (decisão D12,
 
 ### Dados
 
+Caso de uso: `usecases::day_complete::day_complete_view`. A UI formata.
+
 | Item | Origem |
 |---|---|
-| `os N hábitos de hoje` | hábitos programados hoje, sem os pulados ([dia-e-sequencia.md](../dominio/dia-e-sequencia.md)) |
-| `N dias seguidos`, `Recorde` | sequência atual e recorde ([dia-e-sequencia.md](../dominio/dia-e-sequencia.md)) |
-| Sete círculos | últimos 7 dias, até hoje |
-| Treino, Água, Calorias | resumo do dia: subtarefas feitas, soma de `water_entry`, soma de kcal ([hidratacao.md](../dominio/hidratacao.md), [alimentacao.md](../dominio/alimentacao.md)) |
+| `os N hábitos de hoje` (`o 1 hábito` no singular) | hábitos programados hoje, sem os pulados ([dia-e-sequencia.md](../dominio/dia-e-sequencia.md)) |
+| `N dias seguidos`, `Recorde` | sequência atual e recorde ([dia-e-sequencia.md](../dominio/dia-e-sequencia.md), `today::streaks`) |
+| Sete círculos | últimos 7 dias, até hoje, do mais antigo ao de hoje. Estado de cada um: resultado do dia para a sequência (metas cumpridas, não cumpridas ou neutro) |
+| Treino | subtarefas feitas / total de hoje, somando os treinos programados e não pulados |
+| Água | soma de `water_entry` do dia ([hidratacao.md](../dominio/hidratacao.md)), só com hábito de hidratação programado hoje |
+| Calorias | soma de kcal do dia ([alimentacao.md](../dominio/alimentacao.md)), só com hábito de alimentação programado hoje |
 | Já exibida hoje | chave `ui.day_complete_shown_on` em `setting` (decisão D7). Regra em [navegacao.md](navegacao.md) |
 
 ## Sheet "Ações do hábito"
@@ -99,7 +103,10 @@ Sheet colado embaixo, sobre scrim, com alça e **sem** botão ✕.
 - Abre pelo ⋮ de [Hábitos](habitos.md), do [Detalhe](detalhe-do-habito.md) e do [Treino](treino.md).
 - `Concluir hoje` marca conclusão manual do dia (`habit_log.manual_done = 1`). `Pular hoje` grava `habit_log.skipped = 1`: o dia sai do cálculo e não quebra a sequência ([estado-do-habito.md](../dominio/estado-do-habito.md)).
 - `Pausar`, `Arquivar` e `Excluir`: [ciclo-de-vida.md](../dominio/ciclo-de-vida.md). Pausado some do Dashboard e do calendário a partir de hoje. Arquivado sai das listas e do cálculo dali em diante.
-- Toda ação fecha o sheet.
+- Toda ação fecha o sheet, e a tela de baixo (Hábitos, Detalhe ou Treino) recarrega.
+- Conforme o status do hábito, `Pausar` vira `Retomar` (pausado) e `Arquivar` vira `Restaurar` (arquivado). Um pausado também pode ser arquivado direto. Ver "Em aberto" (P2, P17).
+- `Concluir hoje` e `Pular hoje` ficam desligados (texto em text-muted, sem toque) se o hábito não é programado hoje, com a linha `Hoje este hábito não está programado.` sob os botões.
+- `Duplicar` não está disponível para hidratação e alimentação (um hábito de cada, D4): a linha fica desligada e o subtítulo diz `Só pode existir um hábito deste tipo`.
 
 ## Diálogo de exclusão
 
@@ -119,12 +126,14 @@ Diálogo central (`alertdialog`) sobre scrim, raio 28, com margem de 24 dos lado
 
 | Toque | Resultado |
 |---|---|
-| `Excluir definitivamente` | apaga o hábito e seus registros (cascade) e volta a Hábitos. Em Hidratação e Alimentação, `water_entry` e `meal` do hábito também são apagados (decisão D4, ver [../decisoes.md](../decisoes.md)) |
-| `Arquivar` | arquiva o hábito e volta a Hábitos |
+| `Excluir definitivamente` | apaga o hábito e seus registros (cascade) e volta à tela de origem (ver "Em aberto", P20). Em Hidratação e Alimentação, `water_entry` e `meal` do hábito também são apagados (decisão D4, ver [../decisoes.md](../decisoes.md)) |
+| `Arquivar` | arquiva o hábito e volta à tela de origem (P20) |
 | `Cancelar`, voltar do Android | fecha o diálogo e fica na tela de baixo (Detalhe ou Hábitos) |
 
 - A exclusão sempre passa por este diálogo, oferecendo Arquivar ([ciclo-de-vida.md](../dominio/ciclo-de-vida.md)).
-- `214` é o número de registros do hábito, calculado na hora de abrir.
+- `214` é o número de registros do hábito, calculado na hora de abrir (`deletion_count`). `1 registro` no singular; com zero, o texto fica `O hábito será apagado deste aparelho. Não é possível desfazer.` (P19).
+- Hábito já arquivado: some a caixa `Prefere arquivar?` e o botão `Arquivar`.
+- `arquivar` não sai em negrito na caixa: o `Text` do Slint não mistura pesos.
 - Origem: sheet de ações e botão `Excluir hábito` do Detalhe.
 - Ordem de fechamento no voltar: sheet, diálogo, tela ([navegacao.md](navegacao.md)).
 
@@ -134,27 +143,32 @@ Diálogo central (`alertdialog`) sobre scrim, raio 28, com margem de 24 dos lado
 |---|---|
 | Hábitos, aba Pausados sem itens | `Nenhum hábito pausado` (texto curto, centralizado, text-muted) |
 | Hábitos, aba Arquivados sem itens | mesmo padrão, por analogia: `Nenhum hábito arquivado` |
+| Hábitos, aba Ativos sem itens | mesmo padrão: `Nenhum hábito ativo` (PROVISÓRIO sessão C, P6) |
+| Hábitos, busca ou filtro sem resultado | mesmo padrão: `Nenhum hábito encontrado` (PROVISÓRIO sessão C, P6) |
 | Analytics sem dados no período | KPIs com `—` e o texto `Registre alguns dias para ver tendências` |
 
 Telas com possível estado vazio que o design não desenha: [Hábitos](habitos.md) (aba Ativos sem itens, busca ou filtro sem resultado), [Alimentação](alimentacao.md) (dia sem refeições), [Hidratação](hidratacao.md) (sem registros), [Detalhe](detalhe-do-habito.md) (sem histórico), [Calendário](calendario.md) e [Dashboard](dashboard.md) (conteúdo do dia sem hábitos programados; o estado neutro e o visual tracejado já estão definidos, decisão D8), [Treino](treino.md) (sem sessões anteriores).
 
 ## Divergências / Em aberto
 
-Estado vazio:
+Estado vazio. Escolhas provisórias implementadas (valem até o usuário decidir; ao decidir, remova a marca e o item):
 
-- **Critério.** "Primeiro uso" é nenhum hábito cadastrado? E quando todos estão pausados, arquivados ou excluídos? Depois de excluir o último hábito, volta a aparecer?
-- **`Usar` leva ao Formulário** no `.dc.html`. O §6.8 diz que "Usar" cria hábitos a partir do template. `Treino ABC` tem três treinos. Cria os três ou abre um formulário por treino? Ver [habitos.md](habitos.md).
+- **PROVISÓRIO — critério.** Nenhum hábito não excluído; pausados e arquivados contam como existentes; excluir o último hábito volta ao estado vazio.
+- **PROVISÓRIO — `Usar`.** Abre o Formulário em modo template, como no `.dc.html`. O §6.8 diz que "Usar" cria hábitos a partir do template. `Treino ABC` tem três treinos. Cria os três ou abre um formulário por treino? Ver [habitos.md](habitos.md).
+- **PROVISÓRIO — templates.** Os embutidos são os do banco; os três do design têm prioridade por nome e o resto completa por `id`. Sem templates embutidos a seção some. Quais são os embutidos de verdade ainda não está definido (banco.md, pendência 8).
 - **Títulos.** `Boas-vindas` no lugar da saudação por período não está no §5.13. Está no `.dc.html`. Manter.
-- **Templates.** Esta lista difere da seção Templates de Hábitos. Quais são os embutidos?
 
-Dia completo:
+Dia completo. Escolhas provisórias implementadas (valem até o usuário decidir; ao decidir, remova a marca e o item):
 
-- **Cartões.** O fundo é `accent-soft` (decisão D12), mas os cartões usam um tom esverdeado próprio no `.dc.html`, que não está nos tokens do §2. Qual token usar neles? Ver [../design-system/tokens.md](../design-system/tokens.md).
-- **Valores fixos no `.dc.html`.** `8 hábitos`, `13 dias seguidos`, `5/5`, `3,0 L` e `2.380` são exemplo. Os sete círculos aparecem todos com check no exemplo, mas a sequência de 7 dias deve mostrar o estado real de cada dia (não cumprido, por exemplo, sem check).
-- **Tiles condicionais.** Se o dia não tem treino, água ou alimentação programados, o tile some ou mostra `—`?
+- **PROVISÓRIO — cartões.** O fundo é `accent-soft` (decisão D12), mas os cartões usam um tom esverdeado próprio no `.dc.html`, que não está nos tokens do §2. Usa-se o token `surface`. Qual token usar neles? Ver [../design-system/tokens.md](../design-system/tokens.md).
+- **PROVISÓRIO — tiles condicionais.** O tile do hábito que o dia não tem programado mostra `—` (não some).
+- **PROVISÓRIO — medidas.** Círculos de 38 (token `day-circle`) em vez de 34; texto de apoio em 14 (o `.dc.html` usa 15); data em `accent`.
+- **Destino de `Ver resumo do dia`.** O `.dc.html` aponta para `CalendarDay.dc.html`, que não existe no pacote. Usa-se o Calendário na visão Dia, com hoje (`Nav.open-calendar-day("")`).
+
+Ainda em aberto (do Dashboard e da navegação, não desta tela):
+
 - **Conclusão fora do Dashboard.** Quando o último hábito é concluído em outra tela. Ver [navegacao.md](navegacao.md).
 - **Hábito parcial.** O §5.13 diz "quando o último hábito pendente é concluído". Pela decisão D2, um hábito de hoje com progresso > 0 e abaixo da ideal é parcial, não concluído, então a tela não abre enquanto houver parcial. Confirmar.
-- **Destino de `Ver resumo do dia`.** O `.dc.html` aponta para `CalendarDay.dc.html`, que não existe no pacote. Usar `Calendar.dc.html` com `view = day`.
 
 Sheet de ações:
 
@@ -163,6 +177,10 @@ Sheet de ações:
 - **Hábito pausado ou arquivado.** `Pausar` e `Arquivar` viram `Retomar` e `Restaurar`? `Concluir hoje` e `Pular hoje` valem para hábito não programado hoje, pausado ou arquivado? Não desenhado.
 - **Feedback.** Há snackbar após `Concluir hoje`, `Pular hoje`, `Pausar` ou `Arquivar` (com `Desfazer`)? Não desenhado.
 - **Toque no scrim.** Fecha o sheet? Ver [navegacao.md](navegacao.md).
+- **PROVISÓRIO (sessão C): P3, Duplicar.** Cópia direta, sem Formulário: configuração e subtarefas (nome, detalhe, posição), sem lembretes, dependências nem registros; ativo, `start_date` = hoje, no fim da lista, nome `<nome> (cópia)`. Indisponível para água e alimentação (D4).
+- **PROVISÓRIO (sessão C): P18, Salvar como template e feedback.** Grava o snapshot com o nome do hábito, sem pedir nome. Nenhuma ação do sheet mostra snackbar. Tocar no scrim fecha o sheet.
+- **PROVISÓRIO (sessão C): P17, hábito pausado ou arquivado.** Pausado: `Retomar` e `Arquivar`. Arquivado: `Restaurar`. `Concluir hoje` e `Pular hoje` só valem se o hábito é programado hoje (`is_scheduled`): ficam desligados em pausado, arquivado, antes do início, depois do fim e em dia fora da recorrência. Os subtítulos de `Retomar` (`Volta ao dia a partir de hoje`) e `Restaurar` (`Volta para a lista de ativos`) não estão no desenho.
+- **PROVISÓRIO (sessão C): P2, arquivar um pausado.** Vale direto, sem retomar antes. Ver [ciclo-de-vida.md](../dominio/ciclo-de-vida.md).
 
 Diálogo de exclusão:
 
@@ -171,6 +189,8 @@ Diálogo de exclusão:
 - **Cancelar.** O `.dc.html` volta ao Detalhe. Siga a pilha: volta à tela de onde o diálogo abriu.
 - **Aspas.** O título usa aspas curvas (`“Leitura”`). Manter como no desenho.
 - **Destino após excluir ou arquivar.** O `.dc.html` leva a Hábitos. Se a exclusão vem do Detalhe aberto pelo Dashboard, volta para onde?
+- **PROVISÓRIO (sessão C): P19, contagem do diálogo.** Linhas de `habit_log` + `subtask_log`, mais `water_entry` no hábito de hidratação e `meal` no de alimentação: o que o cascade apaga. `1 registro` no singular; zero troca o texto por `O hábito será apagado deste aparelho. Não é possível desfazer.`
+- **PROVISÓRIO (sessão C): P20, destino depois de excluir ou arquivar.** Fecha o diálogo e tira da pilha as telas do hábito (Detalhe e Treino). Com isso, volta a Hábitos se o fluxo começou lá (a aba ou o Detalhe aberto dela); se o Detalhe veio de outra tela, volta a essa tela. Erro ao gravar: só fecha o diálogo.
 
 Listas vazias:
 

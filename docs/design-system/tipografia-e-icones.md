@@ -66,6 +66,7 @@ Image { source: @image-url("../assets/icons/check.svg"); colorize: Theme.on-acce
 | Ações | `check`, `edit`, `copy`, `trash`, `archive`, `pause`, `skip`, `undo`, `download`, `upload`, `search`, `filter`, `link`, `grip` |
 | Informação | `bell`, `bookmark`, `clock`, `database`, `flame`, `info`, `template`, `trophy` |
 | Só no projeto | `lock` (hábito bloqueado, decisão D11), em `assets/icons/lock.svg` |
+| Seletor de ícone do formulário de hábito | `cat-workout` (Halter), `flame` (Chama), `heart` (Coração), `cat-generic` (Alvo), `zap` (Raio), `timer` (Cronômetro). `heart`, `zap` e `timer` são do projeto, com os traços do `HabitForm.dc.html` (PROVISÓRIO, ver [formulario-de-habito.md](../telas/formulario-de-habito.md)) |
 
 Categorias e mecanismos têm ícone próprio; não reaproveitar um no lugar do outro.
 

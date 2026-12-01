@@ -1,20 +1,373 @@
 // Ritmo · Hidratação. Tela empilhada (seta de voltar). Spec: docs/telas/hidratacao.md.
-// PLACEHOLDER (onda 1.5): total do dia e adição rápida. Conteúdo real da sessão S3.
+// Referência visual: docs/ritmo-design-handoff/screens/Hydration.dc.html.
+//
+// O .slint só exibe e emite intenções. Totais, percentuais, rótulos já formatados, a escala
+// do gráfico e a visibilidade da caixa de lembrete e do snackbar chegam prontos do Rust
+// (crates/ritmo-ui/src/screens/hidratacao.rs).
+//
+// Decisões PROVISÓRIAS H1 a H7: ver "Divergências / Em aberto" em docs/telas/hidratacao.md.
 
 import { Theme } from "../theme.slint";
-import { HeaderLeading, QuickAmount } from "../types.slint";
-import { Label, Card, WaterQuickAdd, SecondaryButton, ScreenHeader } from "../components.slint";
+import { Icons } from "../icons.slint";
+import { Category, HeaderLeading, QuickAmount } from "../types.slint";
+import { Label, Card, HeroCard, CategoryIcon, Icon, IconButton, PrimaryButton, Segmented, Snackbar, TextField, ScreenHeader, DashedBorder } from "../components.slint";
 import { Nav } from "../nav.slint";
 
+// Uma linha de "Registros de hoje". `value` e `time` já formatados ("500 ml", "07:30").
+export struct HidratacaoEntry {
+    id: int,
+    value: string,
+    time: string,
+}
+
+// Uma barra da evolução. Dia sem registro (`has-data` falso) não desenha barra: é lacuna,
+// nunca um zero inventado (H7).
+export struct HidratacaoBar {
+    // Altura em relação ao topo da escala do gráfico, de 0 a 1.
+    fraction: float,
+    has-data: bool,
+    // Total do dia na meta ideal ou acima.
+    met: bool,
+    today: bool,
+    // Rótulo do eixo; vazio = nenhum.
+    label: string,
+}
+
 export global HidratacaoState {
-    // Ex.: "1.750 / 3.000 ml".
+    // Hábito de hidratação (0 = não cadastrado; sem ele não há o que editar).
+    in property <int> habit-id;
+    // "Meta 3 L".
+    in property <string> goal-label;
+
+    // Card de progresso.
+    // Quanto do copo fica cheio, de 0 a 1 (para em 1 mesmo com a meta superada).
+    in property <float> fill;
+    in property <string> vessel-label;
+    // "1.750 ml".
     in property <string> total-label;
+    // "de 3.000 ml ·" (o percentual vem em `percent-label`, na cor da hidratação).
+    in property <string> goal-text;
+    in property <string> percent-label;
+    // "1.250 ml" ou "Meta atingida".
+    in property <string> remaining-label;
+    // Sem lembrete que sobre hoje, a caixa some (H4).
+    in property <bool> reminder-visible;
+    in property <string> reminder-time;
+
+    // Adição rápida e quantidade personalizada.
     in property <[QuickAmount]> amounts;
+    // O campo guarda o que o usuário digita; o Rust devolve só os dígitos.
+    in-out property <string> custom-text;
+
+    // Snackbar: só depois de uma adição, no fluxo da tela, sem temporizador (H1).
+    in property <bool> snackbar-visible;
+    in property <string> snackbar-message;
+    // "Desfazer", ou vazio para uma mensagem sem ação (erro).
+    in property <string> snackbar-action: "Desfazer";
+    // Linha criada pela última adição: é ela que "Desfazer" apaga. 0 = nenhuma.
+    in-out property <int> last-entry-id;
+
+    // Registros de hoje, do mais novo ao mais antigo.
+    in property <string> entries-count-label;
+    in property <[HidratacaoEntry]> entries;
+
+    // Evolução. `range`: 0 = Semana, 1 = Mês.
+    in-out property <int> range;
+    in property <string> average-label;
+    in property <string> goal-days-label;
+    in property <[HidratacaoBar]> bars;
+    // Linha de meta, em relação ao topo da escala, de 0 a 1.
+    in property <float> goal-fraction;
+    in property <string> chart-label;
 
     // Quantidade em ml (canônica).
     callback add-water(int);
-    // "Meta 3 L" (editar a meta). Destino não definido na navegação (S3).
-    callback edit-goal();
+    // Texto digitado em "Outra quantidade".
+    callback add-custom(string);
+    callback custom-edited(string);
+    // "Desfazer" do snackbar: apaga exatamente `last-entry-id`.
+    callback undo-last();
+    // Botão de desfazer de uma linha da lista (id da linha).
+    callback undo-entry(int);
+    // 0 = Semana, 1 = Mês.
+    callback set-range(int);
+}
+
+// Linha tracejada horizontal (marcas do copo, linha de meta do gráfico), de traços de 4 e
+// vãos de 3, como o `DashedBorder`. A espessura é a altura do componente. Feita de
+// retângulos: um `Path` reto (sem altura) não desenha no Slint 1.19.1.
+component DashedLine inherits Rectangle {
+    in property <color> tint: Theme.line;
+
+    property <length> dash: Theme.space-xs;
+    property <length> pitch: root.dash + Theme.space-xs - Theme.border-thin;
+
+    for index in Math.ceil(root.width / root.pitch): Rectangle {
+        x: index * root.pitch;
+        width: min(root.dash, root.width - self.x);
+        background: root.tint;
+    }
+}
+
+// Botão "Meta 3 L" do cabeçalho: abre a edição do hábito. Área de toque de 44.
+component GoalButton inherits Rectangle {
+    in property <string> text;
+    callback clicked();
+
+    height: Theme.touch-min;
+    border-radius: Theme.radius-item;
+    background: touch.pressed ? Theme.surface-2 : Theme.surface;
+    border-width: Theme.border-thin;
+    border-color: Theme.line;
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-action-default => {
+        root.clicked();
+    }
+
+    touch := TouchArea {
+        clicked => {
+            root.clicked();
+        }
+    }
+    HorizontalLayout {
+        padding-left: Theme.space-m;
+        padding-right: Theme.space-m;
+        spacing: Theme.space-s;
+        VerticalLayout {
+            alignment: center;
+            Icon {
+                source: Icons.edit;
+                tint: Theme.text;
+                size: Theme.icon-s;
+            }
+        }
+        Label {
+            text: root.text;
+            text-style: Theme.type-control;
+            vertical-alignment: center;
+        }
+    }
+}
+
+// Copo: borda e fundo, preenchimento até `fill` (para em 100%), elipse do nível e marcas
+// tracejadas a 25, 50 e 75%. O rótulo de acessibilidade vem de quem usa.
+component Vessel inherits Rectangle {
+    in property <float> fill;
+
+    property <length> inner-width: root.width - 2 * Theme.vessel-border;
+    property <length> inner-height: root.height - 2 * Theme.vessel-border;
+    // Altura do preenchimento, contada da base.
+    property <length> level: root.inner-height * root.fill;
+
+    width: Theme.vessel-width;
+    height: Theme.vessel-height;
+    background: Theme.surface-2;
+    border-top-left-radius: Theme.vessel-radius-top;
+    border-top-right-radius: Theme.vessel-radius-top;
+    border-bottom-left-radius: Theme.vessel-radius-bottom;
+    border-bottom-right-radius: Theme.vessel-radius-bottom;
+    border-width: Theme.vessel-border;
+    border-color: Theme.water-light;
+    accessible-role: image;
+
+    Rectangle {
+        x: Theme.vessel-border;
+        y: Theme.vessel-border;
+        width: root.inner-width;
+        height: root.inner-height;
+        border-top-left-radius: Theme.vessel-radius-top - Theme.vessel-border;
+        border-top-right-radius: Theme.vessel-radius-top - Theme.vessel-border;
+        border-bottom-left-radius: Theme.vessel-radius-bottom - Theme.vessel-border;
+        border-bottom-right-radius: Theme.vessel-radius-bottom - Theme.vessel-border;
+        clip: true;
+
+        Rectangle {
+            width: parent.width;
+            height: root.level;
+            y: parent.height - self.height;
+            background: Theme.category-color(Category.water);
+            opacity: Theme.water-fill-opacity;
+            animate height { duration: Theme.motion-progress; easing: ease-out; }
+        }
+        Rectangle {
+            width: parent.width;
+            height: Theme.vessel-level-height;
+            y: parent.height - root.level - self.height / 2;
+            border-radius: self.height / 2;
+            background: Theme.water-light;
+        }
+        for mark in [0.25, 0.5, 0.75]: DashedLine {
+            x: Theme.vessel-mark-inset;
+            y: parent.height * mark;
+            width: parent.width - 2 * Theme.vessel-mark-inset;
+            height: Theme.border-thin;
+            tint: Theme.water-mark;
+        }
+    }
+}
+
+// Bloco de adição rápida: fundo `category-soft(water)`, ícone e texto na cor cheia da
+// hidratação (D12, sem hex próprio). A gota cresce com o volume (16, 18, 21, 24).
+component WaterBlock inherits Rectangle {
+    in property <string> label;
+    in property <int> ml;
+    callback clicked();
+
+    // Largura mínima e preferida zero: os quatro blocos dividem a linha em partes iguais, em
+    // vez de seguir o tamanho de cada texto.
+    min-width: 0px;
+    preferred-width: 0px;
+    height: Theme.water-block-height;
+    border-radius: Theme.radius-row;
+    background: Theme.category-soft(Category.water);
+    opacity: touch.pressed ? Theme.opacity-pressed : 1;
+    accessible-role: button;
+    accessible-label: "Adicionar " + root.label;
+    accessible-action-default => {
+        root.clicked();
+    }
+
+    touch := TouchArea {
+        clicked => {
+            root.clicked();
+        }
+    }
+    VerticalLayout {
+        alignment: center;
+        spacing: Theme.space-xs;
+        HorizontalLayout {
+            alignment: center;
+            Icon {
+                source: Icons.cat-water;
+                tint: Theme.category-color(Category.water);
+                size: Theme.water-drop-size(root.ml);
+            }
+        }
+        Label {
+            text: root.label;
+            text-style: Theme.type-action;
+            color: Theme.category-color(Category.water);
+            horizontal-alignment: center;
+        }
+    }
+}
+
+// Linha de "Registros de hoje": gota, valor, horário e desfazer (área de 44×44, H2).
+component EntryRow inherits Rectangle {
+    in property <string> value;
+    in property <string> time;
+    callback undo();
+
+    Rectangle {
+        y: 0px;
+        height: Theme.border-thin;
+        background: Theme.line;
+    }
+    HorizontalLayout {
+        padding-top: Theme.space-xs;
+        padding-bottom: Theme.space-xs;
+        spacing: Theme.space-m;
+        VerticalLayout {
+            alignment: center;
+            CategoryIcon {
+                category: Category.water;
+            }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            spacing: Theme.space-xxs;
+            Label {
+                text: root.value;
+                text-style: Theme.type-card-title;
+            }
+            Label {
+                text: root.time;
+                text-style: Theme.type-caption;
+                color: Theme.text-muted;
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            IconButton {
+                icon: Icons.undo;
+                tint: Theme.text-muted;
+                bordered: false;
+                accessible-label: "Desfazer registro de \{root.value} às \{root.time}";
+                clicked => {
+                    root.undo();
+                }
+            }
+        }
+    }
+}
+
+// Barras da evolução com a linha de meta tracejada. Semana: 7 barras largas, hoje tracejada
+// e mais clara. Mês: 30 barras finas. Barra na meta em cor cheia, abaixo em tom claro.
+component EvolutionChart inherits Rectangle {
+    in property <[HidratacaoBar]> bars;
+    in property <float> goal-fraction;
+    in property <bool> compact;
+
+    property <length> gap: root.compact ? Theme.water-chart-gap-month : Theme.water-chart-gap-week;
+    property <length> bar-width: (root.width - (root.bars.length - 1) * root.gap) / max(root.bars.length, 1);
+
+    accessible-role: image;
+
+    VerticalLayout {
+        spacing: Theme.space-s;
+        Rectangle {
+            height: Theme.water-chart-height;
+
+            DashedLine {
+                y: Theme.water-chart-height * (1 - root.goal-fraction) - self.height / 2;
+                width: parent.width;
+                height: Theme.water-goal-line;
+                tint: Theme.category-color(Category.water);
+            }
+            for bar[index] in root.bars: Rectangle {
+                visible: bar.has-data;
+                x: index * (root.bar-width + root.gap);
+                width: root.bar-width;
+                height: max(Theme.bar-height-thin, bar.fraction * Theme.water-chart-height);
+                y: Theme.water-chart-height - self.height;
+                background: bar.today ? Theme.water-bar-today
+                    : bar.met ? Theme.category-color(Category.water)
+                    : Theme.water-bar-below;
+                border-top-left-radius: root.compact ? Theme.water-chart-radius-month : Theme.water-chart-radius-week;
+                border-top-right-radius: root.compact ? Theme.water-chart-radius-month : Theme.water-chart-radius-week;
+                border-bottom-left-radius: root.compact ? Theme.water-chart-radius-month
+                    : bar.today ? Theme.water-chart-radius-week
+                    : Theme.water-chart-radius-week-base;
+                border-bottom-right-radius: root.compact ? Theme.water-chart-radius-month
+                    : bar.today ? Theme.water-chart-radius-week
+                    : Theme.water-chart-radius-week-base;
+
+                if bar.today && !root.compact && bar.has-data: DashedBorder {
+                    width: parent.width;
+                    height: parent.height;
+                    radius: Theme.water-chart-radius-week;
+                    tint: Theme.category-color(Category.water);
+                }
+            }
+        }
+        HorizontalLayout {
+            spacing: root.gap;
+            for bar in root.bars: Rectangle {
+                horizontal-stretch: 1;
+                height: tick.preferred-height;
+
+                tick := Label {
+                    text: bar.label;
+                    text-style: Theme.type-micro;
+                    color: Theme.text-muted;
+                    width: self.preferred-width;
+                    x: (parent.width - self.width) / 2;
+                }
+            }
+        }
+    }
 }
 
 export component HidratacaoScreen inherits Rectangle {
@@ -33,6 +386,13 @@ export component HidratacaoScreen inherits Rectangle {
             back => {
                 Nav.back();
             }
+            // H3 (PROVISÓRIO): a meta é a do hábito, editada pelo Formulário.
+            if HidratacaoState.habit-id > 0: GoalButton {
+                text: HidratacaoState.goal-label;
+                clicked => {
+                    Nav.open-form-edit(HidratacaoState.habit-id);
+                }
+            }
         }
         Flickable {
             vertical-stretch: 1;
@@ -41,27 +401,237 @@ export component HidratacaoScreen inherits Rectangle {
                 alignment: start;
                 spacing: Theme.space-l;
 
+                // Progresso de hoje.
+                HeroCard {
+                    content-padding: Theme.space-xl;
+                    HorizontalLayout {
+                        spacing: Theme.space-xl;
+                        Vessel {
+                            fill: HidratacaoState.fill;
+                            accessible-label: HidratacaoState.vessel-label;
+                        }
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            alignment: space-between;
+                            spacing: Theme.space-m;
+                            VerticalLayout {
+                                spacing: Theme.space-xxs;
+                                Label {
+                                    text: "Consumido";
+                                    text-style: Theme.type-caption;
+                                    color: Theme.text-muted;
+                                }
+                                Label {
+                                    text: HidratacaoState.total-label;
+                                    text-style: Theme.type-display-m;
+                                }
+                                HorizontalLayout {
+                                    alignment: start;
+                                    spacing: Theme.space-xs;
+                                    Label {
+                                        text: HidratacaoState.goal-text;
+                                        text-style: Theme.type-caption;
+                                        color: Theme.text-muted;
+                                    }
+                                    Label {
+                                        text: HidratacaoState.percent-label;
+                                        text-style: Theme.type-caption;
+                                        font-weight: Theme.weight-bold;
+                                        color: Theme.category-color(Category.water);
+                                    }
+                                }
+                            }
+                            VerticalLayout {
+                                spacing: Theme.space-xxs;
+                                Label {
+                                    text: "Restante";
+                                    text-style: Theme.type-caption;
+                                    color: Theme.text-muted;
+                                }
+                                Label {
+                                    text: HidratacaoState.remaining-label;
+                                    text-style: Theme.type-section;
+                                }
+                            }
+                            if HidratacaoState.reminder-visible: Rectangle {
+                                background: Theme.surface-2;
+                                border-radius: Theme.radius-item;
+                                accessible-role: AccessibleRole.text;
+                                accessible-label: "Próximo lembrete " + HidratacaoState.reminder-time;
+
+                                HorizontalLayout {
+                                    padding: Theme.space-m;
+                                    spacing: Theme.space-s;
+                                    VerticalLayout {
+                                        alignment: center;
+                                        Icon {
+                                            source: Icons.bell;
+                                            tint: Theme.text-muted;
+                                            size: Theme.icon-s;
+                                        }
+                                    }
+                                    VerticalLayout {
+                                        horizontal-stretch: 1;
+                                        alignment: center;
+                                        Label {
+                                            text: "Próximo lembrete";
+                                            text-style: Theme.type-caption;
+                                        }
+                                        Label {
+                                            text: HidratacaoState.reminder-time;
+                                            text-style: Theme.type-caption;
+                                            font-weight: Theme.weight-bold;
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Adição rápida.
+                HorizontalLayout {
+                    spacing: Theme.space-s;
+                    for amount in HidratacaoState.amounts: WaterBlock {
+                        horizontal-stretch: 1;
+                        label: amount.label;
+                        ml: amount.ml;
+                        clicked => {
+                            HidratacaoState.add-water(amount.ml);
+                        }
+                    }
+                }
+
+                // Quantidade personalizada: o campo é de 48 e o botão de 52 (D12).
+                HorizontalLayout {
+                    spacing: Theme.space-s;
+                    VerticalLayout {
+                        horizontal-stretch: 2;
+                        alignment: center;
+                        Rectangle {
+                            height: Theme.input-height;
+
+                            TextField {
+                                width: parent.width;
+                                height: parent.height;
+                                text <=> HidratacaoState.custom-text;
+                                placeholder: "Outra quantidade";
+                                input-type: InputType.number;
+                                edited(value) => {
+                                    HidratacaoState.custom-edited(value);
+                                }
+                                accepted(value) => {
+                                    HidratacaoState.add-custom(value);
+                                }
+                            }
+                            Label {
+                                text: "ml";
+                                text-style: Theme.type-control;
+                                color: Theme.text-muted;
+                                width: self.preferred-width;
+                                x: parent.width - self.width - Theme.space-m;
+                                y: (parent.height - self.height) / 2;
+                            }
+                        }
+                    }
+                    PrimaryButton {
+                        horizontal-stretch: 1;
+                        text: "Adicionar";
+                        clicked => {
+                            HidratacaoState.add-custom(HidratacaoState.custom-text);
+                        }
+                    }
+                }
+
+                // Aparece só depois de uma adição, empurra o conteúdo e some ao desfazer (H1).
+                if HidratacaoState.snackbar-visible: Snackbar {
+                    message: HidratacaoState.snackbar-message;
+                    action: HidratacaoState.snackbar-action;
+                    action-clicked => {
+                        HidratacaoState.undo-last();
+                    }
+                }
+
+                // Registros de hoje.
                 Card {
-                    Label {
-                        text: HidratacaoState.total-label;
-                        text-style: Theme.type-stat;
+                    content-spacing: 0px;
+                    HorizontalLayout {
+                        padding-bottom: Theme.space-xs;
+                        Label {
+                            horizontal-stretch: 1;
+                            text: "Registros de hoje";
+                            text-style: Theme.type-card-title;
+                            vertical-alignment: center;
+                        }
+                        Label {
+                            text: HidratacaoState.entries-count-label;
+                            text-style: Theme.type-caption;
+                            color: Theme.text-muted;
+                            vertical-alignment: center;
+                        }
                     }
-                    Label {
-                        text: "Tela em construção.";
-                        text-style: Theme.type-caption;
-                        color: Theme.text-muted;
+                    for entry in HidratacaoState.entries: EntryRow {
+                        value: entry.value;
+                        time: entry.time;
+                        undo => {
+                            HidratacaoState.undo-entry(entry.id);
+                        }
                     }
                 }
-                WaterQuickAdd {
-                    amounts: HidratacaoState.amounts;
-                    add-water(ml) => {
-                        HidratacaoState.add-water(ml);
+
+                // Evolução.
+                Card {
+                    HorizontalLayout {
+                        spacing: Theme.space-m;
+                        Label {
+                            horizontal-stretch: 1;
+                            text: "Evolução";
+                            text-style: Theme.type-card-title;
+                            vertical-alignment: center;
+                        }
+                        Segmented {
+                            horizontal-stretch: 1;
+                            options: ["Semana", "Mês"];
+                            current: HidratacaoState.range;
+                            selected(index) => {
+                                HidratacaoState.set-range(index);
+                            }
+                        }
                     }
-                }
-                SecondaryButton {
-                    text: "Editar meta";
-                    clicked => {
-                        HidratacaoState.edit-goal();
+                    HorizontalLayout {
+                        spacing: Theme.space-m;
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            spacing: Theme.space-xxs;
+                            Label {
+                                text: "Média diária";
+                                text-style: Theme.type-caption;
+                                color: Theme.text-muted;
+                            }
+                            Label {
+                                text: HidratacaoState.average-label;
+                                text-style: Theme.type-section;
+                            }
+                        }
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            spacing: Theme.space-xxs;
+                            Label {
+                                text: "Meta cumprida";
+                                text-style: Theme.type-caption;
+                                color: Theme.text-muted;
+                            }
+                            Label {
+                                text: HidratacaoState.goal-days-label;
+                                text-style: Theme.type-section;
+                            }
+                        }
+                    }
+                    EvolutionChart {
+                        bars: HidratacaoState.bars;
+                        goal-fraction: HidratacaoState.goal-fraction;
+                        compact: HidratacaoState.range == 1;
+                        accessible-label: HidratacaoState.chart-label;
                     }
                 }
             }

@@ -4,29 +4,33 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 
-/** Recebe o disparo de um alarme agendado pelo [AlarmScheduler] e exibe a notificação. */
+/**
+ * Disparo de um alarme do `AlarmManager`: exibe a notificação e reagenda.
+ *
+ * Decisão pendente "como o receptor decide", resolvida (PROVISÓRIO): o Rust só agenda o que deve
+ * aparecer, então o receptor só exibe. O texto e a ação "Concluir" vêm do Rust por JNI
+ * (`RitmoNative.describeAlarm`) e, ao fim de cada disparo, o Rust reagenda (`RitmoNative.reschedule`):
+ * a janela é de 24 horas e anda a cada disparo. O alarme de rolagem (`Wire.KIND_ROLL`) não exibe
+ * nada, só reagenda.
+ */
 class AlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action != AlarmScheduler.ACTION_ALARM) return
-        if (!intent.hasExtra(AlarmScheduler.EXTRA_ID)) return
+        val app = context.applicationContext
+        val kind = intent.getIntExtra(Wire.EXTRA_KIND, -1)
+        val habitId = intent.getLongExtra(Wire.EXTRA_HABIT_ID, Wire.NO_HABIT)
+        runAsync("alarm") {
+            val db = databasePath(app)
+            if (kind != Wire.KIND_ROLL) {
+                display(app, db, kind, habitId)
+            }
+            // Também quando a exibição falha: o próximo alarme precisa continuar na agenda.
+            RitmoNative.reschedule(app, db)
+        }
+    }
 
-        val id = intent.getIntExtra(AlarmScheduler.EXTRA_ID, 0)
-        val title = intent.getStringExtra(AlarmScheduler.EXTRA_TITLE) ?: return
-        val body = intent.getStringExtra(AlarmScheduler.EXTRA_BODY) ?: ""
-
-        // TODO(D9, decisão pendente em docs/arquitetura/android.md): antes de exibir, perguntar
-        // à biblioteca Rust por JNI se a notificação deve aparecer agora. A regra é do domínio
-        // (docs/dominio/lembretes.md): lembrete habilitado, `only_if_pending`, hábito ainda
-        // pendente, resumo e sequência em risco ligados, janela do não perturbe. O receptor
-        // nunca consulta o SQLite nem reimplementa essa regra.
-        //
-        // TODO(D9): como o alarme é de um disparo só, pedir ao Rust o próximo disparo
-        // (lembrete diário ou por intervalo) e chamar AlarmScheduler.schedule de novo.
-        //
-        // TODO(D9): a chamada ao Rust abre o banco e pode demorar; usar goAsync() e uma thread
-        // para não estourar o tempo do receptor na thread principal.
-        //
-        // Enquanto isso não existe, o esqueleto exibe sempre.
-        Notifications.show(context, id, title, body)
+    private fun display(context: Context, db: String, kind: Int, habitId: Long) {
+        val text = RitmoNative.describeAlarm(context, db, kind, habitId) ?: return
+        val content = Wire.parseContent(text) ?: return
+        Notifications.show(context, kind, habitId, content)
     }
 }

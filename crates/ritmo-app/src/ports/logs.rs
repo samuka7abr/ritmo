@@ -35,6 +35,16 @@ pub trait LogRepo {
     /// Apaga a linha. Idempotente (sem linha, não faz nada).
     fn delete_habit_log(&self, habit_id: HabitId, date: NaiveDate) -> AppResult<()>;
 
+    /// Quando cada registro do hábito no intervalo foi gravado pela última vez
+    /// (`habit_log.updated_at`), por data. Só dias com linha. Origem do
+    /// "Registrado às" do Detalhe do hábito (PROVISÓRIO sessão C).
+    fn habit_log_times(
+        &self,
+        habit_id: HabitId,
+        from: NaiveDate,
+        to: NaiveDate,
+    ) -> AppResult<Vec<(NaiveDate, NaiveDateTime)>>;
+
     fn subtask_logs_between(&self, from: NaiveDate, to: NaiveDate) -> AppResult<Vec<SubtaskLog>>;
 
     /// Marca a subtarefa no dia (`INSERT OR REPLACE` em `subtask_log`).

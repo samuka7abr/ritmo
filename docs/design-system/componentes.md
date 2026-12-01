@@ -48,7 +48,7 @@ Propriedades são `in` (o Rust escreve) salvo indicação. `@children` = aceita 
 | `Card` | `surface`, borda 1 px `line`, raio 22, padding 16 | `content-padding` (16), `content-spacing` (12), `@children` (empilha na vertical) | — |
 | `HeroCard` (herda `Card`) | Card hero: raio 24, sombra só no Light | igual ao `Card` | — |
 | `Badge` | Selo textual | `text`, `tone` (`BadgeTone`: neutral, accent, partial, missed), `icon` (opcional) | — |
-| `MetricTile` | Tile de métrica: `surface-2`, raio 16, padding 12 | `label`, `value`, `unit`, `icon`, `icon-tint` | — |
+| `MetricTile` | Tile de métrica: `surface-2`, raio 16, padding 12 | `label`, `value`, `unit`, `icon`, `icon-tint`, `wrap-label` (o rótulo quebra em duas linhas em vez de ser cortado e o conteúdo fica no topo; usado pelo Dashboard) | — |
 | `PrimaryButton` | `accent`, texto `on-accent` 15/700, altura 52, raio 16 | `text`, `enabled` (true), `destructive` (false: fundo `missed`, texto `on-missed`) | `clicked()` |
 | `SecondaryButton` | Borda `line`, transparente; destrutivo em `missed` | `text`, `destructive` | `clicked()` |
 | `TextButton` | Só texto ("+ Adicionar", "Cancelar"), mínimo 44 | `text`, `muted` (false: `accent`; true: `text-muted`) | `clicked()` |
@@ -61,10 +61,10 @@ Propriedades são `in` (o Rust escreve) salvo indicação. `@children` = aceita 
 | `Segmented` | Trilho `surface-2`, raio 16, padding 4, altura 48; item ativo `segmented-active` | `options` (`[string]`), `current` (int) | `selected(int)` |
 | `ProgressBar` | Altura 4–8, trilho `surface-2`, preenchimento na cor da categoria | `value` (0..1), `tint`, `thickness` (6) | — |
 | `ProgressRing` | 120/84/40 px, traço 11/8/3, topo, horário, ponta redonda | `value` (0..1), `ring-size` (`RingSize`: large, medium, small), `tint`, `track`; `@children` centralizado | — |
-| `Heatmap` | Células 15 px (dashboard) ou 10 px (anual), 5 níveis, futuros tracejados | `cells` (`[HeatCell]`: `kind`, `level` 0..4, `today`), `rows` (7), `compact` | — |
+| `Heatmap` | Células 15 px (dashboard) ou 10 px (anual), 5 níveis, futuros tracejados, hoje com contorno `text` de 2 px (1 px no compacto) | `cells` (`[HeatCell]`: `kind`, `level` 0..4, `today`), `rows` (7), `compact` | — |
 | `StatusMarker` | Círculo de estado (legenda 26, semana 24) | `status` (`DayStatus`), `size` (26), `label` (número do dia; troca ícone por texto) | — |
 | `DayCell` | Círculo 38 + anel de seleção 2 px `text` + ponto "hoje"; 44×48 | `day`, `status`, `selected`, `today`, `outside-month`; `accessible-label` ("30 nov, Parcial") | `clicked()` |
-| `HabitRow` | Ícone 40, nome 15/600, subtítulo 12, barra se parcial, check 44 | `name`, `subtitle`, `category`, `icon` (padrão: da categoria), `progress`, `done`, `locked`, `show-quick-add`, `quick-add-label` | `opened()`, `toggled(bool)`, `quick-add()` |
+| `HabitRow` | Ícone 40, nome 15/600, subtítulo 12, barra se parcial, check 44 | `name`, `subtitle`, `category`, `icon` (padrão: da categoria), `progress`, `done`, `locked`, `show-quick-add`, `quick-add-label`, `check-label` e `quick-add-a11y-label` (rótulos de acessibilidade do check e do botão inline: `Concluir <hábito>` / `Desmarcar <hábito>` e `Adicionar 250 ml de água`; vazios = sem rótulo próprio) | `opened()`, `toggled(bool)`, `quick-add()` |
 | `WaterQuickAdd` | Blocos +100/+250/+500/+1 L, fundo `category-soft(water)` | `amounts` (`[QuickAmount]`: `label` já formatado, `ml` canônico) | `add-water(int)` (ml) |
 | `NavBar` | 5 slots iguais; ativo = pílula `accent-soft` 56×32; altura 88 + inset | `active` (`Tab`), `bottom-inset` | `navigate(Tab)`, `create()` |
 | `ScreenHeader` | Título + voltar/fechar + ações | `title`, `overline`, `leading` (`HeaderLeading`: none, back, close), `large` (28 ou 22); `@children` = ações à direita | `back()`, `close()` |

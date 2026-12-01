@@ -1,42 +1,734 @@
 // Ritmo · Alimentação. Tela empilhada (seta de voltar). Spec: docs/telas/alimentacao.md.
-// PLACEHOLDER (onda 1.5): lista de refeições (abre o sheet em modo edição), "Adicionar
-// refeição" e "Editar metas". Conteúdo real da sessão S3.
+// Referência visual: docs/ritmo-design-handoff/screens/Nutrition.dc.html.
+//
+// O .slint só exibe e emite intenções. Totais, percentuais, rótulos já formatados (números
+// pt-BR, kcal ou kJ), notas de cobertura, fatias do donut, barras e o histórico chegam prontos
+// do Rust (crates/ritmo-ui/src/screens/alimentacao.rs). Regra central: nutriente não informado
+// é ausência: nunca aparece como 0 nem entra em total.
+//
+// Decisões PROVISÓRIAS A1 a A21: ver "Divergências / Em aberto" em docs/telas/alimentacao.md.
 
 import { Theme } from "../theme.slint";
-import { HeaderLeading } from "../types.slint";
-import { Label, Card, SecondaryButton, PrimaryButton, ScreenHeader } from "../components.slint";
+import { Icons } from "../icons.slint";
+import { Category, HeaderLeading, RingSize } from "../types.slint";
+import { Label, Card, HeroCard, Icon, ProgressBar, ProgressRing, ScreenHeader } from "../components.slint";
 import { Nav } from "../nav.slint";
 
+// Nutriente com cor própria (proteínas = estudos, carboidratos = alimentação, gorduras =
+// treino, fibras = accent). A cor vem de `Theme.macro-*`, nunca do Rust.
+export enum AlimentacaoMacro { protein, carbs, fat, fiber }
+
+// Chip de nutriente informado de uma refeição (`Prot 26 g`).
+export struct AlimentacaoChip {
+    kind: AlimentacaoMacro,
+    label: string,
+}
+
+// Cartão de refeição de hoje. `kcal` já vem em kcal ou kJ; `—` quando a refeição não informou
+// kcal (A4), caso em que `kcal-unit` é vazio. `description` vazia = sem linha de descrição.
 export struct AlimentacaoMeal {
     id: int,
+    time: string,
     name: string,
+    description: string,
+    kcal: string,
+    kcal-unit: string,
+    chips: [AlimentacaoChip],
+    // Texto lido pelo leitor de tela (nome, horário, kcal e nutrientes).
+    label: string,
+}
+
+// Linha de "Nutrientes registrados": só nutriente com valor no dia. `goal` vazio e
+// `has-goal` falso quando o nutriente não tem meta (A12). `note` vazio = sem nota.
+export struct AlimentacaoNutrient {
+    kind: AlimentacaoMacro,
+    name: string,
+    // "98 g".
+    value: string,
+    // "/ 160 g".
+    goal: string,
+    has-goal: bool,
+    // Preenchimento da barra, de 0 a 1.
+    fraction: float,
+    note: string,
+}
+
+// Fatia do donut e linha da legenda. `percent` é "27%" ou "—" quando o macro não foi
+// informado (A5); aí `share` é 0 e a fatia não é desenhada.
+export struct AlimentacaoShare {
+    kind: AlimentacaoMacro,
+    name: string,
+    percent: string,
+    // Onde a fatia começa e quanto ocupa, em fração da volta (0 a 1).
+    start: float,
+    share: float,
+}
+
+// Refeição salva. `subtitle` é "420 kcal · 3 nutrientes" (A10).
+export struct AlimentacaoSaved {
+    id: int,
+    name: string,
+    subtitle: string,
+}
+
+// Um dia dos "Últimos 7 dias". Dia sem kcal informada (`has-data` falso) não desenha barra:
+// é lacuna, nunca um zero inventado (A11).
+export struct AlimentacaoDay {
+    // Inicial do dia da semana.
+    label: string,
+    // Altura em relação ao topo da escala, de 0 a 1.
+    fraction: float,
+    has-data: bool,
+    above-goal: bool,
+    today: bool,
+    // Texto lido pelo leitor de tela.
+    description: string,
+}
+
+// Linha do Histórico (A7: sem ação).
+export struct AlimentacaoHistory {
+    // "Domingo, 29 nov".
+    date: string,
+    // "4 refeições · P 138 g · C 240 g".
     summary: string,
+    // "2.110 kcal" ou "—".
+    total: string,
 }
 
 export global AlimentacaoState {
+    // "Hoje, 30 nov" (A7: só exibe).
     in property <string> date-label;
+    // Mensagem de falha ao carregar ou gravar; vazio = tudo certo.
+    in property <string> error;
+
+    // Card de calorias. `kcal-total` é "1.480" ou "—" (A4); `kcal-goal-text`, "de 2.400 kcal".
+    in property <string> kcal-total;
+    in property <string> kcal-goal-text;
+    in property <float> kcal-fraction;
+    in property <string> kcal-label;
+    // "920 kcal", "0 kcal" (acima da meta, A6) ou "—".
+    in property <string> remaining;
+    // Só a contagem do dia (A2).
+    in property <string> meals-count;
+
+    // Nutrientes registrados (some sem nenhum nutriente informado, A12).
+    in property <[AlimentacaoNutrient]> nutrients;
+
+    // Distribuição (some sem macro informado, A5).
+    in property <bool> distribution-visible;
+    in property <[AlimentacaoShare]> shares;
+    in property <string> distribution-label;
+
+    // Refeições de hoje, por horário.
     in property <[AlimentacaoMeal]> meals;
 
-    // "Editar metas" abre o Formulário no .dc.html (PROVISÓRIO, "Em aberto").
-    callback edit-goals();
+    // Refeições salvas (a seção some sem nenhuma, A13).
+    in property <[AlimentacaoSaved]> saved;
+
+    // Últimos 7 dias. `average-label` é "Média 2.327 kcal" ou "Média —" (A11).
+    in property <string> average-label;
+    in property <[AlimentacaoDay]> days;
+    in property <bool> goal-visible;
+    // Linha de meta, em relação ao topo da escala, de 0 a 1.
+    in property <float> goal-fraction;
+    // "meta 2.400".
+    in property <string> goal-label;
+    in property <string> chart-label;
+
+    // Histórico (o card some sem nenhum dia, A15).
+    in property <[AlimentacaoHistory]> history;
+
+    // `+ Adicionar` de uma refeição salva (id da salva): cria a refeição com a hora atual.
+    callback add-saved(int);
+}
+
+// Cor de cada nutriente, sempre por token.
+global MacroColor {
+    public pure function of(kind: AlimentacaoMacro) -> color {
+        return kind == AlimentacaoMacro.protein ? Theme.macro-protein
+             : kind == AlimentacaoMacro.carbs ? Theme.macro-carbs
+             : kind == AlimentacaoMacro.fat ? Theme.macro-fat
+             : Theme.macro-fiber;
+    }
+}
+
+// Linha tracejada horizontal, de traços de 4 e vãos de 3, como o `DashedBorder`. A espessura é
+// a altura do componente. Feita de retângulos: um `Path` reto (sem altura) não desenha no
+// Slint 1.19.1.
+component DashedLine inherits Rectangle {
+    in property <color> tint: Theme.line;
+
+    property <length> dash: Theme.space-xs;
+    property <length> pitch: root.dash + Theme.space-xs - Theme.border-thin;
+
+    for index in Math.ceil(root.width / root.pitch): Rectangle {
+        x: index * root.pitch;
+        width: min(root.dash, root.width - self.x);
+        background: root.tint;
+    }
+}
+
+// Borda tracejada de retângulo arredondado (traços de 4 e vãos de 3, como o `DashedBorder`).
+// O Path do Slint encaixa o desenho no elemento preservando a proporção (`contain`) e descontando
+// a espessura; com o viewbox do `DashedBorder` isso encolhe formas largas ou altas (a linha
+// `Adicionar refeição` ficava 7 px mais estreita de cada lado). Aqui o viewbox é a caixa do
+// próprio traço, então o desenho ocupa o elemento inteiro.
+component DashedFrame inherits Rectangle {
+    in property <length> radius;
+    in property <length> thickness: Theme.border-strong;
+    in property <color> tint: Theme.line;
+
+    property <float> w: root.width / 1px;
+    property <float> h: root.height / 1px;
+    property <float> t: root.thickness / 1px;
+    property <float> x0: root.t / 2;
+    property <float> x1: root.w - root.t / 2;
+    property <float> y1: root.h - root.t / 2;
+    property <float> r: max(root.radius / 1px - root.t / 2, 0.01);
+
+    Path {
+        width: parent.width;
+        height: parent.height;
+        viewbox-x: root.x0;
+        viewbox-y: root.x0;
+        viewbox-width: root.w - root.t;
+        viewbox-height: root.h - root.t;
+        commands: "M \{root.x0 + root.r} \{root.x0} L \{root.x1 - root.r} \{root.x0} A \{root.r} \{root.r} 0 0 1 \{root.x1} \{root.x0 + root.r} L \{root.x1} \{root.y1 - root.r} A \{root.r} \{root.r} 0 0 1 \{root.x1 - root.r} \{root.y1} L \{root.x0 + root.r} \{root.y1} A \{root.r} \{root.r} 0 0 1 \{root.x0} \{root.y1 - root.r} L \{root.x0} \{root.x0 + root.r} A \{root.r} \{root.r} 0 0 1 \{root.x0 + root.r} \{root.x0} Z";
+        stroke: root.tint;
+        stroke-width: root.thickness;
+        stroke-dash-array: [4px, 3px];
+    }
+}
+
+// Margem lateral da tela (`page-x`) para quem fica dentro da rolagem; `top` acrescenta espaço
+// acima da seção.
+component Gutter inherits Rectangle {
+    in property <length> top: 0px;
+
+    VerticalLayout {
+        padding-left: Theme.page-x;
+        padding-right: Theme.page-x;
+        padding-top: root.top;
+        @children
+    }
+}
+
+// Quadrado de cor do nutriente (10 na legenda e nas linhas, 6 no chip).
+component Swatch inherits Rectangle {
+    in property <AlimentacaoMacro> kind;
+    in property <bool> small: false;
+
+    width: root.small ? Theme.swatch-small : Theme.swatch;
+    height: root.small ? Theme.swatch-small : Theme.swatch;
+    border-radius: root.small ? Theme.swatch-small-radius : Theme.swatch-radius;
+    background: MacroColor.of(root.kind);
+}
+
+// Botão de data do cabeçalho. A7 (PROVISÓRIO): só exibe o dia, sem ação (a tela é só de
+// hoje), então não é um alvo de toque.
+component DateButton inherits Rectangle {
+    in property <string> text;
+
+    height: Theme.date-button-height;
+    border-radius: Theme.radius-item;
+    background: Theme.surface;
+    border-width: Theme.border-thin;
+    border-color: Theme.line;
+    accessible-role: AccessibleRole.text;
+    accessible-label: root.text;
+
+    HorizontalLayout {
+        padding-left: Theme.space-m;
+        padding-right: Theme.space-m;
+        spacing: Theme.space-s;
+        VerticalLayout {
+            alignment: center;
+            Icon {
+                source: Icons.calendar;
+                tint: Theme.text;
+                size: Theme.icon-s;
+            }
+        }
+        Label {
+            text: root.text;
+            text-style: Theme.type-control;
+            vertical-alignment: center;
+        }
+    }
+}
+
+// Linha de "Nutrientes registrados": quadrado de cor, nome, `98 g / 160 g`, barra de 8 e a
+// nota de cobertura quando há.
+component NutrientRow inherits Rectangle {
+    in property <AlimentacaoNutrient> item;
+
+    VerticalLayout {
+        spacing: Theme.space-xs + Theme.space-xxs;
+        HorizontalLayout {
+            spacing: Theme.space-s;
+            VerticalLayout {
+                alignment: center;
+                Swatch {
+                    kind: root.item.kind;
+                }
+            }
+            Label {
+                horizontal-stretch: 1;
+                text: root.item.name;
+                text-style: Theme.type-control;
+                vertical-alignment: center;
+            }
+            HorizontalLayout {
+                spacing: Theme.space-xs;
+                Label {
+                    text: root.item.value;
+                    text-style: Theme.type-control;
+                    font-weight: Theme.weight-bold;
+                    vertical-alignment: center;
+                }
+                if root.item.has-goal: Label {
+                    text: root.item.goal;
+                    text-style: Theme.type-control;
+                    font-weight: Theme.weight-regular;
+                    color: Theme.text-muted;
+                    vertical-alignment: center;
+                }
+            }
+        }
+        if root.item.has-goal: ProgressBar {
+            value: root.item.fraction;
+            tint: MacroColor.of(root.item.kind);
+            thickness: Theme.bar-height-thick;
+            accessible-label: root.item.name;
+        }
+        if root.item.note != "": Label {
+            text: root.item.note;
+            text-style: Theme.type-caption;
+            color: Theme.text-muted;
+            wrap: word-wrap;
+        }
+    }
+}
+
+// Fatia do donut: arco de `share` da volta a partir de `start` (0 = topo, sentido horário),
+// com folga de `donut-gap` no fim. Fatia que ocupa a volta toda vira um anel.
+component DonutSegment inherits Rectangle {
+    in property <float> start;
+    in property <float> share;
+    in property <color> tint;
+
+    // Geometria em px (1 unidade de viewbox = 1 px). O raio deixa a folga `donut-inset`.
+    property <float> side: Theme.donut-size / 1px;
+    property <float> c: root.side / 2;
+    property <float> r: (Theme.donut-size - Theme.donut-stroke) / 2px - Theme.donut-inset / 1px;
+    // Folga entre as fatias, em fração da volta.
+    property <float> pi: 3.14159265;
+    property <float> gap: (Theme.donut-gap / 1px) / (2 * root.pi * root.r);
+    property <float> sweep: max(root.share - root.gap, 0);
+    property <angle> a0: (root.start - 0.25) * 360deg;
+    property <angle> a1: (root.start + root.sweep - 0.25) * 360deg;
+    property <float> x0: root.c + root.r * cos(root.a0);
+    property <float> y0: root.c + root.r * sin(root.a0);
+    property <float> x1: root.c + root.r * cos(root.a1);
+    property <float> y1: root.c + root.r * sin(root.a1);
+
+    width: Theme.donut-size;
+    height: Theme.donut-size;
+
+    if root.share >= 0.9995: Rectangle {
+        x: Theme.donut-inset;
+        y: Theme.donut-inset;
+        width: parent.width - 2 * Theme.donut-inset;
+        height: parent.height - 2 * Theme.donut-inset;
+        border-radius: self.width / 2;
+        border-width: Theme.donut-stroke;
+        border-color: root.tint;
+    }
+    if root.share > 0 && root.share < 0.9995 && root.sweep > 0: Path {
+        width: parent.width;
+        height: parent.height;
+        viewbox-width: root.side;
+        viewbox-height: root.side;
+        commands: "M \{root.x0} \{root.y0} A \{root.r} \{root.r} 0 \{root.sweep > 0.5 ? 1 : 0} 1 \{root.x1} \{root.y1}";
+        stroke: root.tint;
+        stroke-width: Theme.donut-stroke;
+    }
+}
+
+// Chip de nutriente informado: quadrado de 6 na cor do nutriente e o texto.
+component Chip inherits Rectangle {
+    in property <AlimentacaoChip> item;
+
+    background: Theme.surface-2;
+    border-radius: Theme.tag-radius;
+    accessible-role: AccessibleRole.text;
+    accessible-label: root.item.label;
+
+    HorizontalLayout {
+        padding-left: Theme.space-s;
+        padding-right: Theme.space-s;
+        padding-top: Theme.space-xs;
+        padding-bottom: Theme.space-xs;
+        spacing: Theme.space-xs;
+        VerticalLayout {
+            alignment: center;
+            Swatch {
+                kind: root.item.kind;
+                small: true;
+            }
+        }
+        Label {
+            text: root.item.label;
+            text-style: Theme.type-micro;
+            vertical-alignment: center;
+        }
+    }
+}
+
+// Cartão de refeição de hoje: horário, nome, descrição de uma linha, kcal à direita e os
+// chips só dos nutrientes informados. Os chips ficam em grade, três por linha (dois quando a
+// largura útil não comporta três). O cartão inteiro abre o sheet em modo edição.
+component MealCard inherits Rectangle {
+    in property <AlimentacaoMeal> item;
+    callback clicked();
+
+    // Largura útil dos chips: o cartão menos o padding e a coluna do horário.
+    property <length> chips-width: root.width - 2 * Theme.meal-card-padding - Theme.meal-time-width - Theme.space-m;
+    property <int> chips-per-row: root.chips-width >= Theme.meal-chips-three-min ? 3 : 2;
+
+    // A altura vem do conteúdo; o layout interno fica com `x`/`y` e largura próprios para a
+    // largura do cartão não depender do número de chips por linha (laço de binding).
+    height: content.preferred-height;
+    background: Theme.surface;
+    border-radius: Theme.radius-row;
+    border-width: Theme.border-thin;
+    border-color: Theme.line;
+    accessible-role: button;
+    accessible-label: root.item.label;
+    accessible-action-default => {
+        root.clicked();
+    }
+
+    TouchArea {
+        clicked => {
+            root.clicked();
+        }
+    }
+    content := VerticalLayout {
+        x: 0px;
+        y: 0px;
+        width: root.width;
+        padding: Theme.meal-card-padding;
+        spacing: Theme.space-s + Theme.space-xxs;
+        HorizontalLayout {
+            spacing: Theme.space-m;
+            Label {
+                width: Theme.meal-time-width;
+                text: root.item.time;
+                text-style: Theme.type-caption;
+                font-weight: Theme.weight-bold;
+                color: Theme.text-muted;
+                vertical-alignment: center;
+            }
+            VerticalLayout {
+                horizontal-stretch: 1;
+                alignment: center;
+                spacing: Theme.space-xxs;
+                Label {
+                    text: root.item.name;
+                    text-style: Theme.type-card-title;
+                    overflow: elide;
+                }
+                if root.item.description != "": Label {
+                    text: root.item.description;
+                    text-style: Theme.type-caption;
+                    color: Theme.text-muted;
+                    overflow: elide;
+                }
+            }
+            VerticalLayout {
+                alignment: center;
+                HorizontalLayout {
+                    spacing: Theme.space-xs;
+                    Label {
+                        text: root.item.kcal;
+                        text-style: Theme.type-button;
+                        vertical-alignment: bottom;
+                    }
+                    if root.item.kcal-unit != "": Label {
+                        text: root.item.kcal-unit;
+                        text-style: Theme.type-caption;
+                        font-weight: Theme.weight-medium;
+                        color: Theme.text-muted;
+                        vertical-alignment: bottom;
+                    }
+                }
+            }
+        }
+        if root.item.chips.length > 0: HorizontalLayout {
+            padding-left: Theme.meal-time-width + Theme.space-m;
+            alignment: start;
+            GridLayout {
+                spacing: Theme.space-s - Theme.space-xxs;
+                for chip[index] in root.item.chips: Chip {
+                    row: floor(index / root.chips-per-row);
+                    col: mod(index, root.chips-per-row);
+                    item: chip;
+                }
+            }
+        }
+    }
+}
+
+// Linha tracejada `Adicionar refeição` (54 de altura): abre o sheet em modo criação.
+component AddMealRow inherits Rectangle {
+    callback clicked();
+
+    height: Theme.add-row-height;
+    accessible-role: button;
+    accessible-label: "Adicionar refeição";
+    accessible-action-default => {
+        root.clicked();
+    }
+
+    DashedFrame {
+        width: parent.width;
+        height: parent.height;
+        radius: Theme.radius-row;
+        tint: Theme.line;
+    }
+    touch := TouchArea {
+        clicked => {
+            root.clicked();
+        }
+    }
+    HorizontalLayout {
+        alignment: center;
+        spacing: Theme.space-s;
+        opacity: touch.pressed ? Theme.opacity-pressed : 1;
+        VerticalLayout {
+            alignment: center;
+            Icon {
+                source: Icons.plus;
+                tint: Theme.accent;
+                size: Theme.icon-m;
+            }
+        }
+        Label {
+            text: "Adicionar refeição";
+            text-style: Theme.type-action;
+            color: Theme.accent;
+            vertical-alignment: center;
+        }
+    }
+}
+
+// Cartão de refeição salva (150 de largura): nome, subtítulo e `+ Adicionar`. O botão tem a
+// altura de 44 do alvo de toque (A9; o desenho tem 36).
+component SavedCard inherits Rectangle {
+    in property <AlimentacaoSaved> item;
+    callback add();
+
+    width: Theme.saved-card-width;
+    background: Theme.surface;
+    border-radius: Theme.radius-button;
+    border-width: Theme.border-thin;
+    border-color: Theme.line;
+
+    VerticalLayout {
+        padding: Theme.space-m;
+        spacing: Theme.space-s;
+        alignment: space-between;
+        VerticalLayout {
+            spacing: Theme.space-xxs;
+            Label {
+                text: root.item.name;
+                text-style: Theme.type-control;
+                wrap: word-wrap;
+            }
+            if root.item.subtitle != "": Label {
+                text: root.item.subtitle;
+                text-style: Theme.type-caption;
+                color: Theme.text-muted;
+                wrap: word-wrap;
+            }
+        }
+        Rectangle {
+            height: Theme.touch-min;
+            border-radius: Theme.radius-chip;
+            background: Theme.food-soft;
+            opacity: add-touch.pressed ? Theme.opacity-pressed : 1;
+            accessible-role: button;
+            accessible-label: "Adicionar " + root.item.name;
+            accessible-action-default => {
+                root.add();
+            }
+
+            add-touch := TouchArea {
+                clicked => {
+                    root.add();
+                }
+            }
+            Label {
+                text: "+ Adicionar";
+                text-style: Theme.type-caption;
+                font-weight: Theme.weight-bold;
+                color: Theme.food-text;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+        }
+    }
+}
+
+// Gráfico dos últimos 7 dias: barras na cor de alimentação (acima da meta, na de gorduras), a
+// de hoje tracejada, e a linha de meta tracejada com o rótulo `meta 2.400`. Dia sem kcal
+// informada não tem barra. Abaixo, a inicial de cada dia.
+component WeekChart inherits Rectangle {
+    in property <[AlimentacaoDay]> days;
+    in property <bool> goal-visible;
+    in property <float> goal-fraction;
+    in property <string> goal-label;
+
+    property <length> gap: Theme.week-chart-gap;
+    property <length> bar-width: (root.width - (root.days.length - 1) * root.gap) / max(root.days.length, 1);
+    property <length> goal-y: Theme.week-chart-height * (1 - root.goal-fraction);
+
+    accessible-role: image;
+
+    VerticalLayout {
+        spacing: Theme.space-s;
+        Rectangle {
+            height: Theme.week-chart-height;
+
+            if root.goal-visible: DashedLine {
+                y: root.goal-y - self.height / 2;
+                width: parent.width;
+                height: Theme.week-goal-line;
+                tint: Theme.goal-line;
+            }
+            if root.goal-visible: Rectangle {
+                x: parent.width - self.width;
+                y: root.goal-y - self.height;
+                width: goal-text.preferred-width + 2 * Theme.space-xs;
+                height: goal-text.preferred-height;
+                background: Theme.surface;
+
+                goal-text := Label {
+                    x: Theme.space-xs;
+                    text: root.goal-label;
+                    text-style: Theme.type-micro;
+                    font-weight: Theme.weight-bold;
+                    color: Theme.text-muted;
+                }
+            }
+            for day[index] in root.days: Rectangle {
+                visible: day.has-data;
+                x: index * (root.bar-width + root.gap);
+                width: root.bar-width;
+                height: max(Theme.bar-height-thin, day.fraction * Theme.week-chart-height);
+                y: Theme.week-chart-height - self.height;
+                background: day.today ? transparent
+                    : day.above-goal ? Theme.macro-fat
+                    : Theme.category-color(Category.food);
+                border-top-left-radius: Theme.week-bar-radius;
+                border-top-right-radius: Theme.week-bar-radius;
+                border-bottom-left-radius: Theme.week-bar-radius-base;
+                border-bottom-right-radius: Theme.week-bar-radius-base;
+                accessible-role: AccessibleRole.text;
+                accessible-label: day.description;
+
+                if day.today && day.has-data: DashedFrame {
+                    width: parent.width;
+                    height: parent.height;
+                    radius: Theme.week-bar-radius;
+                    tint: day.above-goal ? Theme.macro-fat : Theme.category-color(Category.food);
+                }
+            }
+        }
+        HorizontalLayout {
+            spacing: root.gap;
+            for day in root.days: Label {
+                horizontal-stretch: 1;
+                text: day.label;
+                text-style: Theme.type-micro;
+                color: Theme.text-muted;
+                horizontal-alignment: center;
+            }
+        }
+    }
+}
+
+// Linha do Histórico: data, resumo, total e seta. A7 (PROVISÓRIO): sem ação.
+component HistoryRow inherits Rectangle {
+    in property <AlimentacaoHistory> item;
+
+    height: max(Theme.history-row-height, content.preferred-height);
+    accessible-role: AccessibleRole.text;
+    accessible-label: root.item.date + ", " + root.item.summary + ", " + root.item.total;
+
+    Rectangle {
+        y: 0px;
+        height: Theme.border-thin;
+        background: Theme.line;
+    }
+    content := HorizontalLayout {
+        padding-top: Theme.space-s;
+        padding-bottom: Theme.space-s;
+        spacing: Theme.space-m;
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            spacing: Theme.space-xxs;
+            Label {
+                text: root.item.date;
+                text-style: Theme.type-body;
+                font-weight: Theme.weight-semibold;
+            }
+            Label {
+                text: root.item.summary;
+                text-style: Theme.type-caption;
+                color: Theme.text-muted;
+            }
+        }
+        Label {
+            text: root.item.total;
+            text-style: Theme.type-body;
+            font-weight: Theme.weight-bold;
+            vertical-alignment: center;
+        }
+        VerticalLayout {
+            alignment: center;
+            Icon {
+                source: Icons.chevron-right;
+                tint: Theme.text-muted;
+                size: Theme.icon-s;
+            }
+        }
+    }
 }
 
 export component AlimentacaoScreen inherits Rectangle {
     background: Theme.bg;
 
     VerticalLayout {
-        padding-left: Theme.page-x;
-        padding-right: Theme.page-x;
         padding-top: Theme.space-xl;
         spacing: Theme.space-l;
 
-        ScreenHeader {
-            title: "Alimentação";
-            overline: AlimentacaoState.date-label;
-            large: false;
-            leading: HeaderLeading.back;
-            back => {
-                Nav.back();
+        Gutter {
+            ScreenHeader {
+                title: "Alimentação";
+                large: false;
+                leading: HeaderLeading.back;
+                back => {
+                    Nav.back();
+                }
+                VerticalLayout {
+                    alignment: center;
+                    DateButton {
+                        text: AlimentacaoState.date-label;
+                    }
+                }
             }
         }
         Flickable {
@@ -46,48 +738,273 @@ export component AlimentacaoScreen inherits Rectangle {
                 alignment: start;
                 spacing: Theme.space-m;
 
-                SecondaryButton {
-                    text: "Editar metas";
-                    clicked => {
-                        AlimentacaoState.edit-goals();
-                    }
-                }
-                for meal in AlimentacaoState.meals: Rectangle {
-                    background: Theme.surface;
-                    border-radius: Theme.radius-row;
-                    border-width: Theme.border-thin;
-                    border-color: Theme.line;
-                    accessible-role: button;
-                    accessible-label: meal.name + ", " + meal.summary;
-                    accessible-action-default => {
-                        Nav.open-meal-sheet(meal.id);
-                    }
-
-                    TouchArea {
-                        clicked => {
-                            Nav.open-meal-sheet(meal.id);
+                if AlimentacaoState.error != "": Gutter {
+                    Card {
+                        Label {
+                            text: AlimentacaoState.error;
+                            text-style: Theme.type-body;
+                            color: Theme.missed;
+                            wrap: word-wrap;
                         }
                     }
-                    VerticalLayout {
-                        padding: Theme.space-m;
-                        spacing: Theme.space-xs;
+                }
+
+                // Calorias do dia.
+                Gutter {
+                    HeroCard {
+                        content-padding: Theme.space-xl;
+                        HorizontalLayout {
+                            spacing: Theme.space-xl;
+                            Rectangle {
+                                width: Theme.kcal-ring;
+                                height: Theme.kcal-ring;
+                                ProgressRing {
+                                    x: (parent.width - self.width) / 2;
+                                    y: (parent.height - self.height) / 2;
+                                    value: AlimentacaoState.kcal-fraction;
+                                    ring-size: RingSize.large;
+                                    tint: Theme.category-color(Category.food);
+                                    accessible-label: AlimentacaoState.kcal-label;
+                                    Label {
+                                        text: AlimentacaoState.kcal-total;
+                                        text-style: Theme.type-screen-title;
+                                        horizontal-alignment: center;
+                                    }
+                                    Label {
+                                        text: AlimentacaoState.kcal-goal-text;
+                                        text-style: Theme.type-caption;
+                                        color: Theme.text-muted;
+                                        horizontal-alignment: center;
+                                    }
+                                }
+                            }
+                            VerticalLayout {
+                                horizontal-stretch: 1;
+                                alignment: center;
+                                spacing: Theme.space-m;
+                                VerticalLayout {
+                                    spacing: Theme.space-xxs;
+                                    Label {
+                                        text: "Restam";
+                                        text-style: Theme.type-caption;
+                                        color: Theme.text-muted;
+                                    }
+                                    Label {
+                                        text: AlimentacaoState.remaining;
+                                        text-style: Theme.type-figure;
+                                    }
+                                }
+                                VerticalLayout {
+                                    spacing: Theme.space-xxs;
+                                    Label {
+                                        text: "Refeições";
+                                        text-style: Theme.type-caption;
+                                        color: Theme.text-muted;
+                                    }
+                                    Label {
+                                        text: AlimentacaoState.meals-count;
+                                        text-style: Theme.type-figure;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Nutrientes registrados: só os que têm valor no dia.
+                if AlimentacaoState.nutrients.length > 0: Gutter {
+                    Card {
+                        content-spacing: Theme.space-l;
                         Label {
-                            text: meal.name;
+                            text: "Nutrientes registrados";
                             text-style: Theme.type-card-title;
                         }
-                        Label {
-                            text: meal.summary;
-                            text-style: Theme.type-caption;
-                            color: Theme.text-muted;
+                        for item in AlimentacaoState.nutrients: NutrientRow {
+                            item: item;
                         }
                     }
                 }
-            }
-        }
-        PrimaryButton {
-            text: "Adicionar refeição";
-            clicked => {
-                Nav.open-meal-sheet(0);
+
+                // Distribuição de macros por kcal derivadas.
+                if AlimentacaoState.distribution-visible: Gutter {
+                    Card {
+                        HorizontalLayout {
+                            spacing: Theme.space-l + Theme.space-xxs;
+                            VerticalLayout {
+                                alignment: center;
+                                Rectangle {
+                                    width: Theme.donut-size;
+                                    height: Theme.donut-size;
+                                    accessible-role: image;
+                                    accessible-label: AlimentacaoState.distribution-label;
+                                    for share in AlimentacaoState.shares: DonutSegment {
+                                        start: share.start;
+                                        share: share.share;
+                                        tint: MacroColor.of(share.kind);
+                                    }
+                                }
+                            }
+                            VerticalLayout {
+                                horizontal-stretch: 1;
+                                alignment: center;
+                                spacing: Theme.space-s + Theme.space-xxs;
+                                Label {
+                                    text: "Distribuição";
+                                    text-style: Theme.type-card-title;
+                                }
+                                for share in AlimentacaoState.shares: HorizontalLayout {
+                                    spacing: Theme.space-s;
+                                    VerticalLayout {
+                                        alignment: center;
+                                        Swatch {
+                                            kind: share.kind;
+                                        }
+                                    }
+                                    Label {
+                                        horizontal-stretch: 1;
+                                        text: share.name;
+                                        text-style: Theme.type-control;
+                                        font-weight: Theme.weight-regular;
+                                        vertical-alignment: center;
+                                    }
+                                    Label {
+                                        text: share.percent;
+                                        text-style: Theme.type-control;
+                                        font-weight: Theme.weight-bold;
+                                        vertical-alignment: center;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Refeições de hoje.
+                Gutter {
+                    top: Theme.space-m;
+                    VerticalLayout {
+                        spacing: Theme.space-s + Theme.space-xxs;
+                        HorizontalLayout {
+                            Label {
+                                horizontal-stretch: 1;
+                                text: "Refeições de hoje";
+                                text-style: Theme.type-section;
+                                vertical-alignment: bottom;
+                            }
+                            Label {
+                                text: "Toque para editar";
+                                text-style: Theme.type-caption;
+                                color: Theme.text-muted;
+                                vertical-alignment: bottom;
+                            }
+                        }
+                        VerticalLayout {
+                            spacing: Theme.space-s;
+                            for meal in AlimentacaoState.meals: MealCard {
+                                item: meal;
+                                clicked => {
+                                    Nav.open-meal-sheet(meal.id);
+                                }
+                            }
+                            AddMealRow {
+                                clicked => {
+                                    // 0 = nova refeição (modo criação).
+                                    Nav.open-meal-sheet(0);
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Refeições salvas: rolagem horizontal.
+                if AlimentacaoState.saved.length > 0: VerticalLayout {
+                    padding-top: Theme.space-m;
+                    spacing: Theme.space-s + Theme.space-xxs;
+                    Gutter {
+                        HorizontalLayout {
+                            Label {
+                                horizontal-stretch: 1;
+                                text: "Refeições salvas";
+                                text-style: Theme.type-card-title;
+                                vertical-alignment: bottom;
+                            }
+                            Label {
+                                text: "Adicione com um toque";
+                                text-style: Theme.type-caption;
+                                color: Theme.text-muted;
+                                vertical-alignment: bottom;
+                            }
+                        }
+                    }
+                    Flickable {
+                        height: saved-row.preferred-height;
+                        content-width: saved-row.preferred-width + 2 * Theme.page-x;
+                        content-height: self.height;
+                        interactive: true;
+
+                        saved-row := HorizontalLayout {
+                            x: Theme.page-x;
+                            spacing: Theme.space-s;
+                            for item in AlimentacaoState.saved: SavedCard {
+                                item: item;
+                                add => {
+                                    AlimentacaoState.add-saved(item.id);
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Últimos 7 dias.
+                Gutter {
+                    top: Theme.space-m;
+                    Card {
+                        HorizontalLayout {
+                            Label {
+                                horizontal-stretch: 1;
+                                text: "Últimos 7 dias";
+                                text-style: Theme.type-card-title;
+                                vertical-alignment: bottom;
+                            }
+                            Label {
+                                text: AlimentacaoState.average-label;
+                                text-style: Theme.type-caption;
+                                color: Theme.text-muted;
+                                vertical-alignment: bottom;
+                            }
+                        }
+                        WeekChart {
+                            days: AlimentacaoState.days;
+                            goal-visible: AlimentacaoState.goal-visible;
+                            goal-fraction: AlimentacaoState.goal-fraction;
+                            goal-label: AlimentacaoState.goal-label;
+                            accessible-label: AlimentacaoState.chart-label;
+                        }
+                    }
+                }
+
+                // Histórico.
+                if AlimentacaoState.history.length > 0: Gutter {
+                    Card {
+                        content-padding: 0px;
+                        content-spacing: 0px;
+                        VerticalLayout {
+                            padding-left: Theme.space-l;
+                            padding-right: Theme.space-l;
+                            padding-top: Theme.space-s;
+                            Label {
+                                text: "Histórico";
+                                text-style: Theme.type-card-title;
+                            }
+                            Rectangle {
+                                height: Theme.space-xs;
+                            }
+                            for row in AlimentacaoState.history: HistoryRow {
+                                item: row;
+                            }
+                        }
+                    }
+                }
             }
         }
     }

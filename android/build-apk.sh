@@ -112,9 +112,10 @@ if ((SKIP_RUST == 0)); then
     for abi in "${ABIS[@]}"; do
         ndk_args+=(-t "${abi}")
     done
-    # --platform alinha o nível de API do NDK ao minSdk.
+    # --platform alinha o nível de API do NDK ao minSdk. --lib evita compilar o binário de
+    # desktop (crates/ritmo/src/main.rs), que não serve para nada no Android.
     echo "==> cargo ndk (${ABIS[*]}) -> ${JNILIBS_DIR}"
-    cargo ndk "${ndk_args[@]}" --platform "${MIN_SDK}" -o "${JNILIBS_DIR}" build -p ritmo --release
+    cargo ndk "${ndk_args[@]}" --platform "${MIN_SDK}" -o "${JNILIBS_DIR}" build -p ritmo --lib --release
 fi
 
 # --- Gradle ---------------------------------------------------------------------------------

@@ -13,6 +13,13 @@ pub(super) struct TemplatesData {
     templates: Vec<Template>,
 }
 
+impl TemplatesData {
+    /// Apagar todos os dados: fica só o que é embutido (`builtin`).
+    pub(super) fn remove_user_templates(&mut self) {
+        self.templates.retain(|t| t.builtin);
+    }
+}
+
 impl TemplateRepo for MemoryStore {
     fn templates(&self) -> AppResult<Vec<Template>> {
         Ok(self.data().templates.templates.clone())

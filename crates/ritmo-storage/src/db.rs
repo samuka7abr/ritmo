@@ -13,7 +13,10 @@ use crate::StorageError;
 
 /// Migrations embutidas, em ordem. A versão do esquema (`PRAGMA user_version`) é a posição
 /// da última aplicada. Nunca editar uma migration já aplicada: acrescentar outra no fim.
-const MIGRATION_LIST: &[M<'static>] = &[M::up(include_str!("../migrations/0001_initial.sql"))];
+const MIGRATION_LIST: &[M<'static>] = &[
+    M::up(include_str!("../migrations/0001_initial.sql")),
+    M::up(include_str!("../migrations/0400_daily_aggregates.sql")),
+];
 const MIGRATIONS: Migrations<'static> = Migrations::from_slice(MIGRATION_LIST);
 
 /// Versão do esquema que este build conhece (número de migrations embutidas).

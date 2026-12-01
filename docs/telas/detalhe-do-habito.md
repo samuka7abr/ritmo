@@ -39,7 +39,7 @@ Fonte: [DESIGN.md §5.4](../ritmo-design-handoff/DESIGN.md) · [screens/HabitDet
    | `Dependência` | `Após Estudos · Inglês` |
    | `Período` | `12 mar 2026 · sem término` |
 
-9. **Ações.** Grade de quatro botões (64 de altura): `Editar`, `Duplicar`, `Pausar`, `Arquivar`. Abaixo, `Excluir hábito` (48 de altura, texto e ícone em missed, borda missed-soft).
+9. **Ações.** Grade de quatro botões (64 de altura): `Editar`, `Duplicar`, `Pausar`, `Arquivar`. Abaixo, `Excluir hábito` (texto e ícone em missed, borda missed-soft; altura 52, decisão D12: botão 52, e não os 48 do `.dc.html`).
 
 ## Interações
 
@@ -49,12 +49,12 @@ Fonte: [DESIGN.md §5.4](../ritmo-design-handoff/DESIGN.md) · [screens/HabitDet
 | ✎ | [Formulário](formulario-de-habito.md) em modo edição |
 | ⋮ | Sheet Ações do hábito ([estados-especiais.md](estados-especiais.md)) |
 | `Editar` | Formulário em modo edição |
-| `Duplicar` | cópia do hábito (ver Em aberto sobre o Formulário) |
-| `Pausar` | pausa o hábito ([ciclo-de-vida.md](../dominio/ciclo-de-vida.md)) |
-| `Arquivar` | arquiva o hábito |
+| `Duplicar` | Formulário em modo duplicação (PROVISÓRIO, ver Em aberto). Desabilitado em água e alimentação (D4) |
+| `Pausar` | pausa o hábito ([ciclo-de-vida.md](../dominio/ciclo-de-vida.md)); a tela fica e já vem atualizada. Vira `Retomar` se pausado; desabilitado se arquivado |
+| `Arquivar` | arquiva o hábito, e a tela fica atualizada. Vira `Restaurar` se arquivado |
 | `Excluir hábito` | diálogo de exclusão ([estados-especiais.md](estados-especiais.md)) |
 
-Pausar e arquivar levam a Hábitos no `.dc.html` e não têm confirmação desenhada.
+Pausar e arquivar levam a Hábitos no `.dc.html` e não têm confirmação desenhada. Aqui não há confirmação nem snackbar, e a tela continua aberta com o novo status (ver Em aberto).
 
 Quem chega aqui: Dashboard (hábito que não é treino, alimentação nem hidratação), Hábitos, Analytics e o item "Ver histórico" do sheet de ações.
 
@@ -65,17 +65,20 @@ Quem chega aqui: Dashboard (hábito que não é treino, alimentação nem hidrat
 | Nome, descrição, ícone, cor, categoria | `habit` |
 | Selos e linhas de Configuração | `habit`: `tracking`, `unit`, `frequency`, `weekdays_mask`, `time_of_day`, `goal_min`, `goal_ideal`, `start_date`, `end_date`, `reminder`, `habit_dependency`. Alimentação: metas derivadas de `nutrition_goal` (decisão D5) |
 | Estado do hábito em cada dia (barras, mapa, selos do histórico) | [estado-do-habito.md](../dominio/estado-do-habito.md). Ideal, mínima e não cumprido saem da comparação de `habit_log.value` com `goal_ideal` e `goal_min` (decisão D2: dia passado abaixo da mínima é não cumprido). Sem `goal_min`, vale mínima = ideal (decisão D3). |
-| Valores do histórico | `habit_log.value` por data |
-| `Registrado às` | `habit_log.updated_at` (único horário do registro no schema) |
+| Valores do histórico | progresso do dia no mecanismo do hábito (`habit_log.value`, subtarefas feitas, água em ml, kcal) |
+| `Registrado às` | `habit_log.updated_at` (checkbox e valor); última marcação (subtarefas); último toque de água ou última refeição (hidratação e alimentação) |
 | Dependência | `habit_dependency` ([subtarefas-e-dependencias.md](../dominio/subtarefas-e-dependencias.md)) |
-| Taxa de conclusão, sequência do hábito, total e média | [dia-e-sequencia.md](../dominio/dia-e-sequencia.md) e [estado-do-habito.md](../dominio/estado-do-habito.md) |
+| Taxa de conclusão | `rate::completion_rate` ([dia-e-sequencia.md](../dominio/dia-e-sequencia.md)), a mesma da lista de Hábitos |
+| Sequência, recorde, total, média, mapa do mês e histórico | `ritmo_domain::habit_stats`, a partir do estado do dia que o motor já calcula |
 
 Dias não programados e pulados não entram na taxa nem no gráfico como não cumpridos.
 
+Código: caso de uso `ritmo_app::usecases::habit_detail::load` (tudo numa leitura), regras puras em `ritmo_domain::habit_stats` e textos em `crates/ritmo-ui/src/screens/detalhe_do_habito/text.rs`. O `.slint` só exibe.
+
 ## Estados
 
-- **Hábito pausado ou arquivado.** Não há variação desenhada. O histórico é mantido ([ciclo-de-vida.md](../dominio/ciclo-de-vida.md)). Os botões `Pausar` e `Arquivar` nesses casos estão em Em aberto.
-- **Sem registros.** Não desenhado (ver Em aberto).
+- **Hábito pausado ou arquivado.** O histórico é mantido ([ciclo-de-vida.md](../dominio/ciclo-de-vida.md)). A identidade ganha um selo `Pausado` ou `Arquivado`, e os botões mudam (P17, ver Em aberto).
+- **Sem registros.** A tela inteira funciona: sequência `0 dias`, total `0`, média `—` se não houver dia contado, barras vazias, mapa só com não cumpridos, e histórico com `Sem registro` (P15).
 - **Carregando.** Não há. Dados locais.
 - **Erro de validação.** Não se aplica. A edição acontece no Formulário.
 
@@ -85,15 +88,19 @@ Dias não programados e pulados não entram na taxa nem no gráfico como não cu
 
 ## Divergências / Em aberto
 
-- **Só o exemplo de Leitura está desenhado.** Rótulos como `Total lido` e `Páginas por dia` são específicos de quantidade em páginas. Para os outros mecanismos não há desenho: checkbox (sem valor nem metas), subtarefas (`x/N`), duração, contador, hidratação e alimentação. Quais tiles, que gráfico e que histórico mostrar? O rótulo genérico do tile é `Total acumulado` (§5.4).
-- **Sequência e recorde por hábito.** O §6.3 define sequência só para o dia (todos os hábitos). A sequência individual (`9 dias`, `Recorde: 41 dias`) não tem regra. Como se calcula?
-- **Média diária e total.** A média conta todos os dias desde o início, só os programados ou só os com registro? O total soma `habit_log.value` desde `start_date`.
-- **Selo `Registrado às`.** Parece vir de `habit_log.updated_at`, que muda a cada atualização do dia. Confirmar. Para hábito checkbox o horário vale como horário da marcação?
-- **Histórico incompleto.** O exemplo mostra 6 linhas que pulam dias (de sexta 27 direto para sábado 21). Mostra só os últimos N, só exceções, ou todos com paginação? Não definido.
-- **Mapa do mês.** Só tem três estados (ideal, mínima, não cumprido). Dia não programado, futuro e pulado não estão desenhados. Navegar entre meses também não.
-- **Lembrete.** O texto `21:00 · 30 min antes` parece derivado (horário do hábito menos horário do lembrete). O schema guarda `time` e `only_if_pending`. Confirmar em [lembretes.md](../dominio/lembretes.md). O Formulário mostra `Se ainda estiver pendente` para o caso `only_if_pending`. O texto de um lembrete por intervalo (`reminder.interval_minutes` com janela `window_start`–`window_end`, decisão D7, ver [../decisoes.md](../decisoes.md); o seed de hidratação é a cada 120 min, 09:00–21:00) também não está desenhado.
-- **Dependência.** O Detalhe diz `Após Estudos · Inglês`. O Dashboard diz `Depois de <hábito>`. Unificar em `Depois de`, que é o texto do §5.1.
-- **Duplicar abre o Formulário no `.dc.html`.** O §6.8 descreve cópia direta com nome `<nome> (cópia)`. Confirmar.
-- **Pausar e Arquivar em hábito já pausado ou arquivado.** Os botões viram `Retomar` e `Restaurar` (como na lista de Hábitos)? Não desenhado.
+Itens marcados **PROVISÓRIO (sessão C)** estão implementados como descrito e valem até o usuário decidir; ao decidir, remova a marca e o item. A numeração Pn é a do plano da sessão C.
+
+- **PROVISÓRIO (sessão C): P10, sequência e recorde por hábito.** As regras da sequência do dia (§6.3) aplicadas a um hábito só: dia programado, não pulado e com a mínima atingida cumpre; programado sem a mínima falha; não programado, pulado ou pausado é neutro (não soma nem quebra); hoje em andamento não quebra. O recorde é a maior corrida pela mesma regra. Implementação: `habit_stats::habit_streaks`, que reusa `day::streaks` com um dia de um hábito só.
+- **PROVISÓRIO (sessão C): P11, taxa de conclusão.** Concluídos sobre programados não pulados dos últimos 30 dias até hoje (`rate::completion_rate`: hoje entra só se concluído; parcial não conta como concluído). A legenda `+N p.p. vs <mês anterior>` compara a taxa já arredondada com a do mês calendário anterior inteiro; sem dia contável no mês anterior, a legenda some. Delta negativo usa `-N`, em missed; zero usa `0 p.p.`, em muted.
+- **PROVISÓRIO (sessão C): P12, total, média e dias concluídos.** Total = soma do progresso diário desde `start_date` até hoje. Média = total ÷ dias programados e não pulados já passados, mais hoje (hoje entra mesmo sem registro, então a média sobe ao longo do dia). A legenda da média compara com as metas: `Acima da meta ideal`, `Na meta ideal`, `Abaixo da meta ideal` ou `Abaixo da meta mínima`. Rótulo do tile de total: `Total lido` quando a unidade começa com `pág`, senão `Total acumulado`; unidade `páginas` aparece como `págs` nos valores e por extenso na Configuração. Checkbox e subtarefas: o tile de total vira `Dias concluídos` (contagem de dias com a meta ideal) e o de média vira `Dias na meta` (% dos dias contados com a mínima atingida, legenda `dos dias programados`). Sem dia contado, `—`.
+- **PROVISÓRIO (sessão C): P13, gráfico dos últimos 14 dias.** O valor é o progresso do dia no mecanismo (checkbox 0 ou 1, subtarefas feitas, água em L ou oz, kcal ou kJ). Título `<Unidade> por dia` (`Páginas por dia`, `Minutos por dia`, `Horas por dia`, `Subtarefas por dia`, `Água por dia`, `Calorias por dia`); checkbox é `Conclusão por dia` e não tem linhas de meta. Barra cheia na cor da categoria = meta ideal, clara = entre a mínima e a ideal, `missed` = abaixo da mínima (com um toco de 4 mesmo sem registro, para a falha aparecer pela forma), `text-muted` = hoje em andamento. Dia não programado ou pulado não tem barra, só o número. A escala vai até o maior valor ou meta mais 10% de folga; mínima igual à ideal (D3) vira uma linha só (`ideal N`).
+- **PROVISÓRIO (sessão C): P14, mapa do mês.** Só o mês atual, sem navegação. Estados: ideal (cheia, número sobre a cor), mínima (fundo suave e borda na cor do hábito), não cumprido (chapada em `surface-2`), hoje pendente (só borda `text-muted`), e não programado, pulado ou futuro (tracejado). A legenda `Ideal`, `Mínima`, `Não cumprido` abaixo da grade não está no `.dc.html`: ela existe para o mapa não depender só de cor (regra 5 do CLAUDE.md), junto com o rótulo acessível de cada célula (`12 de novembro: meta ideal`). A grade tem 10 colunas, e a última linha é completada com vagas vazias. `N de M dias na meta` usa a contagem do calendário (P22) para este hábito: dias fechados com a mínima atingida sobre dias fechados programados, e hoje só se já cumprido; sem dia fechado, `Sem dias fechados`.
+- **PROVISÓRIO (sessão C): P15, histórico.** Os últimos 10 dias programados (hoje incluído), do mais novo para o mais antigo, um por linha, inclusive sem registro (selo `Não cumprido`, hora `Sem registro`, valor `—`). Pulado: selo `Pulado`. Hoje com a mínima atingida: `Mínima`; hoje sem ela: `Pendente`. O selo de 76 de largura diz o estado em texto; a cor só reforça. Dias de pausa ficam de fora (não programados). Valor de checkbox: `Feito`; de subtarefas: `3/5`.
+- **PROVISÓRIO (sessão C): `Registrado às`.** Vem de `habit_log.updated_at`, que muda a cada atualização do dia (inclusive concluir manualmente e pular). Para checkbox vale como a hora da marcação. Subtarefas usam a última marcação do dia; hidratação, o último toque; alimentação, a última refeição. Exige o método de porta `LogRepo::habit_log_times`, acrescentado de forma aditiva (memória e SQLite).
+- **PROVISÓRIO (sessão C): P16, Configuração.** `Lembrete local`: horário único `HH:MM · N min antes` (se anterior ao horário do hábito, com N em minutos) ou `HH:MM`; vários, separados por vírgula; por intervalo `A cada 2 h · 09:00–21:00` (ou `A cada 90 min`); só entram os lembretes ligados; sem nenhum, `Desligado`. `Dependência`: `Depois de <nome>` (vários separados por vírgula), sem: `Nenhuma`. `Período`: `12 mar 2026 · sem término` ou `12 mar 2026 – 30 nov 2026`. `Frequência`: `Diária · todos os dias`, `Semanal · Seg a Sex`, `Mensal · dias 1, 15`. `Horário` sem horário: `Sem horário`. `Meta mínima / ideal` mostra as metas efetivas (D3, D5) na unidade do mecanismo (`10 / 20 páginas`, `2,4 / 3 L`, `1.920 / 2.400 kcal`, `4 / 5 subtarefas`), uma só se forem iguais (`45 min`), `Sem meta` se nenhuma, e a linha some em checkbox (não há meta a configurar). A recorrência do selo é `Diário` quando todos os dias.
+- **PROVISÓRIO (sessão C): P17 e selo de status.** Hábito pausado: `Pausar` vira `Retomar` e `Arquivar` continua (P2). Arquivado: `Arquivar` vira `Restaurar` e `Pausar` fica desabilitado. Duplicar fica desabilitado em água e alimentação (D4). O que cada toque faz é decidido pelo status no momento do toque. Hábito pausado ou arquivado ganha um selo `Pausado` ou `Arquivado` em linha própria, abaixo dos selos (o `.dc.html` não desenha esse caso).
+- **PROVISÓRIO (sessão C): Pausar, Arquivar, Retomar e Restaurar ficam na tela.** No `.dc.html` levam a Hábitos. Aqui a tela fica aberta e já atualizada, sem confirmação nem snackbar (P8, P18).
+- **PROVISÓRIO (sessão C): Duplicar abre o Formulário em modo duplicação**, como no `.dc.html` (`Nav.open-form-duplicate`). A P3 (cópia direta, nome `<nome> (cópia)`) vale no sheet Ações do hábito. O §6.8 descreve cópia direta; confirmar qual vale no Detalhe.
+- **PROVISÓRIO (sessão C): medidas e tipos sem token.** Altura do gráfico (150), da célula do mapa (28), da linha do histórico (52), da Configuração (46), do botão de ação (64) e largura do selo (76) ficam como medidas locais do `.slint`, tiradas do `.dc.html`. O nome usa `type-screen-title` (28) no lugar dos 26 do design, que não tem token. Cada tile mostra o valor numa única string em `type-stat`, e um valor muito longo (por exemplo o total de kcal depois de muitos meses) é cortado com reticências.
 - **Exemplo com horário futuro.** O histórico do exemplo registra `Hoje, 30 nov` às 21:48, e o design fixa "hoje" em 16h40. É inconsistência do dado fictício, sem efeito na implementação.
 - **Origem pelo Analytics.** O §4 não lista esse caminho. O `.dc.html` de [Analytics](analytics.md) o desenha.

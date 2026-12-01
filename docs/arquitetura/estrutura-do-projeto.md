@@ -72,10 +72,10 @@ Traits definidas na Aplicação (`crates/ritmo-app/src/ports/`, um arquivo por �
 | `SettingsRepo`: `setting` (texto por chave) | `ports/settings.rs` | idem |
 | `TemplateRepo`: `template` | `ports/templates.rs` | idem |
 | `Clock`: data e hora local | `ports/clock.rs` | `SystemClock` (`chrono::Local`, na Aplicação por ser borda); `FixedClock` nos testes e no seed |
-| `Platform`: alarmes (`ScheduledAlarm` do domínio), tema do sistema, vibração | `ports/platform.rs` | Ponte Android; `NullPlatform` (só registra) fora do Android |
-| Seletor de arquivos | a criar com o backup (onda 2) | Ponte Android; implementação neutra fora do Android |
+| `BackupRepo`: exportar (`VACUUM INTO`), importar (valida e troca o banco), apagar os dados do usuário, tamanho e contagem de registros | `ports/backup.rs` | Persistência (SQLite); `MemoryStore` nos testes (arquivo marcador) |
+| `Platform`: alarmes (`ScheduledAlarm` do domínio), tema do sistema, vibração, pasta de temporários (`scratch_dir`), seletor de arquivos de backup (`save_backup_file`, `open_backup_file`) e permissão de notificações (`notifications_allowed`, `request_notification_permission`) | `ports/platform.rs` | Ponte Android; `NullPlatform` (só registra, com respostas programáveis para os seletores) fora do Android. Os métodos do seletor e da permissão têm implementação padrão ("cancelou" / "permitido"), então a ponte Android e a do desktop os implementam depois |
 
-`Store` (`ports/mod.rs`) é `HabitRepo + LogRepo + WaterRepo + NutritionRepo + SettingsRepo + TemplateRepo + Send`, com implementação automática para quem implementa as seis. `App` (`app.rs`) guarda `Box<dyn Store>`, `Box<dyn Clock>` e `Box<dyn Platform>` e não tem lógica: os casos de uso são funções livres `pub fn caso(app: &App, ...)` em `usecases/<área>.rs`.
+`Store` (`ports/mod.rs`) é `HabitRepo + LogRepo + WaterRepo + NutritionRepo + SettingsRepo + TemplateRepo + BackupRepo + AggregateRepo + Send`, com implementação automática para quem implementa as oito. `App` (`app.rs`) guarda `Box<dyn Store>`, `Box<dyn Clock>` e `Box<dyn Platform>` e não tem lógica: os casos de uso são funções livres `pub fn caso(app: &App, ...)` em `usecases/<área>.rs`.
 
 Contrato para quem implementa as portas de dados (SQLite):
 
