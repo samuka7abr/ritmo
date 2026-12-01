@@ -86,6 +86,16 @@ pub trait AggregateRepo {
     /// Apaga todo o cache (depois de importar um backup, ou como manutenção).
     fn clear_aggregates(&self) -> AppResult<()>;
 
+    /// Marca de escrita alheia: muda sempre que **outra** conexão confirma uma escrita no
+    /// mesmo banco (`PRAGMA data_version` no SQLite); as escritas desta conexão não a mudam.
+    /// Quem calcula o cache numa conexão própria compara a marca antes e depois para saber se
+    /// gravou por cima de uma invalidação. `None` = não há outras conexões (memória).
+    ///
+    /// Aditivo, com implementação padrão.
+    fn foreign_write_marker(&self) -> AppResult<Option<i64>> {
+        Ok(None)
+    }
+
     /// Total de cada nutriente por dia (`v_daily_nutrient`), só dias e
     /// nutrientes informados (ausente nunca vira 0), por data e nutriente.
     fn nutrient_totals_between(

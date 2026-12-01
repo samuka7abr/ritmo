@@ -287,6 +287,36 @@ mod tests {
     }
 
     #[test]
+    fn warming_drops_the_cache_if_another_connection_wrote_meanwhile() {
+        let db = seeded();
+        let ui = open(&db.0, clock(), Box::new(NullPlatform::new())).expect("abre a da UI");
+        let worker = open(&db.0, clock(), Box::new(NullPlatform::new())).expect("abre a do cache");
+        let first = ritmo_app::testing::date(2025, 1, 1);
+
+        // A UI escreve depois de o aquecimento ler e gravar o cache: o que ele gravou pode ser
+        // velho, então não fica. A escrita é uma configuração, que não tem trigger de cache:
+        // só a marca de escrita alheia pode apagar o cache aqui.
+        ritmo_app::usecases::analytics::warm_up_observed(&worker, || {
+            ritmo_app::usecases::settings::update_settings(&ui, |s| s.haptics = !s.haptics)
+                .expect("a UI grava");
+        })
+        .expect("aquece");
+        let cached = ui
+            .store()
+            .day_aggregates_between(first, REFERENCE_DATE)
+            .expect("lê");
+        assert!(cached.is_empty(), "cache apagado: a tela recalcula");
+
+        // Sem escrita alheia no meio, o cache fica.
+        ritmo_app::usecases::analytics::warm_up(&worker).expect("aquece");
+        let cached = ui
+            .store()
+            .day_aggregates_between(first, REFERENCE_DATE)
+            .expect("lê");
+        assert!(!cached.is_empty());
+    }
+
+    #[test]
     fn two_connections_share_the_file_the_ui_may_have_open() {
         let db = seeded();
         // A conexão da UI continua aberta enquanto o receptor trabalha (WAL).

@@ -177,10 +177,28 @@ pub fn ensure_aggregates(app: &App, from: NaiveDate, to: NaiveDate) -> AppResult
 /// ano anterior (período Ano e a comparação com o ano anterior). Com o cache vazio é a leitura
 /// mais cara (docs/arquitetura/performance.md); a composição roda isto numa thread própria ao
 /// abrir o app.
+///
+/// Rodando numa conexão própria, uma escrita da UI pode cair entre a leitura do cache e a
+/// gravação: o trigger apaga linhas que ainda não existem e o aquecimento grava por cima a linha
+/// velha. Por isso a marca de escrita alheia (`foreign_write_marker`) é lida antes e depois; se
+/// mudou, o cache todo é apagado e a tela recalcula o que precisar.
 pub fn warm_up(app: &App) -> AppResult<()> {
+    warm_up_observed(app, || {})
+}
+
+/// `warm_up` com `between` rodando depois de gravar o cache e antes de reler a marca. Só para
+/// testes simularem a escrita de outra conexão nesse intervalo.
+#[doc(hidden)]
+pub fn warm_up_observed(app: &App, between: impl FnOnce()) -> AppResult<()> {
+    let before = app.store().foreign_write_marker()?;
     let today = app.today();
     let from = NaiveDate::from_ymd_opt(today.year() - 1, 1, 1).unwrap_or(today);
-    ensure_aggregates(app, from, today)
+    ensure_aggregates(app, from, today)?;
+    between();
+    if app.store().foreign_write_marker()? != before {
+        clear_aggregates(app)?;
+    }
+    Ok(())
 }
 
 /// Apaga todo o cache de agregados. Quem substitui os dados (importar backup)
