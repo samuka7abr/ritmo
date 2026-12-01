@@ -210,16 +210,19 @@ Exportar e importar backup usam o seletor de arquivos do Android (DESIGN.md §6.
 
 O Rust entrega um arquivo temporário em `Platform::scratch_dir` (a pasta de cache do app) e o Kotlin o copia para o `content://` escolhido; na importação, copia o escolhido para o temporário. O MIME da exportação é `application/octet-stream` para o sistema não acrescentar extensão ao nome sugerido.
 
-### Pendente: o seletor bloqueia a thread que o chama, e a UI não pode ser essa thread
+### O seletor roda fora da thread da UI
 
-A porta é síncrona (`save_backup_file` e `open_backup_file` devolvem o resultado) e a implementação do Kotlin **espera o resultado com um trinco** (`CountDownLatch`), que `MainActivity.onActivityResult` libera. Isso funciona para quem não é a thread da UI do Rust. **Na thread da UI trava o app**, porque o `android-activity` (0.6.1, `native_activity/glue.rs`, `set_activity_state`) faz a thread Java principal esperar, em `onPause` e `onStop`, que a thread do app (a de `android_main`, onde roda o loop do Slint e onde Configurações chama `export_backup`) confirme o novo estado. Ao abrir o seletor o sistema pausa a Activity; a thread do app está parada esperando o resultado, que só chega pela thread principal, que por sua vez espera a do app. Impasse até o sistema matar o app por ANR.
+A implementação do Kotlin **espera o resultado com um trinco** (`CountDownLatch`), que `MainActivity.onActivityResult` libera: o seletor bloqueia a thread que o chama. **Na thread da UI isso travaria o app**, porque o `android-activity` (0.6.1, `native_activity/glue.rs`, `set_activity_state`) faz a thread Java principal esperar, em `onPause` e `onStop`, que a thread do app (a de `android_main`, onde roda o loop do Slint) confirme o novo estado. Ao abrir o seletor o sistema pausa a Activity; a thread do app estaria parada esperando o resultado, que só chega pela thread principal, que por sua vez espera a do app. Impasse até o sistema matar o app por ANR.
 
-Por isso `AndroidPlatform` hoje **recusa** o seletor na thread da UI (`AppError::Platform`, constante `BLOCKING_PICKER_ON_UI_THREAD = false`): exportar e importar backup **não funcionam no Android** até que uma destas mudanças seja feita (ambas fora dos arquivos da ponte, então dependem do orquestrador):
+Por isso exportar e importar rodam em três etapas, e só a do meio sai da thread da UI:
 
-1. Rodar `export_backup` e `import_backup` fora da thread da UI (uma thread de trabalho com o próprio `App`, e devolver o resultado à UI com `slint::invoke_from_event_loop`). A importação troca o banco da conexão aberta, então a conexão da UI precisa participar; é o caminho mais invasivo.
-2. Tornar a porta assíncrona: `save_backup_file` e `open_backup_file` devolvem "pendente" e um evento de conclusão chega depois, pela thread da UI, para os casos de uso gravarem `backup.last_at` ou importarem o arquivo. A Configurações teria de tratar o estado "aguardando o seletor".
+1. Na thread da UI: `backup::start_export` copia o banco para o temporário (ou `backup::start_import` reserva o temporário).
+2. Numa thread própria (`ritmo-seletor`): o seletor, por `Platform::background_picker`, um `BackupPicker` (`Send`) que o `AndroidPlatform` cria com a mesma `JavaVM` e o mesmo contexto. O `App` (não é `Sync`) e o banco ficam na thread da UI.
+3. De volta à thread da UI, por `slint::invoke_from_event_loop`: `backup::finish_export` (apaga o temporário e grava `backup.last_at` se salvou) ou `backup::finish_import` (valida, troca o banco, reconstrói os alarmes). A tela mostra o resultado.
 
-Com uma delas feita, mudar a constante para `true` ativa o comportamento já implementado no Kotlin. Isto foi deduzido da leitura do código do `android-activity` e do backend Android do Slint 1.19.1, e **não foi testado em aparelho**.
+Quem faz isso é `with_picker` em `crates/ritmo-ui/src/screens/configuracoes.rs`. Enquanto um seletor está aberto, outro toque em Exportar ou Importar é ignorado. Sem `background_picker` (desktop, testes), as três etapas rodam seguidas na thread da UI (`backup::export_backup` e `backup::import_backup` fazem o mesmo de uma vez). Como proteção, o `AndroidPlatform` da UI ainda recusa o seletor se alguém o chamar na thread da UI (`BLOCKING_PICKER_ON_UI_THREAD = false`).
+
+Testado no desktop: as duas etapas com o seletor em outra thread (`usecases::backup`, testes `*_in_two_steps_*`). O impasse foi deduzido da leitura do código do `android-activity` e do backend Android do Slint 1.19.1; a solução **não foi testada em aparelho**.
 
 ## O que não foi verificado
 
@@ -235,7 +238,7 @@ Esta máquina não tem Android SDK, NDK nem o alvo `aarch64-linux-android` do Ru
 | `ndk_context` guarda a `Application` (não a Activity) | Visto no código do `android-activity` 0.6.1. Por isso a ponte não depende da Activity para nada além do seletor e do pedido de permissão |
 | `FindClass` de thread nativa não acha `RitmoBridge` | Contornado com o `ClassLoader` do contexto; não verificado em aparelho |
 | Alarmes, notificações, canais, ação "Concluir", boot | Não testados em aparelho |
-| Seletor de arquivos | Impasse previsto, ver acima |
+| Seletor de arquivos | Roda numa thread própria para evitar o impasse (ver acima); não testado em aparelho |
 | Receptor em processo criado só para ele: carregar `libritmo.so` (Slint inclusive) e abrir o banco | Não testado. Não se sabe o custo de carregar a biblioteca inteira só para reagendar |
 | `chrono::Local` no Android | A confirmar em aparelho |
 | Reagir à troca de tema do sistema, ícones das barras do sistema, insets, botão voltar | Não implementados |

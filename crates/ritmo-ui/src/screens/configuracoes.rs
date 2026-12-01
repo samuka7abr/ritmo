@@ -8,14 +8,16 @@
 //! mostra é sempre o que está gravado.
 
 use std::cell::RefCell;
+use std::path::Path;
 
 use chrono::{NaiveDateTime, NaiveTime};
+use ritmo_app::ports::BackupPicker;
 use ritmo_app::usecases::backup::{self, ExportResult, ImportResult, StorageInfo};
 use ritmo_app::usecases::settings::{
     self, AppSettings, HOME_SCREENS, NotificationToggle, TIME_FORMAT_12H, TIME_FORMAT_24H,
     Theme as ThemeSetting,
 };
-use ritmo_app::{AppError, ValidationError};
+use ritmo_app::{AppError, AppResult, Platform, ValidationError};
 use ritmo_domain::backup::{BackupFileProblem, ImportFlow, WipeFlow};
 use ritmo_domain::units::{EnergyUnit, WaterUnit, WeightUnit};
 use slint::ComponentHandle;
@@ -372,14 +374,106 @@ fn select_home_screen(ctx: &UiCtx, index: i32) {
     mutate(ctx, |s| s.home_screen = (*screen).to_string());
 }
 
+// ---------------------------------------------------------------- seletor de arquivos
+
+/// O que fazer com a resposta do seletor de arquivos, e o contexto da tela para isso. Fica na
+/// thread da UI: nem o `UiCtx` nem os casos de uso são `Send`.
+type PickerDone = Box<dyn FnOnce(&UiCtx, AppResult<bool>)>;
+
+thread_local! {
+    /// Seletor aberto em outra thread, esperando a resposta. Enquanto houver um, outro toque em
+    /// Exportar ou Importar é ignorado.
+    static PICKER_PENDING: RefCell<Option<(UiCtx, PickerDone)>> = const { RefCell::new(None) };
+}
+
+/// Roda `pick` com o seletor de arquivos e entrega a resposta a `done`, na thread da UI.
+///
+/// No Android o seletor bloqueia quem o chama até o usuário escolher, e na thread da UI isso
+/// trava o app (docs/arquitetura/android.md): `pick` roda numa thread própria e `done` volta pela
+/// fila de eventos do Slint. Sem `background_picker` (desktop, testes), roda tudo aqui mesmo.
+fn with_picker(
+    ctx: &UiCtx,
+    pick: impl FnOnce(&dyn BackupPicker) -> AppResult<bool> + Send + 'static,
+    done: impl FnOnce(&UiCtx, AppResult<bool>) + 'static,
+) {
+    let Some(picker) = ctx.app.platform().background_picker() else {
+        done(ctx, pick(&PlatformPicker(ctx.app.platform())));
+        return;
+    };
+    let busy = PICKER_PENDING.with_borrow_mut(|slot| {
+        if slot.is_some() {
+            return true;
+        }
+        *slot = Some((ctx.clone(), Box::new(done)));
+        false
+    });
+    if busy {
+        return;
+    }
+    let spawned = std::thread::Builder::new()
+        .name("ritmo-seletor".to_string())
+        .spawn(move || {
+            let answer = pick(picker.as_ref());
+            let delivered = slint::invoke_from_event_loop(move || deliver(answer));
+            if let Err(error) = delivered {
+                eprintln!("ritmo: seletor de arquivos: a resposta não voltou à UI: {error}");
+            }
+        });
+    if let Err(error) = spawned {
+        deliver(Err(AppError::Platform(format!(
+            "não abriu o seletor de arquivos: {error}"
+        ))));
+    }
+}
+
+/// A resposta do seletor, já na thread da UI.
+fn deliver(answer: AppResult<bool>) {
+    if let Some((ctx, done)) = PICKER_PENDING.with_borrow_mut(Option::take) {
+        done(&ctx, answer);
+    }
+}
+
+/// A própria plataforma como seletor, para rodar na thread atual.
+struct PlatformPicker<'a>(&'a dyn Platform);
+
+impl BackupPicker for PlatformPicker<'_> {
+    fn save_backup_file(&self, temp: &Path, suggested_name: &str) -> AppResult<bool> {
+        self.0.save_backup_file(temp, suggested_name)
+    }
+
+    fn open_backup_file(&self, dest: &Path) -> AppResult<bool> {
+        self.0.open_backup_file(dest)
+    }
+}
+
 fn export_backup(ctx: &UiCtx) {
     clear_message(ctx);
-    match backup::export_backup(&ctx.app) {
-        Ok(ExportResult::Saved) => show(ctx, ConfiguracoesNoticeKind::Success, EXPORT_SAVED),
-        Ok(ExportResult::Cancelled) => show(ctx, ConfiguracoesNoticeKind::Info, EXPORT_CANCELLED),
-        Err(_) => show(ctx, ConfiguracoesNoticeKind::Error, EXPORT_FAILED),
-    }
-    fill(ctx);
+    let pending = match backup::start_export(&ctx.app) {
+        Ok(pending) => pending,
+        Err(_) => {
+            show(ctx, ConfiguracoesNoticeKind::Error, EXPORT_FAILED);
+            fill(ctx);
+            return;
+        }
+    };
+    let temp = pending.temp().to_path_buf();
+    let name = pending.suggested_name().to_string();
+    with_picker(
+        ctx,
+        move |picker| picker.save_backup_file(&temp, &name),
+        move |ctx, delivered| {
+            match backup::finish_export(&ctx.app, pending, delivered) {
+                Ok(ExportResult::Saved) => {
+                    show(ctx, ConfiguracoesNoticeKind::Success, EXPORT_SAVED);
+                }
+                Ok(ExportResult::Cancelled) => {
+                    show(ctx, ConfiguracoesNoticeKind::Info, EXPORT_CANCELLED);
+                }
+                Err(_) => show(ctx, ConfiguracoesNoticeKind::Error, EXPORT_FAILED),
+            }
+            fill(ctx);
+        },
+    );
 }
 
 fn ask_import(ctx: &UiCtx) {
@@ -405,7 +499,19 @@ fn confirm_import(ctx: &UiCtx) {
     if !confirmed {
         return;
     }
-    let result = backup::import_backup(&ctx.app);
+    let pending = backup::start_import(&ctx.app);
+    let dest = pending.temp().to_path_buf();
+    with_picker(
+        ctx,
+        move |picker| picker.open_backup_file(&dest),
+        move |ctx, picked| {
+            let result = backup::finish_import(&ctx.app, pending, picked);
+            import_finished(ctx, result);
+        },
+    );
+}
+
+fn import_finished(ctx: &UiCtx, result: AppResult<ImportResult>) {
     with_flows(|flows| flows.import = flows.import.reset());
     match result {
         Ok(ImportResult::Imported) => {

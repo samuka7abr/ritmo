@@ -22,7 +22,7 @@ pub use habits::{
 };
 pub use logs::{HabitLogRow, LogRepo};
 pub use nutrition::{NutrientDef, NutritionRepo};
-pub use platform::{NullPlatform, OpenResponse, Platform, SaveResponse, SavedBackup};
+pub use platform::{BackupPicker, NullPlatform, OpenResponse, Platform, SaveResponse, SavedBackup};
 pub use settings::SettingsRepo;
 pub use templates::{NewTemplate, Template, TemplateRepo};
 pub use water::{NewWaterEntry, WaterRepo};

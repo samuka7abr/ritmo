@@ -24,6 +24,7 @@ use std::thread::{self, ThreadId};
 use jni::errors::Error as JniError;
 use jni::objects::{GlobalRef, JClass, JObject, JString, JValue};
 use jni::{JNIEnv, JavaVM};
+use ritmo_app::ports::BackupPicker;
 use ritmo_app::{AppError, AppResult, Platform};
 use ritmo_domain::reminders::ScheduledAlarm;
 
@@ -34,13 +35,13 @@ const BRIDGE_CLASS: &str = "app.ritmo.RitmoBridge";
 const CONTEXT: &str = "Landroid/content/Context;";
 const STRING: &str = "Ljava/lang/String;";
 
-/// PROVISÓRIO: o seletor de arquivos do Android bloqueia a thread que o chama até o usuário
-/// escolher. Na thread da UI isso trava o app: o `android-activity` faz a thread Java principal
-/// esperar a thread do app confirmar `onPause`/`onStop` (`set_activity_state`, em
-/// android-activity 0.6.1, `native_activity/glue.rs`), e a thread do app está parada esperando o
-/// resultado do seletor, que só chega pela thread Java principal. Impasse. Por isso, na thread da
-/// UI, o seletor responde com erro em vez de travar. Mude para `true` só para testar em aparelho
-/// depois de rodar a exportação e a importação fora da thread da UI. Ver android.md.
+/// O seletor de arquivos do Android bloqueia a thread que o chama até o usuário escolher. Na
+/// thread da UI isso trava o app: o `android-activity` faz a thread Java principal esperar a
+/// thread do app confirmar `onPause`/`onStop` (`set_activity_state`, em android-activity 0.6.1,
+/// `native_activity/glue.rs`), e a thread do app está parada esperando o resultado do seletor,
+/// que só chega pela thread Java principal. Impasse. Por isso a UI pede `background_picker` e
+/// roda o seletor numa thread própria; se algo ainda chamar o seletor na thread da UI, ele
+/// responde com erro em vez de travar. Ver android.md.
 const BLOCKING_PICKER_ON_UI_THREAD: bool = false;
 
 /// Erro de uma chamada ao Kotlin, já com o texto da exceção Java quando houve uma.
@@ -141,7 +142,7 @@ impl AndroidPlatform {
 
     fn refuse_blocking_picker_on_ui_thread(&self) -> AppResult<()> {
         if !BLOCKING_PICKER_ON_UI_THREAD && self.ui_thread == Some(thread::current().id()) {
-            let message = "o seletor de arquivos ainda não funciona na thread da UI (PROVISÓRIO)";
+            let message = "o seletor de arquivos não roda na thread da UI (use background_picker)";
             log_warning(message);
             return Err(AppError::Platform(message.to_string()));
         }
@@ -285,6 +286,29 @@ impl Platform for AndroidPlatform {
 
     fn request_notification_permission(&self) {
         let _ = self.call_void("requestNotificationPermission", &format!("({CONTEXT})V"));
+    }
+
+    /// O seletor bloqueia quem o chama: a UI o roda numa thread própria e volta à thread da UI
+    /// com `slint::invoke_from_event_loop` (ver `BLOCKING_PICKER_ON_UI_THREAD` e android.md).
+    fn background_picker(&self) -> Option<Box<dyn BackupPicker + Send>> {
+        // SAFETY: o mesmo ponteiro da `JavaVM` do processo, válido enquanto o app vive.
+        let vm = unsafe { JavaVM::from_raw(self.vm.get_java_vm_pointer()) }.ok()?;
+        // Sem `ui_thread`: esta cópia só existe para rodar fora da thread da UI.
+        Some(Box::new(AndroidPlatform::new(
+            vm,
+            self.context.clone(),
+            None,
+        )))
+    }
+}
+
+impl BackupPicker for AndroidPlatform {
+    fn save_backup_file(&self, temp: &Path, suggested_name: &str) -> AppResult<bool> {
+        Platform::save_backup_file(self, temp, suggested_name)
+    }
+
+    fn open_backup_file(&self, dest: &Path) -> AppResult<bool> {
+        Platform::open_backup_file(self, dest)
     }
 }
 
