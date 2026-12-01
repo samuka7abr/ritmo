@@ -30,6 +30,7 @@ export global Icons {
     out property <image> flame: @image-url("../assets/icons/flame.svg");
     out property <image> grip: @image-url("../assets/icons/grip.svg");
     out property <image> habits: @image-url("../assets/icons/habits.svg");
+    out property <image> heart: @image-url("../assets/icons/heart.svg");
     out property <image> home: @image-url("../assets/icons/home.svg");
     out property <image> info: @image-url("../assets/icons/info.svg");
     out property <image> link: @image-url("../assets/icons/link.svg");
@@ -46,11 +47,13 @@ export global Icons {
     out property <image> settings: @image-url("../assets/icons/settings.svg");
     out property <image> skip: @image-url("../assets/icons/skip.svg");
     out property <image> template: @image-url("../assets/icons/template.svg");
+    out property <image> timer: @image-url("../assets/icons/timer.svg");
     out property <image> trash: @image-url("../assets/icons/trash.svg");
     out property <image> trophy: @image-url("../assets/icons/trophy.svg");
     out property <image> undo: @image-url("../assets/icons/undo.svg");
     out property <image> upload: @image-url("../assets/icons/upload.svg");
     out property <image> x: @image-url("../assets/icons/x.svg");
+    out property <image> zap: @image-url("../assets/icons/zap.svg");
 
     // Ícone padrão de cada categoria.
     public pure function category(c: Category) -> image {
@@ -91,6 +94,7 @@ export global Icons {
              : name == "flame" ? flame
              : name == "grip" ? grip
              : name == "habits" ? habits
+             : name == "heart" ? heart
              : name == "home" ? home
              : name == "info" ? info
              : name == "link" ? link
@@ -107,11 +111,13 @@ export global Icons {
              : name == "settings" ? settings
              : name == "skip" ? skip
              : name == "template" ? template
+             : name == "timer" ? timer
              : name == "trash" ? trash
              : name == "trophy" ? trophy
              : name == "undo" ? undo
              : name == "upload" ? upload
              : name == "x" ? x
+             : name == "zap" ? zap
              : cat-generic;
     }
 }
